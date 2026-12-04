@@ -18,6 +18,17 @@ class SmartExam extends Model
     ];
     protected $casts = ['rules' => 'array', 'adaptive' => 'boolean', 'opens_at' => 'datetime', 'closes_at' => 'datetime'];
 
+    use \App\Models\Concerns\StampsPublishDate;
+
+    protected function publishStampColumn(): string { return 'rules'; }
+
+    public function isPublishedState(bool $original = false): bool
+    {
+        return ($original ? $this->getOriginal('status') : $this->status) === 'published';
+    }
+
+    protected function scheduledPublishAt(): ?\Carbon\Carbon { return $this->opens_at; }
+
     public function questions(): HasMany { return $this->hasMany(SmartExamQuestion::class)->orderBy('sort'); }
     public function targets(): HasMany { return $this->hasMany(SmartExamTarget::class); }
     public function attempts(): HasMany { return $this->hasMany(SmartExamAttempt::class); }

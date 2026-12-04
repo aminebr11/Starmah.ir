@@ -108,6 +108,7 @@ class ExamBuilderController extends Controller
             'id' => $a->id, 'title' => $a->title, 'type' => $a->type,
             'count' => count($cfg['questions'] ?? []) ?: $a->question_count,
             'published' => $a->is_published,
+            'jpublished' => $a->is_published ? $a->publishedOnJalali() : null,
             'questions' => $cfg['questions'] ?? [],
             'duration'  => $cfg['duration'] ?? null,
             'difficulty'=> $cfg['difficulty'] ?? 'medium',

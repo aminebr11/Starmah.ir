@@ -19,6 +19,22 @@ class ClassActivity extends Model
 
     protected $casts = ['scheduled_at' => 'datetime', 'meta' => 'array'];
 
+    use \App\Models\Concerns\StampsPublishDate;
+
+    protected function publishStampColumn(): string { return 'meta'; }
+
+    public function isPublishedState(bool $original = false): bool
+    {
+        return ($original ? $this->getOriginal('status') : $this->status) === 'active';
+    }
+
+    protected function scheduledPublishAt(): ?\Carbon\Carbon
+    {
+        $at = $this->meta['scheduled_at'] ?? $this->scheduled_at;
+
+        return $at ? \Carbon\Carbon::parse($at) : null;
+    }
+
     public function classroom(): BelongsTo { return $this->belongsTo(Classroom::class); }
     public function awards(): HasMany { return $this->hasMany(ActivityAward::class); }
 

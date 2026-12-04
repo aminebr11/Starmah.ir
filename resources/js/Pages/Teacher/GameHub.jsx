@@ -35,9 +35,9 @@ export default function GameHub() {
                             <span>▶️ {fa(g.plays)} بار</span>
                             {g.difficulty && <span>⚡ {DIFF[g.difficulty] || g.difficulty}</span>}
                         </div>
-                        {(g.jpublish || g.jclose) && (
+                        {(g.published || g.jpublish || g.jclose) && (
                             <div className="ch-card-when">
-                                {g.jpublish && <span>🗓️ انتشار: {g.jpublish}</span>}
+                                {(g.jpublish || g.published) && <span>🗓️ انتشار: {g.jpublish || g.published}</span>}
                                 {g.jclose && <span>⏹️ پایان: {g.jclose}</span>}
                             </div>
                         )}

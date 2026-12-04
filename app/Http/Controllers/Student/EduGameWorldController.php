@@ -71,6 +71,7 @@ class EduGameWorldController extends Controller
                     ? 'انتشار: ' . Jalali::format($g->publish_at, true)
                     : (! $live ? 'به‌زودی' : null),
                 'when' => $g->publish_at ? Jalali::format($g->publish_at, true) : null,
+                'published' => $g->publishedOnJalali(),
             ];
         })->values();
 

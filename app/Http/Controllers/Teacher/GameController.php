@@ -57,6 +57,7 @@ class GameController extends Controller
             'jscheduled'   => ! empty($meta['scheduled_at']) ? Jalali::format($meta['scheduled_at'], true) : null,
             'plays'     => $g->awards_count,
             'date'      => Jalali::format($g->created_at),
+            'published' => $g->status === 'active' ? $g->publishedOnJalali() : null,
         ];
     }
 

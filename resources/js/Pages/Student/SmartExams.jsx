@@ -47,6 +47,7 @@ export default function SmartExams() {
                                 <span style={{ background: 'rgba(255,255,255,.12)', borderRadius: 20, padding: '3px 9px' }}>❓ {fa(e.count)}</span>
                                 {e.duration && <span style={{ background: 'rgba(255,255,255,.12)', borderRadius: 20, padding: '3px 9px' }}>⏱️ {fa(e.duration)}د</span>}
                                 <span style={{ background: 'rgba(255,255,255,.12)', borderRadius: 20, padding: '3px 9px' }}>🎟️ {fa(e.attemptsLeft)} تلاش</span>
+                                {e.published && <span style={{ background: 'rgba(255,255,255,.12)', borderRadius: 20, padding: '3px 9px' }}>🗓️ {e.published}</span>}
                                 {e.adaptive && <span style={{ background: 'rgba(255,255,255,.12)', borderRadius: 20, padding: '3px 9px' }}>🧬 تطبیقی</span>}
                             </div>
                             {e.lastScore != null && <div style={{ fontSize: 11.5, marginTop: 6, color: '#c4b5fd' }}>آخرین نتیجه: {fa(e.lastScore)}/{fa(e.lastMax)}</div>}

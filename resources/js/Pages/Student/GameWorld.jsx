@@ -106,6 +106,7 @@ function Card({ g, i, locked }) {
                     {g.theme && <span>{g.theme_emoji} {g.theme}</span>}
                 </div>
                 {g.status === 'done' && <div style={{ fontSize: 10.5, color: '#93c5fd', fontWeight: 700 }}>⚡ XP گرفته شد ({fa(g.score)}) — دور بعد بدون XP</div>}
+                {g.published && <div style={{ fontSize: 10.5, opacity: .7 }}>🗓️ انتشار: {g.published}</div>}
                 {g.teacher && <div style={{ fontSize: 10.5, opacity: .6 }}>👩‍🏫 {g.teacher}</div>}
                 {locked
                     ? <div style={{ marginTop: 'auto', textAlign: 'center', fontWeight: 800, fontSize: 12, opacity: .85, background: 'rgba(0,0,0,.25)', borderRadius: 12, padding: '8px 6px' }}>🔒 {g.lockReason || 'به‌زودی'}</div>

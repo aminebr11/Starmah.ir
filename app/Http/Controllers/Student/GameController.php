@@ -49,6 +49,7 @@ class GameController extends Controller
                     'count'   => count($meta['questions'] ?? []),
                     'live'    => $this->isLive($g),
                     'when'    => ! empty($meta['scheduled_at']) ? Jalali::format($meta['scheduled_at'], true) : null,
+                    'published' => $g->publishedOnJalali(),
                     'played'  => $played->has($g->id),
                 ];
             });

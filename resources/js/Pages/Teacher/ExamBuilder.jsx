@@ -219,7 +219,7 @@ export default function ExamBuilder() {
                                 <span className="tag" style={{ background: `${DIFF[e.difficulty]?.[1]}22`, color: DIFF[e.difficulty]?.[1] }}>{DIFF[e.difficulty]?.[0]}</span>
                                 {e.subject && <span className="tag tag-info">{e.subject}</span>}
                                 {e.duration && <span style={{ color: 'var(--muted)', fontSize: 12 }}>⏱️ {fa(e.duration)} دقیقه</span>}
-                                {e.jscheduled && <span style={{ color: 'var(--muted)', fontSize: 12 }}>🗓️ {e.jscheduled}</span>}
+                                {(e.jscheduled || e.jpublished) && <span style={{ color: 'var(--muted)', fontSize: 12 }}>🗓️ انتشار: {e.jscheduled || e.jpublished}</span>}
                                 <span style={{ color: 'var(--muted)', fontSize: 12 }}>· {fa(e.count)} سؤال</span>
                                 {e.taken > 0 && <span style={{ color: '#16a34a', fontSize: 12 }}>· {fa(e.taken)} شرکت‌کننده · میانگین {fa(e.avg)}٪</span>}
                             </div>

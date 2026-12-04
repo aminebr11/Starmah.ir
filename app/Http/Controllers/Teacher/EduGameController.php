@@ -111,6 +111,7 @@ class EduGameController extends Controller
             'publish_at' => $g->publish_at?->toDateTimeString(),
             'jpublish' => $g->publish_at ? Jalali::format($g->publish_at, true) : null,
             'date' => Jalali::format($g->created_at),
+            'published' => $g->status === 'published' ? $g->publishedOnJalali() : null,
             'jclose' => $g->close_at ? Jalali::format($g->close_at, true) : null,
             'bucket' => $this->bucket($g),
         ];

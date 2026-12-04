@@ -31,6 +31,7 @@ class ExamController extends Controller
         $list = $assignments->map(fn ($a) => [
             'id' => $a->id, 'title' => $a->title, 'type' => $a->type,
             'count' => $a->question_count,
+            'published' => $a->publishedOnJalali(),
             'done' => isset($subs[$a->id]) && $subs[$a->id]->status === 'completed',
             'score' => $subs[$a->id]->score ?? null,
             'max' => $subs[$a->id]->max_score ?? null,

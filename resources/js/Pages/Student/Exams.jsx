@@ -16,7 +16,7 @@ export default function Exams() {
                         <div>
                             <span style={{ fontSize: 11, fontWeight: 700, padding: '4px 10px', borderRadius: 20, background: 'rgba(255,255,255,.12)' }}>{T[e.type] ?? e.type}</span>
                             <b style={{ marginInlineStart: 8 }}>{e.title}</b>
-                            <div style={{ opacity: .7, fontSize: 12, marginTop: 4 }}>{fa(e.count)} سؤال</div>
+                            <div style={{ opacity: .7, fontSize: 12, marginTop: 4 }}>{fa(e.count)} سؤال{e.published ? ` · 🗓️ انتشار: ${e.published}` : ''}</div>
                         </div>
                         {e.done
                             ? <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>

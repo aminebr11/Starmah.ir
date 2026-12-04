@@ -74,6 +74,7 @@ class SmartExamController extends Controller
                 'attemptsLeft' => max(0, $maxAttempts - $completedCount),
                 'lastScore' => $best?->score, 'lastMax' => $best?->max_score,
                 'lastAttemptId' => $lastDone?->id,
+                'published' => $e->publishedOnJalali(),
                 'opens' => $notYet ? Jalali::format($e->opens_at, true) : null,
                 'closes' => $e->closes_at ? Jalali::format($e->closes_at, true) : null,
                 'showResult' => (bool) ($rules['show_result'] ?? true),

@@ -95,6 +95,7 @@ class SmartExamController extends Controller
             'jopens' => $e->opens_at ? Jalali::format($e->opens_at, true) : null,
             'jcloses' => $e->closes_at ? Jalali::format($e->closes_at, true) : null,
             'date' => Jalali::format($e->created_at), 'version' => $e->version,
+            'published' => $e->status === 'published' ? $e->publishedOnJalali() : null,
             'bucket' => $this->bucket($e),
         ];
     }

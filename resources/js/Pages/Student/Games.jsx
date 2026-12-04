@@ -29,6 +29,7 @@ export default function Games() {
                             <span className="hc-sub">{g.subject ? `${g.subject} · ` : ''}{fa(g.count)} سؤال</span>
                             <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
                                 <span style={{ background: 'rgba(0,0,0,.25)', borderRadius: 20, padding: '3px 10px', fontSize: 11.5, fontWeight: 800 }}>⚡ {fa(g.points)} امتیاز</span>
+                                {g.published && <span style={{ background: 'rgba(0,0,0,.25)', borderRadius: 20, padding: '3px 10px', fontSize: 11.5, fontWeight: 800 }}>🗓️ {g.published}</span>}
                                 {g.played && <span style={{ background: 'rgba(255,255,255,.28)', borderRadius: 20, padding: '3px 10px', fontSize: 11.5, fontWeight: 800 }}>✓ انجام‌شده</span>}
                             </div>
                         </StartLink>

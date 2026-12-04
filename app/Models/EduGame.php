@@ -21,6 +21,17 @@ class EduGame extends Model
         'rules' => 'array', 'publish_at' => 'datetime', 'close_at' => 'datetime',
     ];
 
+    use \App\Models\Concerns\StampsPublishDate;
+
+    protected function publishStampColumn(): string { return 'rules'; }
+
+    public function isPublishedState(bool $original = false): bool
+    {
+        return ($original ? $this->getOriginal('status') : $this->status) === 'published';
+    }
+
+    protected function scheduledPublishAt(): ?\Carbon\Carbon { return $this->publish_at; }
+
     public function questions(): HasMany { return $this->hasMany(EduGameQuestion::class)->orderBy('sort'); }
     public function targets(): HasMany { return $this->hasMany(EduGameTarget::class); }
     public function attempts(): HasMany { return $this->hasMany(EduGameAttempt::class); }

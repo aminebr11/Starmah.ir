@@ -23,6 +23,22 @@ class Assignment extends Model
         'is_published' => 'boolean',
     ];
 
+    use \App\Models\Concerns\StampsPublishDate;
+
+    protected function publishStampColumn(): string { return 'config'; }
+
+    protected function scheduledPublishAt(): ?\Carbon\Carbon
+    {
+        $at = $this->config['scheduled_at'] ?? null;
+
+        return $at ? \Carbon\Carbon::parse($at) : null;
+    }
+
+    public function isPublishedState(bool $original = false): bool
+    {
+        return (bool) ($original ? $this->getOriginal('is_published') : $this->is_published);
+    }
+
     public function classroom(): BelongsTo { return $this->belongsTo(Classroom::class); }
     public function submissions(): HasMany { return $this->hasMany(AssignmentSubmission::class); }
 }

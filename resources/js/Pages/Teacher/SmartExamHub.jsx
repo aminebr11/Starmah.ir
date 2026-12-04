@@ -35,9 +35,9 @@ export default function SmartExamHub() {
                             {e.adaptive && <span>🧬 تطبیقی</span>}
                             {e.version > 1 && <span>نسخه‌ی {fa(e.version)}</span>}
                         </div>
-                        {(e.jopens || e.jcloses) && (
+                        {(e.published || e.jopens || e.jcloses) && (
                             <div className="ch-card-when">
-                                {e.jopens && <span>🗓️ شروع: {e.jopens}</span>}
+                                {(e.jopens || e.published) && <span>🗓️ انتشار: {e.jopens || e.published}</span>}
                                 {e.jcloses && <span>⏹️ پایان: {e.jcloses}</span>}
                             </div>
                         )}

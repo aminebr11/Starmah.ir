@@ -189,7 +189,7 @@ export default function Games() {
                             <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 6 }}>
                                 {g.subject ? `${g.subject} · ` : ''}{fa(g.count)} سؤال · {fa(g.points)} امتیاز · {fa(g.plays)} بازی‌شده
                             </div>
-                            {g.jscheduled && <div style={{ fontSize: 11.5, color: '#a5570f', marginTop: 4 }}>⏰ انتشار: {g.jscheduled}</div>}
+                            {(g.jscheduled || g.published) && <div style={{ fontSize: 11.5, color: g.jscheduled ? '#a5570f' : 'var(--muted)', marginTop: 4 }}>{g.jscheduled ? '⏰' : '🗓️'} انتشار: {g.jscheduled || g.published}</div>}
                             <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
                                 <button onClick={() => startEdit(g)} className="btn btn-ghost btn-sm">✏️ ویرایش</button>
                                 <button onClick={() => router.post(route('teacher.games.toggle', g.id), {}, { preserveScroll: true })} className="btn btn-ghost btn-sm">{g.status === 'active' ? '⏸️ توقف' : '▶️ انتشار'}</button>
