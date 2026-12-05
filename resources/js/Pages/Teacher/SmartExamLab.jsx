@@ -212,6 +212,8 @@ export default function SmartExamLab() {
                                             <option value="mc">چهارگزینه‌ای</option><option value="tf">درست/نادرست</option><option value="desc">تشریحی</option><option value="blank">جای خالی</option>
                                         </select>
                                         <input type="number" min={1} max={20} className="smart-input" style={{ width: 70, padding: '5px 8px' }} value={q.points} onChange={(e) => setQ(qi, 'points', +e.target.value)} title="بارم" dir="ltr" />
+                                        <input type="number" min={5} max={600} className="smart-input" style={{ width: 82, padding: '5px 8px' }} value={q.time_limit || ''} placeholder="⏱ ثانیه"
+                                            onChange={(e) => setQ(qi, 'time_limit', e.target.value ? +e.target.value : null)} title="زمانِ این سؤال در آزمونِ کلاسی (ثانیه) — خالی = خودکار" dir="ltr" />
                                         <select className="smart-input" style={{ width: 'auto', padding: '5px 8px' }} value={q.difficulty || 'medium'} onChange={(e) => setQ(qi, 'difficulty', e.target.value)} title="دشواری (برای آزمونِ تطبیقی)">
                                             <option value="easy">آسان</option><option value="medium">متوسط</option><option value="hard">دشوار</option>
                                         </select>
@@ -246,6 +248,7 @@ export default function SmartExamLab() {
                     {step === 4 && (
                         <div className="smart-grid">
                             <F label="مدت آزمون (دقیقه)"><input type="number" min={1} className="smart-input" value={form.data.rules.duration} onChange={(e) => setR('duration', +e.target.value)} dir="ltr" /></F>
+                            <F label="⏱ زمانِ هر سؤال در کلاسِ آنلاین (ثانیه)"><input type="number" min={0} max={600} className="smart-input" value={form.data.rules.q_seconds || ''} placeholder="خودکار" onChange={(e) => setR('q_seconds', e.target.value ? +e.target.value : null)} dir="ltr" /></F>
                             <F label="تعداد تلاش مجاز"><input type="number" min={1} max={10} className="smart-input" value={form.data.rules.attempts} onChange={(e) => setR('attempts', +e.target.value)} dir="ltr" /></F>
                             <F label="حداقل نمره قبولی (٪)"><input type="number" min={0} max={100} className="smart-input" value={form.data.rules.pass} onChange={(e) => setR('pass', +e.target.value)} dir="ltr" /></F>
                             <F label="تاریخ شروع (شمسی)"><JalaliDatePicker withTime value={form.data.opens_at || ''} onChange={(v) => form.setData('opens_at', v)} placeholder="بلافاصله" />{form.data.opens_at && <button type="button" onClick={() => form.setData('opens_at', '')} className="smart-btn ghost sm" style={{ marginTop: 5 }}>✕ پاک‌کردن (انتشار فوری)</button>}</F>

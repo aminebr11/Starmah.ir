@@ -422,6 +422,7 @@ class OnlineExamService
         $base = [
             'id' => $oe->id, 'exam_id' => $oe->smart_exam_id, 'title' => $oe->opt('title', $oe->exam->title), 'mode' => $oe->mode,
             'status' => $oe->status, 'phase' => $tl['phase'], 'k' => $tl['k'], 'n' => count($oe->plan), 'ends' => $tl['ends'],
+            'dur' => max(0, $tl['ends'] - $tl['from']), 'now' => $now,
             'end_all' => $oe->ends_ms ? (int) $oe->ends_ms : null, 'reveal_on' => (bool) $oe->opt('reveal', true),
             'paused' => $oe->status === 'paused',
         ];
@@ -450,7 +451,7 @@ class OnlineExamService
             }
             $k = (int) $pr['order'][$cur];
 
-            return $out + ['phase' => 'question', 'k' => $k, 'pos' => $cur,
+            return $out + ['phase' => 'question', 'k' => $k, 'pos' => $cur, 'dur' => (int) $oe->plan[$k]['sec'] * 1000,
                 'ends' => min((int) $oe->ends_ms, (int) $pr['qs'] + (int) $oe->plan[$k]['sec'] * 1000),
                 'q' => $this->question($qs[(int) $oe->plan[$k]['i']], $user, (int) $oe->plan[$k]['i'])];
         }

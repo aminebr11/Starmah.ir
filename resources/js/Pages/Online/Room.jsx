@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Head } from '@inertiajs/react';
 import axios from 'axios';
 import Mascot from '@/Components/Mascot';
@@ -10,7 +10,11 @@ import ClassRecorder from '@/online/recorder';
 import { importSlides, openPdf, renderPdfPage } from '@/online/slides';
 import BookPanel from '@/online/books';
 import { fa, Avatar, Vid, DragBox, AudioSink, Clock, Countdown, Chat, People, PollPanel, PollCard, ReportModal, HandCards, CamViewer, CoverEditor } from '@/online/parts';
+import { ExamStage, ExamChip } from '@/online/exam';
 import '@/../css/online.css';
+
+// بخشِ معلمِ «آزمونِ کلاسی» (سازنده و نظارت) فقط وقتی لازم شد بارگذاری می‌شود
+const ExamHost = lazy(() => import('@/online/examHost'));
 
 /**
  * «🎥 کلاسِ آنلاین» — یک صفحه برای معلم، دانش‌آموز و ناظر (شبیهِ اسکای‌روم، با فضای کودکانه).
@@ -104,6 +108,8 @@ export default function Room({ room, me, config, back }) {
     const [bookGo, setBookGo] = useState('');
     const [rec, setRec] = useState(null);
     const [skew, setSkew] = useState(0);
+    const [exam, setExam] = useState(null);         // آزمونِ کلاسیِ در جریان (از همگام‌سازی)
+    const [examHidden, setExamHidden] = useState(null);
     const [endOpen, setEndOpen] = useState(false);
     const [leaveOpen, setLeaveOpen] = useState(false);
     const [viewer, setViewer] = useState(null);
@@ -572,6 +578,11 @@ export default function Room({ room, me, config, back }) {
         if (d.status === 'ended') { setPhase('ended'); cleanup(); return; }
         if (d.rejoin || (d.status === 'live' && !mineRef.current && phaseRef.current === 'waiting')) { join(true); return; }
         if (d.status !== 'live') { setWait(d.starts_ms || null); return; }
+        if ('exam' in d) {
+            setExam(d.exam || null);
+            // معلم: در طولِ آزمون نظارت تندتر به‌روز شود
+            if (isMod && d.exam && d.exam.phase !== 'end') sync.current?.fast(3000);
+        }
         if (d.me) {
             const prev = mineRef.current;
             mineRef.current = d.me;
@@ -812,6 +823,24 @@ export default function Room({ room, me, config, back }) {
         return () => { document.removeEventListener('visibilitychange', back); window.removeEventListener('online', online); };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [phase]);
+
+    // ── آزمونِ کلاسی: سرِ پایانِ هر مرحله وضعیتِ تازه گرفته شود (نه تا دو ثانیه بعد) ──
+    const examLive = !!exam && exam.phase !== 'end' && !exam.paused;
+    const examRef = useRef(null);
+    examRef.current = exam;
+    useEffect(() => {
+        if (!examLive || !exam.ends) return undefined;
+        const ms = exam.ends - (Date.now() + skew) + 150;
+        const t = setTimeout(() => sync.current?.now(), Math.max(100, Math.min(ms, 600000)));
+        return () => clearTimeout(t);
+    }, [examLive, exam?.ends, exam?.k, skew]); // eslint-disable-line react-hooks/exhaustive-deps
+    // دانش‌آموز: بیرون رفتن از صفحه در طولِ آزمون شمرده می‌شود (معلم در نظارت می‌بیند)
+    useEffect(() => {
+        if (isMod || !examLive) return undefined;
+        const away = () => { if (document.visibilityState === 'hidden' && examRef.current?.phase === 'question') axios.post(R('exam.answer'), { away: true }).catch(() => {}); };
+        document.addEventListener('visibilitychange', away);
+        return () => document.removeEventListener('visibilitychange', away);
+    }, [examLive, exam?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // ── گوشی: وقتی صفحه‌کلید باز می‌شود، کلاس به اندازه‌ی فضای دیدنی جمع شود (کادرِ پیام زیرِ صفحه‌کلید نماند)
     useEffect(() => {
@@ -1200,6 +1229,18 @@ export default function Room({ room, me, config, back }) {
     const answer = (pollId, choice) => axios.post(R('poll.answer', pollId), { choice }).then(() => sync.current?.now()).catch((e) => toast(e?.response?.data?.message || 'ثبت نشد.'));
     const newPoll = (d) => axios.post(R('poll'), d).then(() => { sync.current?.now(); send({ t: 'sync' }); }).catch(() => toast('سؤال فرستاده نشد.'));
     const closePoll = (id) => axios.post(R('poll.close', id)).then(() => { sync.current?.now(); send({ t: 'sync' }); }).catch(() => {});
+    const examChanged = () => { sync.current?.now(); send({ t: 'sync' }); };
+    const examAnswer = async (k, value, skip = false) => {
+        try {
+            await axios.post(R('exam.answer'), { k, value, skip });
+            sync.current?.now();
+            return true;
+        } catch (e) {
+            toast(e?.response?.data?.message || 'جوابت ثبت نشد.', 'error');
+            sync.current?.now();
+            return false;
+        }
+    };
     const deletePoll = (id) => axios.delete(R('poll.destroy', id)).then(() => { setPollHidden(null); sync.current?.now(); send({ t: 'sync' }); }).catch(() => toast('پاک نشد.'));
 
     /** تغییرِ فوری روی صفحه (پیش از پاسخِ سرور) تا دکمه‌ها بی‌درنگ واکنش نشان دهند. */
@@ -1401,6 +1442,7 @@ export default function Room({ room, me, config, back }) {
     useEffect(() => { if (!isHost) tr.current?.setMovie?.(st?.settings?.playing?.kind === 'video'); }, [isHost, st?.settings?.playing?.kind, tiles]);
 
     const poll = st?.poll;
+    const showExam = !isMod && !!exam && !(exam.phase === 'end' && examHidden === exam.id);
     const showPollCard = !isMod && poll && pollHidden !== `${poll.id}:${poll.status}` && (poll.status === 'open' || (poll.status === 'shown' && poll.mine !== null));
     const hands = people.filter((p) => p.online && p.hand).length;
     // فهرستِ نفرات جلوی چشمِ معلم است؟ (آن‌وقت کارتِ شناورِ «دستِ بالا» تکراری است و جلوی فهرست را می‌گیرد)
@@ -1471,13 +1513,18 @@ export default function Room({ room, me, config, back }) {
             <div className="oc-tabs" role="tablist">
                 <button type="button" className={panel === 'chat' ? 'on' : ''} onClick={() => setPanel('chat')}>💬 گفت‌وگو{unread > 0 && panel !== 'chat' && <i>{fa(unread)}</i>}</button>
                 <button type="button" className={panel === 'people' ? 'on' : ''} onClick={() => setPanel('people')}>👥 نفرات{hands > 0 && <i>✋{fa(hands)}</i>}</button>
-                <button type="button" className={panel === 'poll' ? 'on' : ''} onClick={() => setPanel('poll')}>📊 سؤال</button>
+                <button type="button" className={panel === 'poll' ? 'on' : ''} onClick={() => setPanel('poll')}>{isMod ? '📝 سؤال و آزمون' : '📊 سؤال'}{isMod && exam && exam.phase !== 'end' && <i>●</i>}</button>
                 <button type="button" className="oc-side-x" onClick={() => setSheet(false)} aria-label="بستن">×</button>
             </div>
             <div className="oc-side-body">
                 {panel === 'chat' && <Chat msgs={msgs} me={me.id} chatOn={st?.settings?.chat !== false} isMod={isMod} onSend={chat} onHide={hideMsg} />}
                 {panel === 'people' && <People people={people} me={me.id} isMod={isMod} isHost={isHost} tiles={tiles} speaking={speaking} msOf={msOf} onPerm={perm} onStar={star} onKick={kick} onSpot={spot}
                     spotlight={st?.settings?.spotlight} onAll={allAct} openMics={!!st?.settings?.open_mics} onLower={lowerHand} onCam={isMod ? setViewer : undefined} />}
+                {panel === 'poll' && isMod && (
+                    <Suspense fallback={<div className="oc-empty">…</div>}>
+                        <ExamHost ex={exam} skew={skew} R={R} isHost={isHost} smartlab={!!config.smartlab} ready={!!config.exam_ready} onChanged={examChanged} />
+                    </Suspense>
+                )}
                 {panel === 'poll' && <PollPanel poll={poll} isMod={isMod} onCreate={newPoll} onClose={closePoll} onDelete={deletePoll} />}
             </div>
         </aside>
@@ -1573,7 +1620,8 @@ export default function Room({ room, me, config, back }) {
                         <div className="oc-reacts" aria-hidden="true">
                             {reacts.map((r) => <span key={r.id} style={{ right: `${r.x}%` }}>{r.e}{r.name && <small>{r.name}</small>}</span>)}
                         </div>
-                        {showPollCard && <PollCard poll={poll} onAnswer={answer} onDismiss={() => setPollHidden(`${poll.id}:${poll.status}`)} />}
+                        {isMod && exam && <ExamChip ex={exam} skew={skew} onOpen={() => { setPanel('poll'); setSheet(true); }} />}
+                        {showPollCard && !showExam && <PollCard poll={poll} onAnswer={answer} onDismiss={() => setPollHidden(`${poll.id}:${poll.status}`)} />}
                         {busy && <div className="oc-busy"><Mascot mood="think" size={64} /><span>{busy}</span></div>}
                         {!busy && job && <div className="oc-job">⏳ {job}</div>}
                         {!busy && bookPending && stage === 'board' && <div className="oc-book-wait">📖 صفحه‌ی {fa(bookNo)} در حالِ آماده شدن…</div>}
@@ -1799,6 +1847,7 @@ export default function Room({ room, me, config, back }) {
             )}
             {/* بیرون از نوارِ پایین: آن نوار در تمام‌صفحه پنهان است و این دکمه هم با آن پنهان می‌شد */}
             {fs && <button type="button" className="oc-fs-x" onClick={toggleFs}>⤫ خروج از تمام‌صفحه</button>}
+            {showExam && phase === 'in' && <ExamStage ex={exam} skew={skew} onAnswer={examAnswer} onTick={() => sync.current?.now()} onClose={() => setExamHidden(exam.id)} />}
             {isMod && phase === 'in' && viewer === null && !peopleShown && <HandCards people={people} onPerm={perm} onLower={lowerHand} onMore={() => { setPanel('people'); setSheet(true); }} />}
             {isMod && viewer !== null && (
                 <CamViewer cams={camList} id={viewer} onChange={setViewer} onClose={() => setViewer(null)} people={people} isMod={isMod} isHost={isHost}

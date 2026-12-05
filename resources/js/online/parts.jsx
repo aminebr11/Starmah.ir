@@ -610,7 +610,18 @@ export function ReportModal({ url, onClose, tab: tab0 = 'att' }) {
                         <div className="oc-rep-tabs" role="tablist">
                             <button type="button" role="tab" aria-selected={tab === 'att'} className={tab === 'att' ? 'on' : ''} onClick={() => setTab('att')}>📋 حضور</button>
                             <button type="button" role="tab" aria-selected={tab === 'chat'} className={tab === 'chat' ? 'on' : ''} onClick={() => setTab('chat')}>💬 گفت‌وگوها ({fa(chat.length)})</button>
+                            {data.exams?.length > 0 && <button type="button" role="tab" aria-selected={tab === 'exam'} className={tab === 'exam' ? 'on' : ''} onClick={() => setTab('exam')}>📝 آزمون ({fa(data.exams.length)})</button>}
                         </div>
+                        {tab === 'exam' && (data.exams || []).map((x) => (
+                            <div key={x.id} className="oc-rep-exam">
+                                <div className="oc-rep-exam-h"><b>📝 {x.title}</b><span>{x.mode === 'free' ? 'آزاد' : 'هم‌گام'} · {fa(x.rows.length)} نفر</span>
+                                    {x.report && <a href={x.report} target="_blank" rel="noreferrer">📊 گزارشِ کامل</a>}</div>
+                                <table className="oc-rep">
+                                    <thead><tr><th>#</th><th>نام</th><th>نمره</th></tr></thead>
+                                    <tbody>{x.rows.map((r, i) => <tr key={i}><td>{fa(i + 1)}</td><td>{r.name}</td><td>{fa(r.score)} از {fa(r.max)}{r.pending ? ' ✍️' : ''}</td></tr>)}</tbody>
+                                </table>
+                            </div>
+                        ))}
                         {tab === 'att' && (
                             <table className="oc-rep">
                                 <thead><tr><th>نام</th><th>حضور</th><th>دقیقه</th><th>ورود</th><th>⭐</th><th>امتیاز</th><th>💬</th></tr></thead>

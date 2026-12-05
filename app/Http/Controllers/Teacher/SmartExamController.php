@@ -136,7 +136,7 @@ class SmartExamController extends Controller
                         'answer' => $q->answer, 'explanation' => $q->explanation, 'difficulty' => $q->difficulty,
                         'points' => $q->points, 'topic' => $q->topic, 'goal' => $q->goal, 'source' => $q->source,
                         'bloom' => $q->bloom, 'bank_id' => $q->bank_id, 'chapter_id' => $q->chapter_id,
-                        'media_url' => \App\Support\QuestionMedia::url($q->media_path),
+                        'media_url' => \App\Support\QuestionMedia::url($q->media_path), 'time_limit' => $q->time_limit,
                     ])->values(),
                 ],
             ]

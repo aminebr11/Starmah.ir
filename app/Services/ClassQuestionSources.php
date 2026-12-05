@@ -129,7 +129,9 @@ class ClassQuestionSources
                 ->join('smart_exam_attempts as a', 'a.id', '=', 'smart_exam_answers.attempt_id')
                 ->join('smart_exams as e', 'e.id', '=', 'a.smart_exam_id')
                 ->where('e.teacher_id', $teacher->id)->whereIn('a.student_id', $students)->where('a.finished_at', '>=', $since)
-                ->select('smart_exam_answers.question_id', 'a.student_id', 'e.title', 'a.finished_at')->limit(5000)->get()
+                ->select('smart_exam_answers.question_id', 'smart_exam_answers.value', 'a.student_id', 'e.title', 'a.finished_at')->limit(5000)->get()
+                // بی‌جواب (وقت تمام شد / رد شد) اشتباه حساب نشود
+                ->filter(fn ($r) => trim((string) ((is_array($r->value) ? $r->value : (array) json_decode((string) $r->value, true))['value'] ?? '')) !== '')
                 ->groupBy('question_id')->each(function ($rows, $qid) use ($add) {
                     $q = \App\Models\SmartExamQuestion::find($qid);
                     foreach ($rows as $r) {

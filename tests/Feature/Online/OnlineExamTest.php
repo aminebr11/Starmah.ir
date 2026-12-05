@@ -274,5 +274,13 @@ class OnlineExamTest extends TestCase
         $this->actingAs($teacher)->postJson(route('online.exam.start', $room), ['mode' => 'free', 'exam_id' => $exam->id])->assertOk();
         // آزمونِ قبلی خودکار تمام شد
         $this->assertSame(1, OnlineExam::where('status', 'ended')->count());
+
+        // اشتباهِ آزمون: فقط جوابِ غلط شمرده می‌شود؛ بی‌جواب (وقت تمام شد) اشتباه نیست
+        $att = SmartExamAttempt::create(['smart_exam_id' => $exam->id, 'student_id' => $other->id, 'status' => 'graded', 'started_at' => now(), 'finished_at' => now()]);
+        $qs = $exam->questions->values();
+        \App\Models\SmartExamAnswer::create(['attempt_id' => $att->id, 'question_id' => $qs[0]->id, 'q_index' => 0, 'value' => ['value' => 'قرمز'], 'correct' => false, 'awarded' => 0]);
+        \App\Models\SmartExamAnswer::create(['attempt_id' => $att->id, 'question_id' => $qs[1]->id, 'q_index' => 1, 'value' => ['value' => null], 'correct' => false, 'awarded' => 0]);
+        $m2 = collect($this->actingAs($teacher)->getJson(route('online.exam.sources', [$room, 'kind' => 'mistakes', 'kinds' => ['exam']]))->assertOk()->json('questions'));
+        $this->assertSame(['رنگِ آسمان؟'], $m2->pluck('prompt')->all());
     }
 }

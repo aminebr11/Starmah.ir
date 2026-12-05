@@ -775,7 +775,10 @@ class RoomController extends Controller
             'length' => $room->started_at ? (int) round(($room->ended_at ?? now())->diffInSeconds($room->started_at, true) / 60) : 0,
             'present' => $list->where('present', true)->count(), 'total' => $list->count(), 'rows' => $list,
             'messages' => $chat->where('kind', '!=', 'system')->count(), 'chat' => $chat->values(),
-            'exams' => rescue(fn () => app(OnlineExamService::class)->reportFor($room), [], true),
+            'exams' => rescue(fn () => collect(app(OnlineExamService::class)->reportFor($room))
+                // پیوندِ گزارشِ آزمونِ هوشمند فقط برای خودِ معلم (و وقتی آزمایشگاه برایش روشن است) کار می‌کند
+                ->map(fn ($x) => ['report' => $request->user()->id === $room->teacher_id && \App\Support\SmartLab::enabledFor($request->user()) ? $x['report'] : null] + $x)
+                ->all(), [], true),
         ]);
     }
 }
