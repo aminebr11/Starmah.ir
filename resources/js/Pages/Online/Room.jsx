@@ -584,7 +584,8 @@ export default function Room({ room, me, config, back }) {
                     const ids = new Set(old.map((m) => m.id));
                     const add = s.messages.filter((m) => !ids.has(m.id));
                     if (add.length && add.some((m) => m.uid !== me.id)) setUnread((u) => u + add.filter((m) => m.uid !== me.id).length);
-                    return [...old, ...add].filter((m) => !(s.hidden || []).includes(m.id)).slice(-200);
+                    if (!add.length) return (s.hidden || []).some((h) => old.some((m) => m.id === h)) ? old.filter((m) => !s.hidden.includes(m.id)) : old;
+                    return [...old, ...add].filter((m) => !(s.hidden || []).includes(m.id)).sort((a, b) => a.id - b.id).slice(-200);
                 });
             } else if (s.hidden?.length) {
                 setMsgs((old) => old.filter((m) => !s.hidden.includes(m.id)));

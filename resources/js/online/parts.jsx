@@ -1,4 +1,4 @@
-import { Children, useEffect, useRef, useState } from 'react';
+import { Children, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import '@/../css/online.css';
@@ -142,12 +142,53 @@ const QUICK = ['👋', '👍', '😀', '❤️', '🙏', '❓', '✅', '🌟'];
 export function Chat({ msgs, me, chatOn, isMod, onSend, onHide }) {
     const [text, setText] = useState('');
     const box = useRef(null);
-    useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [msgs.length]);
-    const send = (t) => { const v = (t ?? text).trim(); if (!v) return; onSend(v); setText(''); };
+    // آیا کاربر پایینِ گفت‌وگو است؟ (اگر بالا رفته تا پیامِ قدیمی بخواند، صفحه را از زیرِ دستش نمی‌کشیم)
+    const atBottom = useRef(true);
+    const seen = useRef(0);
+    const [fresh, setFresh] = useState(0);   // پیام‌های تازه‌ای که کاربر هنوز ندیده (وقتی بالا رفته)
+    const lastId = msgs.length ? msgs[msgs.length - 1].id : 0;
+    const toBottom = (smooth = false) => {
+        const el = box.current;
+        if (!el) return;
+        // راهِ کوتاه نرم، راهِ دور فوری (اسکرولِ نرمِ طولانی روی گوشی‌های ضعیف نیمه‌کاره می‌ماند)
+        const far = el.scrollHeight - el.scrollTop - el.clientHeight > 600;
+        el.scrollTo({ top: el.scrollHeight, behavior: smooth && !far ? 'smooth' : 'auto' });
+        atBottom.current = true;
+        setFresh(0);
+    };
+    const onScroll = () => {
+        const el = box.current;
+        if (!el) return;
+        atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+        if (atBottom.current) setFresh(0);
+    };
+    /*
+     * پیامِ تازه → اگر پایین بودیم (یا پیامِ خودم است) تا آخرین پیام برو.
+     * قبلاً به «تعدادِ پیام‌ها» گوش می‌داد؛ وقتی گفت‌وگو به سقفِ ۲۰۰ پیام می‌رسید تعداد دیگر عوض نمی‌شد
+     * و پیامِ تازه زیرِ کادر پنهان می‌ماند. حالا به شناسه‌ی آخرین پیام گوش می‌دهد و پیش از نقاشیِ صفحه
+     * (useLayoutEffect) جابه‌جا می‌کند تا پرشی دیده نشود.
+     */
+    useLayoutEffect(() => {
+        if (!lastId) return;
+        const mineLast = msgs[msgs.length - 1]?.uid === me;
+        if (atBottom.current || mineLast || !seen.current) toBottom(!!seen.current);
+        else setFresh((n) => n + msgs.filter((m) => m.id > seen.current).length);
+        seen.current = lastId;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [lastId]);
+    // کادر بزرگ/کوچک شد (باز شدنِ زبانه‌ی گفت‌وگو، کیبوردِ گوشی، چرخاندن) → اگر پایین بودیم، پایین بمانیم
+    useEffect(() => {
+        const el = box.current;
+        if (!el || typeof ResizeObserver === 'undefined') return undefined;
+        const ro = new ResizeObserver(() => { if (atBottom.current) el.scrollTop = el.scrollHeight; });
+        ro.observe(el);
+        return () => ro.disconnect();
+    }, []);
+    const send = (t) => { const v = (t ?? text).trim(); if (!v) return; onSend(v); setText(''); atBottom.current = true; };
     const can = chatOn || isMod;
     return (
         <div className="oc-chat">
-            <div className="oc-msgs" ref={box}>
+            <div className="oc-msgs" ref={box} onScroll={onScroll} role="log" aria-live="polite" aria-relevant="additions">
                 {!msgs.length && <div className="oc-empty">💬 هنوز پیامی نیامده. سلام کن!</div>}
                 {msgs.map((m) => (
                     <div key={m.id} className={`oc-msg ${m.uid === me ? 'mine' : ''} ${m.kind === 'system' ? 'sys' : ''}`}>
@@ -157,6 +198,7 @@ export function Chat({ msgs, me, chatOn, isMod, onSend, onHide }) {
                     </div>
                 ))}
             </div>
+            {fresh > 0 && <button type="button" className="oc-fresh" onClick={() => toBottom(true)}>⬇️ {fa(fresh)} پیامِ تازه</button>}
             {can ? (
                 <>
                     <div className="oc-quick">{QUICK.map((e) => <button key={e} type="button" onClick={() => send(e)}>{e}</button>)}</div>

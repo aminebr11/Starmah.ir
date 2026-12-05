@@ -840,3 +840,9 @@ html.oc-kb nav.oc-bar,html.oc-kb .oc-pages,html.oc-kb .oc-announce{display:none}
 @media (max-width:600px){.oc-spk{max-width:40%;font-size:11.5px;padding:3px 8px 3px 6px}}
 @media (prefers-reduced-motion:no-preference){.oc-spk i{animation:oc-spk-mic 1s ease-in-out 3}}
 @keyframes oc-spk-mic{50%{transform:scale(1.25)}}
+
+/* ═══════════ نسخه‌ی ۱۰۶: گفت‌وگو — همیشه آخرین پیام دیده شود ═══════════ */
+.oc-chat{position:relative}
+.oc-msgs{overflow-anchor:none}
+.oc-fresh{position:absolute;left:50%;transform:translateX(-50%);bottom:150px;z-index:3;border:0;border-radius:99px;background:#7c3aed;color:#fff;
+  font:inherit;font-size:13px;font-weight:900;padding:8px 16px;box-shadow:0 8px 18px -6px rgba(76,29,149,.6);cursor:pointer}
