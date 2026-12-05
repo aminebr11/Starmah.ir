@@ -111,7 +111,14 @@ export function AudioSink({ track, muted, onBlocked }) {
         if (track) el.play().catch(() => onBlocked?.());
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [track]);
-    useEffect(() => { if (ref.current) ref.current.muted = !!muted; }, [muted]);
+    useEffect(() => {
+        const el = ref.current;
+        if (!el) return;
+        el.muted = !!muted;
+        // صدایی که تازه اجازه گرفته: اگر مرورگر پخش را نگه داشته، دوباره راه بیفتد
+        if (!muted && el.paused && el.srcObject) el.play().catch(() => onBlocked?.());
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [muted]);
     return <audio ref={ref} autoPlay playsInline data-oc-audio="1" />;
 }
 

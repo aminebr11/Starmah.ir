@@ -260,6 +260,10 @@ class OnlineClassService
         }
         $room->forceFill(['status' => 'live', 'started_at' => now(), 'ended_at' => null, 'host_seen_at' => now(),
             'media' => OnlineAccess::media(), 'xp_done' => false])->save();
+        // هر جلسه از صفر: اجازه‌های جلسه‌ی قبل (میکروفون/دوربین/تخته، دستِ بالا، «میکِ همه باز») نماند
+        OnlineParticipant::where('room_id', $room->id)->where('role', 'student')
+            ->update(['can_speak' => false, 'can_video' => false, 'can_draw' => false, 'hand_at' => null]);
+        $room->setOpts(['open_mics' => false]);
         $room->bump();
         $this->announce($room);
     }

@@ -618,6 +618,27 @@ class OnlineClassTest extends TestCase
         $this->actingAs($student)->postJson(route('online.control', $room), ['action' => 'perm', 'user' => $student->id, 'perm' => 'all', 'value' => true])->assertForbidden();
     }
 
+    /** جلسه‌ی تازه‌ی همان کلاس با اجازه‌های جلسه‌ی قبل شروع نمی‌شود (میکروفونِ بچه‌ها بسته). */
+    public function test_new_session_starts_with_no_student_permissions(): void
+    {
+        [, $teacher, , $student, , , $room] = $this->live();
+        $this->actingAs($student)->postJson(route('online.join', $room))->assertOk();
+        $ctl = fn (array $d) => $this->actingAs($teacher)->postJson(route('online.control', $room), $d);
+        $ctl(['action' => 'open_mics', 'value' => true])->assertOk();
+        $ctl(['action' => 'perm', 'user' => $student->id, 'perm' => 'all', 'value' => true])->assertOk();
+        $this->actingAs($student)->postJson(route('online.hand', $room), ['up' => true])->assertOk();
+
+        // جلسه‌ی بعد (همان اتاق دوباره برگزار می‌شود)
+        $room->fresh()->forceFill(['status' => 'scheduled'])->save();
+        $this->actingAs($teacher)->postJson(route('online.join', $room))->assertOk()->assertJsonPath('me.role', 'host');
+        $p = OnlineParticipant::where('room_id', $room->id)->where('user_id', $student->id)->firstOrFail();
+        $this->assertFalse($p->can_speak || $p->can_video || $p->can_draw);
+        $this->assertNull($p->hand_at);
+        $this->assertFalse((bool) $room->fresh()->opt('open_mics', false));
+        $me = $this->actingAs($student)->postJson(route('online.join', $room))->assertOk()->json('me');
+        $this->assertFalse($me['can_speak']);
+    }
+
     /** تصویرِ خوش‌آمد، سابقه‌ی گفت‌وگو در گزارش، چیدمانِ «همه‌ی دوربین‌ها» و بازگشتِ ناظر. */
     public function test_welcome_image_chat_history_gallery_and_supervisor_back_link(): void
     {

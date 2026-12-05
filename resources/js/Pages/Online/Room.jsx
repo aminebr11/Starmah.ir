@@ -146,6 +146,8 @@ export default function Room({ room, me, config, back }) {
     const bookRendering = useRef(new Set()); // صفحه‌هایی که در حالِ ساختنِ تصویرشان هستیم
     const localRef = useRef(local);
     localRef.current = local;
+    const closing = useRef({ mic: false, cam: false });
+    const heardRef = useRef([]);
 
     const page = st?.settings?.page ?? 0;
     const media = st?.media || room.media;
@@ -568,8 +570,17 @@ export default function Room({ room, me, config, back }) {
             const prev = mineRef.current;
             mineRef.current = d.me;
             setMine(d.me);
-            if (prev && prev.can_speak && !d.me.can_speak && localRef.current.mic) { toggleMic(false); toast('🎤 معلم میکروفونت را بست.', 'info'); }
-            if (prev && prev.can_video && !d.me.can_video && localRef.current.cam) toggleCam(false);
+            // بی‌اجازه = میکروفون/دوربین خاموش، در «هر» همگام‌سازی (نه فقط لحظه‌ی بستنِ اجازه).
+            // قبلاً اگر آن لحظه دیده نمی‌شد (برگشت از برنامه‌ی دیگر، ورودِ دوباره، پاسخِ کند)، میکروفون باز می‌ماند.
+            if (!isMod && !d.me.can_speak && localRef.current.mic && !closing.current.mic) {
+                closing.current.mic = true;
+                toggleMic(false).finally(() => { closing.current.mic = false; });
+                toast(prev?.can_speak ? '🎤 معلم میکروفونت را بست.' : '🎤 میکروفون بسته شد؛ برای صحبت دست بالا کن.', 'info');
+            }
+            if (!isMod && !d.me.can_video && localRef.current.cam && !closing.current.cam) {
+                closing.current.cam = true;
+                toggleCam(false).finally(() => { closing.current.cam = false; });
+            }
             if (prev && !prev.can_speak && d.me.can_speak && !isMod) toast('🎤 معلم اجازه‌ی صحبت داد! دکمه‌ی میکروفون را بزن.', 'success');
             if (prev && !prev.can_draw && d.me.can_draw && !isMod) toast('✏️ حالا می‌توانی روی تخته بنویسی!', 'success');
             if (prev && d.me.stars > prev.stars) { showReact('⭐', 'معلم'); toast('⭐ آفرین! از معلم ستاره گرفتی.', 'success'); }
@@ -1214,7 +1225,8 @@ export default function Room({ room, me, config, back }) {
             finishUrl: R('record.finish'),
             getStage: () => ({ mode: localRef.current.screen && stRef.current?.settings?.stage === 'screen' ? 'screen' : stRef.current?.settings?.stage === 'cam' ? 'cam' : 'board',
                 canvases: board.current?.canvases() || [], screen: screenEl.current, cam: camEl.current }),
-            getAudioTracks: () => [localRef.current.mic, playTracks.current.audio, ...(tr.current?.remoteAudioTracks() || [])].filter(Boolean),
+            // فقط صداهایی که در کلاس شنیده می‌شوند (دانش‌آموزِ بی‌اجازه در فیلم هم نیست)
+            getAudioTracks: () => [localRef.current.mic, playTracks.current.audio, ...heardRef.current].filter(Boolean),
             onState: (s) => { if (s === 'error') toast('بخشی از ضبط بارگذاری نشد.'); },
         });
         r.start();
@@ -1334,6 +1346,16 @@ export default function Room({ room, me, config, back }) {
     // صدای هر نفر + صدای فیلم/آهنگِ معلم (با LiveKit جدا می‌آید)
     const audioTracks = useMemo(() => Object.entries(tiles).flatMap(([uid, t]) => (Number(uid) === me.id ? []
         : [t.audio && [uid, t.audio], t.saudio && [`${uid}:s`, t.saudio]].filter(Boolean))), [tiles, me.id]);
+    // صدای هر نفر فقط وقتی شنیده (و ضبط) می‌شود که اجازه‌ی صحبت دارد: معلم و ناظر همیشه، دانش‌آموز فقط با اجازه.
+    // حتی اگر گوشیِ یک دانش‌آموز (نسخه‌ی قدیمیِ صفحه، اینترنتِ قطع‌ووصل) میکروفون را باز نگه دارد، صدایش به کسی نمی‌رسد.
+    const canHear = (key) => {
+        const uid = Number(String(key).split(':')[0]);
+        if (uid === room.teacher_id) return true;
+        const p = people.find((x) => x.id === uid);
+        if (!p) return !!st?.settings?.open_mics;
+        return p.role !== 'student' || !!p.can_speak;
+    };
+    heardRef.current = audioTracks.filter(([k]) => canHear(k)).map(([, t]) => t);
     // فیلمِ معلم: گوشی‌ها نسخه‌ی سبک‌تر (LiveKit)
     useEffect(() => { if (!isHost) tr.current?.setMovie?.(st?.settings?.playing?.kind === 'video'); }, [isHost, st?.settings?.playing?.kind, tiles]);
 
@@ -1423,7 +1445,7 @@ export default function Room({ room, me, config, back }) {
     return (
         <div className={`oc ${isHost ? 'is-host' : ''} ${canDraw && stage === 'board' ? 'has-tools' : ''} ${kidFull ? 'kid-board' : ''} ${kidMedia ? 'kid-media' : ''} ${fs ? 'oc-fs' : ''}`} dir="rtl">
             <Head title={room.title} />
-            {audioTracks.map(([uid, t]) => <AudioSink key={`${uid}:${t.id}`} track={t} muted={mute} onBlocked={() => setAudioBlocked(true)} />)}
+            {audioTracks.map(([uid, t]) => <AudioSink key={`${uid}:${t.id}`} track={t} muted={mute || !canHear(uid)} onBlocked={() => setAudioBlocked(true)} />)}
 
             <header className="oc-top">
                 <button type="button" className="oc-ib" onClick={() => setLeaveOpen(true)} title="خروج" aria-label="خروج از کلاس">→</button>
