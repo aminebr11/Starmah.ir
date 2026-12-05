@@ -220,6 +220,63 @@ class OnlineExamTest extends TestCase
         $this->assertSame(0, SmartExamAttempt::where('status', 'in_progress')->count());
     }
 
+    public function test_saved_class_exam_templates(): void
+    {
+        [$teacher, $classroom, $student, $other, $room] = $this->live();
+        $otherTeacher = $this->makeUser($teacher->school, Roles::TEACHER);
+        $settings = ['mode' => 'free', 'seconds' => 25, 'total_min' => 7, 'reveal' => false, 'chat_off' => true, 'shuffle' => false];
+
+        // ذخیره بدونِ شروع: پیش‌نویسِ «کلاسی»، برای بچه‌ها دیده نمی‌شود
+        $id = $this->actingAs($teacher)->postJson(route('online.exam.save', $room), ['title' => 'مرورِ جمع', 'questions' => $this->questions(),
+            'settings' => $settings])->assertOk()->json('id');
+        $tpl = SmartExam::findOrFail($id);
+        $this->assertSame(['class', 'draft'], [$tpl->kind, $tpl->status]);
+        $this->assertTrue($tpl->rules['saved']);
+        $this->assertSame('free', $tpl->rules['class']['mode']);
+        $this->assertNull(OnlineExam::first());
+        $this->actingAs($student)->postJson(route('online.exam.save', $room), ['questions' => $this->questions()])->assertForbidden();
+
+        // در «ساخته‌های من»: بخشِ «آزمون‌های کلاسی» (و نه در آزمون‌های هوشمند)
+        $lists = $this->actingAs($teacher)->getJson(route('online.exam.sources', [$room, 'kind' => 'lists']))->assertOk()->json();
+        $this->assertSame([$id], array_column($lists['class'], 'id'));
+        $this->assertTrue($lists['class'][0]['saved']);
+        $this->assertSame(25, $lists['class'][0]['settings']['seconds']);
+        $this->assertNotContains($id, array_column($lists['exams'], 'id'));
+        $this->assertSame($classroom->id, $lists['ctx']['classroom_id']);
+
+        // ویرایش: همان قالب به‌روز می‌شود (آزمونِ تکراری ساخته نمی‌شود)
+        $q2 = $this->questions();
+        $q2[0]['prompt'] = '۲+۴ چند می‌شود؟';
+        $this->assertSame($id, $this->actingAs($teacher)->postJson(route('online.exam.save', $room), ['exam_id' => $id, 'title' => 'مرورِ جمع ۲',
+            'questions' => $q2, 'settings' => $settings])->assertOk()->json('id'));
+        $this->assertSame('۲+۴ چند می‌شود؟', $tpl->fresh()->questions()->orderBy('sort')->first()->prompt);
+        $this->assertSame(1, SmartExam::where('kind', 'class')->count());
+
+        // آزمونِ غیرکلاسی یا آزمونِ معلمِ دیگر دست نمی‌خورد → نسخه‌ی کلاسیِ تازه
+        $practice = SmartExam::create(['school_id' => $teacher->school_id, 'teacher_id' => $teacher->id, 'title' => 'تمرینی', 'kind' => 'practice', 'status' => 'published']);
+        $copy = $this->actingAs($teacher)->postJson(route('online.exam.save', $room), ['exam_id' => $practice->id, 'questions' => $q2])->assertOk()->json('id');
+        $this->assertNotSame($practice->id, $copy);
+        $this->assertSame('practice', $practice->fresh()->kind);
+        $this->actingAs($otherTeacher)->postJson(route('online.exam.archive', $room), ['exam_id' => $id])->assertForbidden();
+
+        // شروعِ سریع از قالب با تنظیماتِ خودش
+        $this->actingAs($teacher)->postJson(route('online.exam.start', $room), $settings + ['exam_id' => $id])->assertOk();
+        $oe = OnlineExam::firstOrFail();
+        $this->assertSame([$id, 'free'], [$oe->smart_exam_id, $oe->mode]);
+        $this->assertSame([25], array_values(array_unique(array_column($oe->plan, 'sec'))));
+        $this->assertFalse($room->fresh()->opt('chat', true));
+        $this->assertSame(1, collect($this->actingAs($teacher)->getJson(route('online.exam.sources', [$room, 'kind' => 'lists']))->json('class'))->firstWhere('id', $id)['runs']);
+
+        // قالبِ اجراشده ویرایش شود → نسخه‌ی تازه (نتیجه‌های قبلی دست نمی‌خورند)
+        $this->exam($room, $student);
+        $this->assertNotSame($id, $this->actingAs($teacher)->postJson(route('online.exam.save', $room), ['exam_id' => $id, 'questions' => $q2])->json('id'));
+
+        // بایگانی
+        $this->actingAs($teacher)->postJson(route('online.exam.archive', $room), ['exam_id' => $id])->assertOk();
+        $this->assertNotContains($id, array_column($this->actingAs($teacher)->getJson(route('online.exam.sources', [$room, 'kind' => 'lists']))->json('class'), 'id'));
+        $this->actingAs($teacher)->postJson(route('online.exam.archive', $room), ['exam_id' => $practice->id])->assertNotFound();
+    }
+
     public function test_question_sources_and_class_mistakes(): void
     {
         [$teacher, $classroom, $student, $other, $room] = $this->live();

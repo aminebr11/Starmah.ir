@@ -565,10 +565,47 @@ class RoomController extends Controller
         $teacher = $request->user();
 
         return response()->json(match ($d['kind']) {
-            'lists' => $src->lists($teacher),
+            'lists' => $src->lists($teacher) + $this->examCtx($room, $teacher),
             'mistakes' => ['questions' => $src->mistakes($room, $teacher, (int) ($d['days'] ?? 30), $d['kinds'] ?? ['exam', 'game', 'contest', 'poll'])],
             default => ['questions' => $src->questions($teacher, $d['kind'], (int) ($d['id'] ?? 0))],
         });
+    }
+
+    /** کلاس‌های معلم و زمینه‌ی پیش‌فرض (کلاسِ همین کلاسِ آنلاین) برای فرمِ هوش مصنوعی و بانک. */
+    private function examCtx(OnlineRoom $room, \App\Models\User $teacher): array
+    {
+        $classes = rescue(fn () => \App\Support\Curriculum::teacherClasses($teacher), [], false);
+        $c = collect($classes)->firstWhere('id', $room->classroom_id) ?? (count($classes) === 1 ? $classes[0] : null);
+
+        return ['classes' => $classes, 'ctx' => $c ? ['classroom_id' => $c['id'], 'grade' => $c['grade'], 'level' => $c['level']] : (object) []];
+    }
+
+    /** «💾 ذخیره در آزمون‌های کلاسی»: قالبِ آماده برای شروعِ سریع (بی‌نیاز از حضورِ بچه‌ها). */
+    public function examSave(Request $request, OnlineRoom $room, OnlineExamService $exams): JsonResponse
+    {
+        [$role] = $this->ctx($request, $room, false);
+        abort_unless($role === 'host', 403);
+        abort_unless(\App\Models\OnlineExam::ready(), 503, 'جدولِ آزمونِ کلاسی هنوز ساخته نشده است (php artisan migrate).');
+        $d = $request->validate([
+            'exam_id' => 'nullable|integer', 'title' => 'nullable|string|max:150', 'questions' => 'required|array|min:1|max:60',
+            'questions.*' => 'array', 'settings' => 'nullable|array', 'ctx' => 'nullable|array',
+        ]);
+        $exam = $exams->saveClassExam($room, $request->user(), $d['questions'], (string) ($d['title'] ?? ''), (array) ($d['settings'] ?? []),
+            isset($d['exam_id']) ? (int) $d['exam_id'] : null, (array) ($d['ctx'] ?? []), true);
+
+        return response()->json(['id' => $exam->id, 'title' => $exam->title, 'n' => $exam->questions->count()]);
+    }
+
+    /** بایگانیِ یک آزمونِ کلاسی (از فهرست برداشته می‌شود؛ نتیجه‌های قبلی می‌مانند). */
+    public function examArchive(Request $request, OnlineRoom $room): JsonResponse
+    {
+        [$role] = $this->ctx($request, $room, false);
+        abort_unless($role === 'host', 403);
+        $d = $request->validate(['exam_id' => 'required|integer']);
+        $exam = \App\Models\SmartExam::where('teacher_id', $request->user()->id)->where('kind', 'class')->findOrFail($d['exam_id']);
+        $exam->update(['status' => 'archived']);
+
+        return response()->json(['ok' => true]);
     }
 
     /** بانکِ سؤالِ معلم برای آزمونِ کلاسی (همان انتخابگرِ آزمونِ هوشمند، بی‌نیاز از روشن بودنِ آزمایشگاه). */
@@ -609,7 +646,7 @@ class RoomController extends Controller
             'exam_id' => 'nullable|integer', 'questions' => 'nullable|array|max:60', 'questions.*' => 'array',
             'title' => 'nullable|string|max:150', 'mode' => 'required|in:sync,free', 'seconds' => 'nullable|integer|min:0|max:600',
             'total_min' => 'nullable|integer|min:0|max:180', 'reveal' => 'nullable|boolean', 'chat_off' => 'nullable|boolean',
-            'shuffle' => 'nullable|boolean',
+            'shuffle' => 'nullable|boolean', 'ctx' => 'nullable|array',
         ]);
         abort_if(empty($d['exam_id']) && empty($d['questions']), 422, 'یک آزمون یا چند سؤال انتخاب کنید.');
         $oe = $exams->start($room, $request->user(), $d);

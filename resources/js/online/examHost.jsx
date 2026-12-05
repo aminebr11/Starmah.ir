@@ -34,18 +34,25 @@ export function ExamBuilder({ R, onClose, onStarted }) {
     const [tab, setTab] = useState('mine');
     const [step, setStep] = useState('pick');          // pick | ready
     const [basket, setBasket] = useState([]);
-    const [fromExam, setFromExam] = useState(null);     // اگر سبد دقیقاً همان یک آزمونِ هوشمند است → همان آزمون اجرا شود
+    // آزمونی که سبد از آن آمده: {id, cls} — اگر سبد دست نخورده (dirty=false) همان آزمون اجرا می‌شود؛
+    // اگر «کلاسی» است و تغییر کرده، همان قالب به‌روز و بعد اجرا می‌شود (آزمونِ تکراری ساخته نمی‌شود)
+    const [base, setBase] = useState(null);
+    const [dirty, setDirty] = useState(false);
     const [lists, setLists] = useState(null);
     const [open, setOpen] = useState(null);             // {kind, id, title, questions}
     const [mist, setMist] = useState({ days: 30, rows: null, busy: false });
     const [ctx, setCtx] = useState({});
     const [cfg, setCfg] = useState({ title: '', mode: 'sync', seconds: 0, total_min: 0, reveal: true, chat_off: true, shuffle: false });
     const [busy, setBusy] = useState(false);
-    const set = (k, v) => setCfg((c) => ({ ...c, [k]: v }));
+    const set = (k, v) => { setCfg((c) => ({ ...c, [k]: v })); if (k === 'title' && base?.cls) setDirty(true); };
 
-    useEffect(() => {
-        axios.get(R('exam.sources'), { params: { kind: 'lists' } }).then(({ data }) => setLists(data)).catch(() => setLists({ exams: [], games: [], contests: [], error: true }));
-    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    const loadLists = () => axios.get(R('exam.sources'), { params: { kind: 'lists' } })
+        .then(({ data }) => {
+            setLists(data);
+            setCtx((c) => (Object.keys(c).length ? c : { ...(data.ctx || {}) }));
+        })
+        .catch(() => setLists((l) => l || { class: [], exams: [], games: [], contests: [], error: true }));
+    useEffect(() => { loadLists(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
     const loadMist = (days) => {
         setMist((m) => ({ ...m, days, busy: true }));
@@ -56,19 +63,19 @@ export function ExamBuilder({ R, onClose, onStarted }) {
     useEffect(() => { if (tab === 'mist' && !mist.rows && !mist.busy) loadMist(mist.days); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const have = useMemo(() => new Set(basket.map(keyOf)), [basket]);
-    const add = (qs, from, examId = null) => {
+    const add = (qs, from, src = null) => {
         const fresh = qs.map((q) => norm(q, from)).filter((q) => q.prompt.trim() && !have.has(keyOf(q)));
         if (!fresh.length) { toast('این سؤال‌ها از قبل در فهرست هستند.', 'info'); return; }
         const room = 60 - basket.length;
         if (room <= 0) { toast('حداکثر ۶۰ سؤال.', 'error'); return; }
-        setFromExam(examId && basket.length === 0 && fresh.length === qs.length ? examId : null);
+        if (src && basket.length === 0 && fresh.length === qs.length) { setBase(src); setDirty(false); } else setDirty(true);
         setBasket((b) => [...b, ...fresh.slice(0, room)]);
         toast(`✅ ${fa(Math.min(room, fresh.length))} سؤال اضافه شد.`, 'success');
         if (!cfg.title && open?.title) set('title', open.title);
     };
-    const edit = (i, patch) => { setFromExam(null); setBasket((b) => b.map((q, j) => (j === i ? { ...q, ...patch } : q))); };
-    const remove = (i) => { setFromExam(null); setBasket((b) => b.filter((_, j) => j !== i)); };
-    const move = (i, d) => { setFromExam(null); setBasket((b) => { const n = [...b]; const j = i + d; if (j < 0 || j >= n.length) return b; [n[i], n[j]] = [n[j], n[i]]; return n; }); };
+    const edit = (i, patch) => { setDirty(true); setBasket((b) => b.map((q, j) => (j === i ? { ...q, ...patch } : q))); };
+    const remove = (i) => { setDirty(true); setBasket((b) => b.filter((_, j) => j !== i)); };
+    const move = (i, d) => { setDirty(true); setBasket((b) => { const n = [...b]; const j = i + d; if (j < 0 || j >= n.length) return b; [n[i], n[j]] = [n[j], n[i]]; return n; }); };
 
     const openItem = async (kind, it) => {
         if (open?.kind === kind && open.id === it.id) { setOpen(null); return; }
@@ -80,13 +87,31 @@ export function ExamBuilder({ R, onClose, onStarted }) {
     };
 
     const total = basket.reduce((s, q) => s + (Number(cfg.seconds) || Number(q.time_limit) || DEF_SEC[q.type] || 20), 0);
+    const settings = () => ({ mode: cfg.mode, seconds: Number(cfg.seconds) || 0, total_min: cfg.mode === 'free' ? Number(cfg.total_min) || 0 : 0,
+        reveal: cfg.reveal, chat_off: cfg.chat_off, shuffle: cfg.shuffle });
+    const saveReq = () => axios.post(R('exam.save'), { exam_id: base?.cls ? base.id : null, title: cfg.title.trim() || 'آزمونِ کلاسی',
+        questions: basket, settings: settings(), ctx });
+    const savedNow = !!base?.cls && !dirty;
+    const save = async () => {
+        if (!basket.length || busy) return;
+        setBusy(true);
+        try {
+            const { data } = await saveReq();
+            setBase({ id: data.id, cls: true }); setDirty(false);
+            toast('💾 در «آزمون‌های کلاسی» ذخیره شد؛ هر وقت خواستید از «ساخته‌های من» شروعش کنید.', 'success');
+            loadLists();
+        } catch (e) {
+            toast(e?.response?.data?.message || 'ذخیره نشد.', 'error');
+        } finally { setBusy(false); }
+    };
     const start = async () => {
         if (!basket.length || busy) return;
         setBusy(true);
         try {
-            const body = { mode: cfg.mode, seconds: Number(cfg.seconds) || 0, total_min: cfg.mode === 'free' ? Number(cfg.total_min) || 0 : 0,
-                reveal: cfg.reveal, chat_off: cfg.chat_off, shuffle: cfg.shuffle, title: cfg.title.trim() || 'آزمونِ کلاسی' };
-            if (fromExam) body.exam_id = fromExam; else body.questions = basket;
+            const body = { ...settings(), title: cfg.title.trim() || 'آزمونِ کلاسی', ctx };
+            let examId = base && !dirty ? base.id : null;
+            if (!examId && base?.cls) { const { data } = await saveReq(); examId = data.id; }
+            if (examId) body.exam_id = examId; else body.questions = basket;
             await axios.post(R('exam.start'), body);
             toast('🚀 آزمون برای همه شروع شد!', 'success');
             onStarted?.();
@@ -95,6 +120,49 @@ export function ExamBuilder({ R, onClose, onStarted }) {
             toast(e?.response?.data?.message || 'آزمون شروع نشد.', 'error');
         } finally { setBusy(false); }
     };
+
+    /** قالبِ ذخیره‌شده را برای ویرایش باز کن (سؤال‌ها + نام + تنظیمات). */
+    const openTemplate = async (it) => {
+        try {
+            const { data } = await axios.get(R('exam.sources'), { params: { kind: 'exam', id: it.id } });
+            setBasket((data.questions || []).map((q) => norm(q, 'exam')));
+            setBase({ id: it.id, cls: true }); setDirty(false);
+            setCfg((c) => ({ ...c, ...(it.settings || {}), title: it.title }));
+            setStep('ready');
+        } catch { toast('آزمون باز نشد.', 'error'); }
+    };
+    const quickStart = async (it) => {
+        if (busy || !window.confirm(`«${it.title}» برای همه شروع شود؟`)) return;
+        setBusy(true);
+        try {
+            await axios.post(R('exam.start'), { ...(it.settings || {}), exam_id: it.id, title: it.title });
+            toast('🚀 آزمون برای همه شروع شد!', 'success');
+            onStarted?.();
+            onClose();
+        } catch (e) { toast(e?.response?.data?.message || 'آزمون شروع نشد.', 'error'); } finally { setBusy(false); }
+    };
+    const archive = async (it) => {
+        if (!window.confirm(`«${it.title}» از فهرست برداشته شود؟ (نتیجه‌های قبلی می‌مانند)`)) return;
+        try { await axios.post(R('exam.archive'), { exam_id: it.id }); if (base?.id === it.id) setBase(null); loadLists(); } catch { toast('برداشته نشد.', 'error'); }
+    };
+    const classList = (items) => (
+        <div className="oc-exb-list">
+            {!items?.length && <div className="oc-empty oc-exb-hint">هنوز آزمونِ کلاسی ندارید. سؤال‌ها را انتخاب کنید و در مرحله‌ی «ترتیب و زمان» دکمه‌ی «💾 ذخیره» را بزنید تا این‌جا آماده بماند.</div>}
+            {items?.map((it) => (
+                <div key={`c${it.id}`} className="oc-exb-item tpl">
+                    <div className="oc-exb-row">
+                        <button type="button" className="oc-exb-name" onClick={() => openTemplate(it)} title="باز کردن برای ویرایش">
+                            <b>{it.saved && !it.runs ? '⭐ ' : ''}{it.title}</b>
+                            <small>{fa(it.n)} سؤال · {it.settings?.mode === 'free' ? '🏃 آزاد' : '👥 هم‌گام'}{it.runs ? ` · اجرا شده ${fa(it.runs)} بار` : ' · آماده'}{it.at ? ` · ${it.at}` : ''}</small>
+                        </button>
+                        <button type="button" className="oc-exb-go" disabled={busy} onClick={() => quickStart(it)}>🚀 شروع</button>
+                        <button type="button" className="oc-exb-add" onClick={() => openTemplate(it)}>✏️</button>
+                        <button type="button" className="oc-exb-del" onClick={() => archive(it)} aria-label="برداشتن از فهرست">🗑️</button>
+                    </div>
+                </div>
+            ))}
+        </div>
+    );
 
     const srcList = (kind, items, empty) => (
         <div className="oc-exb-list">
@@ -109,7 +177,7 @@ export function ExamBuilder({ R, onClose, onStarted }) {
                             try {
                                 const { data } = await axios.get(R('exam.sources'), { params: { kind, id: it.id } });
                                 if (!cfg.title) set('title', it.title);
-                                add(data.questions || [], kind, kind === 'exam' ? it.id : null);
+                                add(data.questions || [], kind, kind === 'exam' ? { id: it.id, cls: false } : null);
                             } catch { toast('سؤال‌ها بارگذاری نشد.', 'error'); }
                         }}>➕ همه</button>
                     </div>
@@ -142,6 +210,7 @@ export function ExamBuilder({ R, onClose, onStarted }) {
                     <div className="oc-exb-body">
                         {tab === 'mine' && (!lists ? <div className="oc-empty">در حالِ بارگذاری…</div> : (
                             <>
+                                <h4>📝 آزمون‌های کلاسیِ من</h4>{classList(lists.class)}
                                 <h4>🧪 آزمون‌های هوشمند</h4>{srcList('exam', lists.exams, 'هنوز آزمونی نساخته‌اید.')}
                                 <h4>🎮 بازی‌ها</h4>{srcList('game', lists.games, 'بازیِ سؤال‌دار ندارید.')}
                                 <h4>🏆 مسابقه‌های زنده</h4>{srcList('contest', lists.contests, 'مسابقه‌ای ندارید.')}
@@ -174,7 +243,7 @@ export function ExamBuilder({ R, onClose, onStarted }) {
                                 existingIds={basket.map((q) => q.bank_id).filter(Boolean)} onAdd={(rows) => add(rows, 'bank')} />
                         )}
                         {tab === 'ai' && (
-                            <AiQuestionPanel endpoint={R('exam.ai')} context={ctx} onContext={(p) => setCtx((c) => ({ ...c, ...p }))}
+                            <AiQuestionPanel endpoint={R('exam.ai')} context={ctx} classes={lists?.classes || []} onContext={(p) => setCtx((c) => ({ ...c, ...p }))}
                                 types={['mc', 'tf', 'blank']} maxCount={20} kind="class" defaults={{ count: 5, types: ['mc'] }}
                                 existing={basket.map((q) => q.prompt)} onAdd={(list) => add(list, 'ai')} />
                         )}
@@ -241,7 +310,10 @@ export function ExamBuilder({ R, onClose, onStarted }) {
                     </div>
                     <div className="oc-exb-foot">
                         <button type="button" className="oc-back" onClick={() => setStep('pick')}>→ افزودنِ سؤال</button>
-                        <button type="button" className="oc-go" disabled={!basket.length || busy} onClick={start}>{busy ? 'در حالِ شروع…' : `🚀 شروع برای همه (${fa(basket.length)} سؤال)`}</button>
+                        <span className="oc-exb-acts">
+                            <button type="button" className="oc-exb-save" disabled={!basket.length || busy || savedNow} onClick={save}>{savedNow ? '✓ ذخیره شد' : '💾 ذخیره در آزمون‌های کلاسی'}</button>
+                            <button type="button" className="oc-go" disabled={!basket.length || busy} onClick={start}>{busy ? 'صبر کنید…' : `🚀 شروع برای همه (${fa(basket.length)} سؤال)`}</button>
+                        </span>
                     </div>
                 </>
             )}

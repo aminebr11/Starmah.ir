@@ -82,6 +82,9 @@ export default function AiQuestionPanel({
     });
 
     const ready = !!context.subject || pages.length > 0;
+    // کادرِ «کلاس/درس/فصل/مبحث» تا وقتی معلم خودش نبندد باز می‌ماند (قبلاً با اولین حرفِ «درس» بسته می‌شد)
+    const [editCtx, setEditCtx] = useState(() => !context.subject);
+    const showCtx = !!onContext && (editCtx || !ready);
     const summary = contextLine(context, classes);
 
     const run = async () => {
@@ -154,11 +157,13 @@ export default function AiQuestionPanel({
             </div>
 
             <div className={`qk-summary ${ready ? '' : 'warn'}`}>
-                {ready ? <>🎯 {summary}{context.goal ? <em> — هدف: {context.goal}</em> : null}</> : (onContext ? '👇 اول کلاس و درس (و ترجیحاً فصل) را همین‌جا انتخاب کنید:' : 'ابتدا در گامِ «اطلاعاتِ پایه» کلاس و درس (و ترجیحاً فصل) را انتخاب کنید.')}
+                {ready && !showCtx ? <>🎯 {summary}{context.goal ? <em> — هدف: {context.goal}</em> : null}</> : (onContext ? '👇 کلاس، درس، فصل و مبحث را همین‌جا انتخاب کنید:' : 'ابتدا در گامِ «اطلاعاتِ پایه» کلاس و درس (و ترجیحاً فصل) را انتخاب کنید.')}
+                {ready && !showCtx && onContext && <button type="button" className="qk-link" onClick={() => setEditCtx(true)}>✏️ تغییر</button>}
             </div>
-            {!ready && onContext && (
+            {showCtx && (
                 <div className="qk-inline-ctx">
                     <CurriculumFields classes={classes} value={context} onChange={onContext} showGoal={false} />
+                    {context.subject && <button type="button" className="qk-btn sm" style={{ marginTop: 8 }} onClick={() => setEditCtx(false)}>✓ تأیید</button>}
                 </div>
             )}
 

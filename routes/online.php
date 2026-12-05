@@ -77,6 +77,8 @@ Route::middleware(['auth'])->prefix('online/{room}')->name('online.')->group(fun
     Route::post('/exam/start', [RoomController::class, 'examStart'])->middleware('throttle:online-act')->name('exam.start');
     Route::post('/exam/answer', [RoomController::class, 'examAnswer'])->name('exam.answer');
     Route::post('/exam/control', [RoomController::class, 'examControl'])->name('exam.control');
+    Route::post('/exam/save', [RoomController::class, 'examSave'])->middleware('throttle:online-act')->name('exam.save');
+    Route::post('/exam/archive', [RoomController::class, 'examArchive'])->name('exam.archive');
     Route::post('/record', [RoomController::class, 'recordChunk'])->middleware('throttle:online-act')->name('record');
     Route::post('/record/finish', [RoomController::class, 'recordFinish'])->name('record.finish');
     Route::get('/recording', [RoomController::class, 'recording'])->name('recording');

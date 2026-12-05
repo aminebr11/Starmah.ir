@@ -65,7 +65,7 @@ class OnlineExamService
         abort_unless(OnlineExam::ready(), 503, 'جدولِ آزمونِ کلاسی هنوز ساخته نشده است (php artisan migrate).');
         $exam = ! empty($d['exam_id'])
             ? SmartExam::with('questions')->where('teacher_id', $teacher->id)->findOrFail((int) $d['exam_id'])
-            : $this->createExam($room, $teacher, (array) ($d['questions'] ?? []), (string) ($d['title'] ?? ''), ! empty($d['shuffle']));
+            : $this->saveClassExam($room, $teacher, (array) ($d['questions'] ?? []), (string) ($d['title'] ?? ''), $d, null, (array) ($d['ctx'] ?? []));
         $qs = $exam->questions->values();
         abort_if($qs->isEmpty(), 422, 'این آزمون سؤالی ندارد.');
         abort_if($qs->count() > 60, 422, 'آزمونِ کلاسی حداکثر ۶۰ سؤال دارد.');
@@ -106,19 +106,57 @@ class OnlineExamService
         return $oe;
     }
 
-    /** آزمونِ تازه از سؤال‌های انتخاب‌شده (بانک، هوش مصنوعی، بازی، مسابقه، اشتباه‌ها): پیش‌نویسِ «کلاسی». */
-    private function createExam(OnlineRoom $room, User $teacher, array $questions, string $title, bool $shuffle): SmartExam
+    /** تنظیماتِ اجرای آزمونِ کلاسی (برای ذخیره در قالب). */
+    public static function cleanSettings(array $d): array
+    {
+        return [
+            'mode' => ($d['mode'] ?? 'sync') === 'free' ? 'free' : 'sync',
+            'seconds' => max(0, min(600, (int) ($d['seconds'] ?? 0))),
+            'total_min' => max(0, min(180, (int) ($d['total_min'] ?? 0))),
+            'reveal' => (bool) ($d['reveal'] ?? true), 'chat_off' => (bool) ($d['chat_off'] ?? false),
+            'shuffle' => (bool) ($d['shuffle'] ?? false),
+        ];
+    }
+
+    /**
+     * ساخت یا به‌روزرسانیِ یک «آزمونِ کلاسی» (پیش‌نویسِ دیده‌نشده برای بچه‌ها) از سؤال‌های انتخاب‌شده.
+     * - $examId آزمونِ «کلاسیِ» همین معلم و هنوز اجرانشده → همان به‌روز می‌شود؛
+     * - آزمونِ غیرکلاسی، یا کلاسیِ اجراشده (تا نتیجه‌های قبلی دست نخورند) → نسخه‌ی تازه.
+     *
+     * @param  array  $ctx  زمینه‌ی درسی (کلاس، درس، فصل، مبحث) برای دسته‌بندیِ سؤال‌ها در بانک
+     */
+    public function saveClassExam(OnlineRoom $room, User $teacher, array $questions, string $title, array $settings = [],
+        ?int $examId = null, array $ctx = [], bool $saved = false): SmartExam
     {
         $qs = TeacherExams::normalizeQuestions($questions);
         abort_if(! $qs, 422, 'هیچ سؤالی انتخاب نشده است.');
-        $exam = SmartExam::create([
-            'school_id' => $room->school_id ?: $teacher->school_id, 'teacher_id' => $teacher->id,
-            'title' => mb_substr(trim($title) ?: ('آزمونِ کلاسی — ' . $room->title), 0, 150),
-            'kind' => 'class', 'status' => 'draft',
-            'rules' => ['duration' => 30, 'attempts' => 50, 'show_answer' => true, 'show_result' => true,
-                'shuffle' => false, 'shuffle_choices' => $shuffle, 'one_per_page' => true],
-        ]);
-        app(TeacherExams::class)->syncQuestions($exam, array_slice($qs, 0, 60));
+        abort_if(count($qs) > 60, 422, 'آزمونِ کلاسی حداکثر ۶۰ سؤال دارد.');
+        $exam = $examId ? SmartExam::where('teacher_id', $teacher->id)->where('kind', 'class')->where('status', '!=', 'archived')->find($examId) : null;
+        if ($exam && SmartExamAttempt::where('smart_exam_id', $exam->id)->exists()) {
+            $exam = null;
+        }
+        $rules = $exam?->rules ?? ['duration' => 30, 'attempts' => 50, 'show_answer' => true, 'show_result' => true,
+            'shuffle' => false, 'one_per_page' => true];
+        $set = self::cleanSettings($settings);
+        $rules['shuffle_choices'] = $set['shuffle'];
+        $rules['class'] = $set;
+        if ($saved) {
+            $rules['saved'] = true;
+        }
+        $meta = [];
+        if ($ctx) {
+            $c = rescue(fn () => \App\Support\Curriculum::resolve($ctx, $teacher), [], false);
+            $meta = array_filter(array_intersect_key($c, array_flip(['level', 'grade', 'subject', 'book', 'chapter_id', 'chapter', 'topic'])),
+                fn ($v) => $v !== null && $v !== '');
+        }
+        $data = ['title' => mb_substr(trim($title) ?: ('آزمونِ کلاسی — ' . $room->title), 0, 150), 'rules' => $rules] + $meta;
+        if ($exam) {
+            $exam->update($data);
+        } else {
+            $exam = SmartExam::create($data + ['school_id' => $room->school_id ?: $teacher->school_id, 'teacher_id' => $teacher->id,
+                'kind' => 'class', 'status' => 'draft']);
+        }
+        app(TeacherExams::class)->syncQuestions($exam, $qs);
 
         return $exam->load('questions');
     }

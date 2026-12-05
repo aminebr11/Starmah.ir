@@ -25,12 +25,24 @@ class ClassQuestionSources
     public function lists(User $teacher): array
     {
         $exams = SmartExam::withCount('questions')->where('teacher_id', $teacher->id)->whereNotIn('status', ['archived'])
-            ->latest('id')->limit(80)->get(['id', 'title', 'kind', 'status', 'created_at']);
+            ->where('kind', '!=', 'class')->latest('id')->limit(80)->get(['id', 'title', 'kind', 'status', 'created_at']);
+        // «آزمون‌های کلاسی»: قالب‌های ذخیره‌شده + آزمون‌هایی که سرِ کلاس ساخته و اجرا شده‌اند
+        $class = SmartExam::withCount('questions')->where('teacher_id', $teacher->id)->where('kind', 'class')
+            ->whereNotIn('status', ['archived'])->latest('updated_at')->latest('id')->limit(80)->get(['id', 'title', 'rules', 'created_at', 'updated_at']);
+        $runs = \App\Models\OnlineExam::ready() && $class->isNotEmpty()
+            ? \App\Models\OnlineExam::whereIn('smart_exam_id', $class->pluck('id'))->selectRaw('smart_exam_id, count(*) as n, max(created_at) as last')
+                ->groupBy('smart_exam_id')->get()->keyBy('smart_exam_id') : collect();
         $games = EduGame::withCount('questions')->where('teacher_id', $teacher->id)->latest('id')->limit(80)->get(['id', 'title', 'status', 'created_at']);
         $contests = LiveContest::where('teacher_id', $teacher->id)->latest('id')->limit(80)->get(['id', 'title', 'questions', 'created_at']);
         $at = fn ($d) => $d ? \App\Support\Jalali::format($d) : null;
 
         return [
+            'class' => $class->filter(fn ($e) => $e->questions_count > 0)->map(fn ($e) => ['id' => $e->id, 'title' => $e->title,
+                'n' => $e->questions_count, 'at' => $at($e->updated_at ?? $e->created_at), 'saved' => ! empty($e->rules['saved']),
+                'runs' => (int) ($runs[$e->id]->n ?? 0),
+                'settings' => \App\Services\OnlineExamService::cleanSettings((array) ($e->rules['class'] ?? []))])
+                // قالب‌های آماده (هنوز اجرانشده) اول
+                ->sortBy(fn ($e) => $e['saved'] && ! $e['runs'] ? 0 : 1)->values(),
             'exams' => $exams->filter(fn ($e) => $e->questions_count > 0)->map(fn ($e) => ['id' => $e->id, 'title' => $e->title,
                 'n' => $e->questions_count, 'kind' => $e->kind, 'status' => $e->status, 'at' => $at($e->created_at)])->values(),
             'games' => $games->filter(fn ($g) => $g->questions_count > 0)->map(fn ($g) => ['id' => $g->id, 'title' => $g->title,
