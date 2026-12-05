@@ -830,3 +830,13 @@ html.oc-kb nav.oc-bar,html.oc-kb .oc-pages,html.oc-kb .oc-announce{display:none}
 .oc-rep-mh time{margin-inline-start:auto;font-variant-numeric:tabular-nums}
 .oc-rep-mh em{font-style:normal;background:#fee2e2;color:#b91c1c;border-radius:8px;padding:1px 6px;font-size:11px;font-weight:800}
 .oc-rep-msgs p{margin:3px 0 0;line-height:1.8;font-size:14.5px;white-space:pre-wrap;word-break:break-word}
+
+/* ═══════════ نسخه‌ی ۱۰۵: «کی صحبت می‌کند» — کوچک، در نوارِ بالا (نه روی تخته) ═══════════ */
+.oc-spk{flex:0 1 auto;min-width:0;max-width:34%;display:inline-flex;align-items:center;gap:5px;background:rgba(34,197,94,.22);color:#fff;
+  border-radius:99px;padding:4px 10px 4px 8px;font-size:12px;font-weight:800;line-height:1.3;box-shadow:inset 0 0 0 1.5px rgba(134,239,172,.75)}
+.oc-spk i{font-style:normal;font-size:12px;flex:none}
+.oc-spk em{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.oc-spk b{flex:none;font-weight:900;font-size:11px;background:rgba(255,255,255,.22);border-radius:99px;padding:0 6px}
+@media (max-width:600px){.oc-spk{max-width:40%;font-size:11.5px;padding:3px 8px 3px 6px}}
+@media (prefers-reduced-motion:no-preference){.oc-spk i{animation:oc-spk-mic 1s ease-in-out 3}}
+@keyframes oc-spk-mic{50%{transform:scale(1.25)}}

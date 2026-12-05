@@ -78,7 +78,14 @@ export default function Room({ room, me, config, back }) {
     const [report, setReport] = useState(false);
     const [more, setMore] = useState(false);
     const [reactOpen, setReactOpen] = useState(false);
-    const [speaking, setSpeaking] = useState([]);   // شناسه‌ی کسانی که الان حرف می‌زنند
+    const [speakingRaw, setSpeakingRaw] = useState([]);   // گوینده‌ها، همان‌طور که از تشخیصِ صدا رسیده
+    const spkAt = useRef(0);                                 // آخرین خبرِ گوینده‌ها از معلم (حالتِ داخلی)
+    /** گوینده‌ها را ثبت کن (یکسان‌سازی، بدونِ رندرِ بی‌جا). */
+    const setSpeaking = (uids) => {
+        spkAt.current = Date.now();
+        const next = [...new Set((Array.isArray(uids) ? uids : []).map(Number).filter(Boolean))].sort((a, b) => a - b);
+        setSpeakingRaw((cur) => (cur.length === next.length && cur.every((v, i) => v === next[i]) ? cur : next));
+    };
     // چیدمانِ تصویرها روی همین دستگاه: «شناور» (تصویر در تصویر) یا «نوارِ کنار»
     const [camView, setCamView] = useState(() => (pref('oc-camview') === 'side' ? 'side' : 'float'));
     const lastSpoke = useRef({});                   // آخرین باری که هر کس حرف زد (برای ترتیبِ تصویرها)
@@ -185,7 +192,17 @@ export default function Room({ room, me, config, back }) {
             : (hostTiles.cam && media !== 'livekit' && (spotId ? camOn(spotId) : camOn(room.teacher_id))) ? hostTiles.cam
                 : (hostTiles.cam && media === 'livekit' && camOn(room.teacher_id)) ? hostTiles.cam : null;
     const mainCamLabel = spotId ? `👁️ ${people.find((p) => p.id === spotId)?.name || ''}` : isHost ? 'من' : `👩‍🏫 ${room.teacher}`;
-    const speakingNames = people.filter((p) => speaking.includes(p.id)).map((p) => p.name);
+    /**
+     * «کی صحبت می‌کند»: فقط کسی که همین حالا در کلاس است و اجازه‌ی صحبت دارد (معلم و ناظر همیشه).
+     * پس وقتی معلم میکروفونِ یک دانش‌آموز را می‌بندد، نامش همان لحظه از همه‌ی صفحه‌ها پاک می‌شود،
+     * حتی اگر خبرِ «ساکت شد» هنوز نرسیده باشد.
+     */
+    const speaking = speakingRaw.filter((uid) => {
+        if (uid === me.id) return isMod || !!mine?.can_speak;
+        const p = people.find((x) => x.id === uid);
+        return !!p && p.online && (p.role !== 'student' || p.can_speak);
+    });
+    const speakingNames = speaking.map((uid) => (uid === me.id ? 'من' : people.find((p) => p.id === uid)?.name)).filter(Boolean);
     // ── تصویرها برای «تصویر در تصویر»، نوارِ کنار و «همه‌ی دوربین‌ها» ──
     // اول معلم (یا کسی که معلم برای همه سنجاق کرده)، بعد کسانی که تازه حرف زده‌اند، بعد بقیه
     speaking.forEach((u) => { lastSpoke.current[u] = Date.now(); });
@@ -488,7 +505,7 @@ export default function Room({ room, me, config, back }) {
             needT.current = setTimeout(sendSnap, 250);
             return;
         }
-        if (msg.t === 'hb') { if (!isHost && fromHost) onHeartbeat(msg); return; }
+        if (msg.t === 'hb') { if (!isHost && fromHost) { if (Array.isArray(msg.spk)) setSpeaking(msg.spk); onHeartbeat(msg); } return; }
         if (msg.t === 'snap') { if (!isHost && fromHost) onSnap(msg); return; }
         // معلم: نوشته‌ی دانش‌آموزی که اجازه‌ی تخته دارد را ثبت و برای بقیه پخش کن
         if (isHost && ['op', 'stroke', 'undo', 'view'].includes(msg.t)) {
@@ -509,7 +526,7 @@ export default function Room({ room, me, config, back }) {
             setLiveMs((m) => ({ ...m, [from]: { ms: msg.ms.slice(0, 40), at: Date.now() } }));
             return;
         }
-        if (msg.t === 'speak') { if (!isHost && fromHost) setSpeaking(Array.isArray(msg.uids) ? msg.uids : []); return; }
+        if (msg.t === 'speak') { if (!isHost && fromHost) setSpeaking(msg.uids); return; }
         if (msg.t === 'react') {
             // معلم شکلک‌های بچه‌ها را خاموش کرده: نه نمایش، نه پخش برای بقیه
             if (!fromHost && sender?.role === 'student' && stRef.current?.settings?.reactions === false) return;
@@ -636,7 +653,10 @@ export default function Room({ room, me, config, back }) {
             onSpeaking: (uids) => {
                 setSpeaking(uids);
                 // معلم در حالت داخلی گوینده‌ها را برای همه پخش می‌کند (در LiveKit خودش همه را می‌فهمد)
-                if (isHost && media !== 'livekit') tr.current?.broadcast({ t: 'speak', uids });
+                if (isHost && media !== 'livekit') {
+                    const ok = (uids || []).filter((u) => { const p = stRef.current?.people?.find((x) => x.id === u); return u === me.id || (p && (p.role !== 'student' || p.can_speak)); });
+                    tr.current?.broadcast({ t: 'speak', uids: ok });
+                }
             },
             onPeer: (uid, state, open) => { if (!isHost || media === 'livekit') setLink((l) => ({ ...l, state, open })); setLink((l) => ({ ...l, ...(tr.current?.stats() || {}) })); },
         };
@@ -1240,6 +1260,15 @@ export default function Room({ room, me, config, back }) {
         try { if (window.localStorage.getItem('oc-debug')) window.__ocDbg = { board, tr, loaded, lastHb, sync }; } catch { /* */ }
     }, []);
 
+    // نامِ گوینده‌ای که خبرِ «ساکت شد»ش گم شده، روی صفحه نماند: بی‌خبری از معلم بیش از ۴ ثانیه = کسی صحبت نمی‌کند
+    const speakingRef = useRef([]);
+    speakingRef.current = speaking;
+    useEffect(() => {
+        if (isHost || media === 'livekit' || speakingRaw.length === 0) return undefined;
+        const id = setInterval(() => { if (Date.now() - spkAt.current > 4000) setSpeakingRaw([]); }, 1000);
+        return () => clearInterval(id);
+    }, [isHost, media, speakingRaw.length]);
+
     // معلم: ضربانِ تخته (امضای محتوا + زمینه + بزرگ‌نمایی) برای ترمیمِ خودکارِ تخته‌ی بچه‌ها
     useEffect(() => {
         if (!isHost || phase !== 'in') return undefined;
@@ -1247,7 +1276,7 @@ export default function Room({ room, me, config, back }) {
             const b = board.current; const p = loaded.current.page;
             if (!b || p < 0 || !tr.current || loadingPg.current) return;
             const v = b.view();
-            tr.current.broadcast({ t: 'hb', page: p, sig: b.sig(), bg: b.bg(), v: v.z > 1.001 ? [v.z, v.x, v.y] : 0 });
+            tr.current.broadcast({ t: 'hb', page: p, sig: b.sig(), bg: b.bg(), v: v.z > 1.001 ? [v.z, v.x, v.y] : 0, ...(media !== 'livekit' ? { spk: speakingRef.current } : {}) });
         }, 2500);
         return () => clearInterval(id);
     }, [isHost, phase]);
@@ -1401,6 +1430,11 @@ export default function Room({ room, me, config, back }) {
                     <b>{st?.title || room.title}</b>
                     <span><i className="oc-live" />زنده · <Clock from={st?.started_at} skew={skew} /></span>
                 </div>
+                {speakingNames.length > 0 && (
+                    <span className="oc-spk" role="status" aria-live="polite" title={`${speakingNames.join('، ')} صحبت می‌کند`}>
+                        <i aria-hidden="true">🎙️</i><em>{speakingNames.slice(0, 2).join('، ')}</em>{speakingNames.length > 2 && <b>+{fa(speakingNames.length - 2)}</b>}
+                    </span>
+                )}
                 <Countdown end={st?.settings?.timer_end} skew={skew} />
                 {st?.settings?.recording && <span className="oc-rec">⏺ ضبط</span>}
                 <span className={`oc-link ${link.state === 'failed' && !isHost ? 'bad' : ''}`} title={linkBadge}><i>{linkBadge.split(' ')[0]}</i><em>{linkBadge.slice(linkBadge.indexOf(' ') + 1)}</em></span>
@@ -1468,9 +1502,6 @@ export default function Room({ room, me, config, back }) {
                         {kidMedia && <div className="oc-rotate-hint" aria-hidden="true">🔄 برای تصویرِ بزرگ‌تر گوشی را افقی کن</div>}
                         {st?.settings?.playing && (
                             <div className="oc-play-chip" aria-live="polite">{st.settings.playing.kind === 'audio' ? '🎵' : '🎬'} در حالِ پخش: {st.settings.playing.name}</div>
-                        )}
-                        {speakingNames.length > 0 && (
-                            <div className="oc-spk-chip" aria-live="polite">🎙️ {speakingNames.join('، ')} {speakingNames.length > 1 ? 'صحبت می‌کنند' : 'صحبت می‌کند'}</div>
                         )}
                         <div className="oc-reacts" aria-hidden="true">
                             {reacts.map((r) => <span key={r.id} style={{ right: `${r.x}%` }}>{r.e}{r.name && <small>{r.name}</small>}</span>)}
