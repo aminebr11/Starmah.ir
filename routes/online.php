@@ -70,6 +70,13 @@ Route::middleware(['auth'])->prefix('online/{room}')->name('online.')->group(fun
     Route::post('/poll/{poll}/answer', [RoomController::class, 'pollAnswer'])->name('poll.answer');
     Route::post('/poll/{poll}/close', [RoomController::class, 'pollClose'])->name('poll.close');
     Route::delete('/poll/{poll}', [RoomController::class, 'pollDelete'])->name('poll.destroy');
+    // 📝 آزمونِ کلاسی
+    Route::get('/exam/sources', [RoomController::class, 'examSources'])->name('exam.sources');
+    Route::get('/exam/bank', [RoomController::class, 'examBank'])->name('exam.bank');
+    Route::post('/exam/ai', [RoomController::class, 'examAi'])->middleware('throttle:online-act')->name('exam.ai');
+    Route::post('/exam/start', [RoomController::class, 'examStart'])->middleware('throttle:online-act')->name('exam.start');
+    Route::post('/exam/answer', [RoomController::class, 'examAnswer'])->name('exam.answer');
+    Route::post('/exam/control', [RoomController::class, 'examControl'])->name('exam.control');
     Route::post('/record', [RoomController::class, 'recordChunk'])->middleware('throttle:online-act')->name('record');
     Route::post('/record/finish', [RoomController::class, 'recordFinish'])->name('record.finish');
     Route::get('/recording', [RoomController::class, 'recording'])->name('recording');

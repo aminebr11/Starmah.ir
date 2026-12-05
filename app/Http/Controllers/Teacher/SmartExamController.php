@@ -484,7 +484,8 @@ class SmartExamController extends Controller
         ];
     }
 
-    private function syncQuestions(SmartExam $exam, array $questions): void
+    /** ذخیره‌ی سؤال‌های آزمون (و پیوند/ثبت در بانک). آزمونِ کلاسیِ کلاسِ آنلاین هم از همین استفاده می‌کند. */
+    public function syncQuestions(SmartExam $exam, array $questions): void
     {
         // «تعدادِ استفاده» فقط برای سؤالی بالا می‌رود که تازه به این آزمون اضافه شده، نه در هر ذخیره
         $linked = $exam->questions()->pluck('bank_id')->filter()->all();
@@ -514,6 +515,8 @@ class SmartExamController extends Controller
                 'points' => $q['points'] ?? 1, 'topic' => ($q['topic'] ?? null) ?: $exam->topic,
                 'goal' => $q['goal'] ?? null, 'source' => $q['source'] ?? 'manual', 'sort' => $i,
                 'media_path' => $q['media_url'] ?? null,
+                // زمانِ پاسخ به همین سؤال در آزمونِ کلاسی (ثانیه)؛ خالی = پیش‌فرض بر اساسِ نوعِ سؤال
+                'time_limit' => ! empty($q['time_limit']) ? max(5, min(600, (int) $q['time_limit'])) : null,
             ]);
         }
     }
@@ -555,8 +558,24 @@ class SmartExamController extends Controller
     private function normalize(Request $request): void
     {
         $cut = fn ($v, $n) => is_string($v) ? mb_substr(trim($v), 0, $n) : $v;
+        $request->merge([
+            'questions' => self::normalizeQuestions((array) $request->input('questions', [])),
+            'title' => $cut($request->input('title'), 150),
+            'description' => $cut($request->input('description'), 600),
+            'topic' => $cut($request->input('topic'), 120),
+            'chapter' => $cut($request->input('chapter'), 160),
+            'book' => $cut($request->input('book'), 120),
+            'goal' => $cut($request->input('goal'), 300),
+            'kind' => in_array($request->input('kind'), ['diagnostic', 'practice', 'class', 'formal', 'remedial', 'game'], true) ? $request->input('kind') : 'practice',
+        ]);
+    }
+
+    /** پاک‌سازیِ فهرستِ سؤال‌ها (نوع، گزینه‌ها، پاسخِ جای خالی، طولِ متن‌ها، دشواری و بلوم). */
+    public static function normalizeQuestions(array $input): array
+    {
+        $cut = fn ($v, $n) => is_string($v) ? mb_substr(trim($v), 0, $n) : $v;
         $qs = [];
-        foreach ((array) $request->input('questions', []) as $q) {
+        foreach ($input as $q) {
             if (! is_array($q)) continue;
             $type = $q['type'] ?? 'mc';
             $type = match ($type) { 'short', 'fill', 'fill_blank' => 'blank', 'essay', 'long', 'open' => 'desc', default => $type };
@@ -587,18 +606,11 @@ class SmartExamController extends Controller
                 'difficulty' => in_array($diff, ['easy', 'medium', 'hard'], true) ? $diff : 'medium',
                 'bloom' => in_array($bloom, ['remember', 'understand', 'apply', 'analyze'], true) ? $bloom
                     : (in_array($bloom, ['evaluate', 'create'], true) ? 'analyze' : null),
+                'time_limit' => ! empty($q['time_limit']) ? max(5, min(600, (int) $q['time_limit'])) : null,
             ]);
         }
-        $request->merge([
-            'questions' => $qs,
-            'title' => $cut($request->input('title'), 150),
-            'description' => $cut($request->input('description'), 600),
-            'topic' => $cut($request->input('topic'), 120),
-            'chapter' => $cut($request->input('chapter'), 160),
-            'book' => $cut($request->input('book'), 120),
-            'goal' => $cut($request->input('goal'), 300),
-            'kind' => in_array($request->input('kind'), ['diagnostic', 'practice', 'class', 'formal', 'remedial', 'game'], true) ? $request->input('kind') : 'practice',
-        ]);
+
+        return $qs;
     }
 
     private function validated(Request $request): array

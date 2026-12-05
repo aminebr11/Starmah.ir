@@ -1,0 +1,278 @@
+<?php
+
+namespace Tests\Feature\Online;
+
+use App\Models\EduGame;
+use App\Models\EduGameQuestion;
+use App\Models\LiveContest;
+use App\Models\LiveContestAnswer;
+use App\Models\OnlineExam;
+use App\Models\OnlineRoom;
+use App\Models\SmartExam;
+use App\Models\SmartExamAttempt;
+use App\Models\XpEntry;
+use App\Services\OnlineExamService;
+use App\Support\OnlineAccess;
+use App\Support\Roles;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\BuildsSchool;
+use Tests\TestCase;
+
+/** «📝 آزمونِ کلاسی» در کلاسِ آنلاین: هم‌گام و آزاد، زمانِ هر سؤال، نظارت، پایان و منبع‌های سؤال. */
+class OnlineExamTest extends TestCase
+{
+    use BuildsSchool, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        OnlineAccess::forget();
+        Carbon::setTestNow(Carbon::parse('2026-12-01 10:00:00'));
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    private function live(): array
+    {
+        $this->seedRoles();
+        $school = $this->makeSchool();
+        [$teacher, $classroom, $student] = $this->makeClass($school);
+        $other = $this->makeUser($school, Roles::STUDENT);
+        DB::table('classroom_student')->insert(['classroom_id' => $classroom->id, 'student_id' => $other->id]);
+        $admin = $this->makeUser($school, Roles::SCHOOL_ADMIN);
+        $super = $this->makeUser(null, Roles::SUPER_ADMIN);
+        $this->actingAs($super)->put(route('admin.online.school', $school), ['enabled' => true, 'max' => 40])->assertRedirect();
+        OnlineAccess::forget();
+        $this->actingAs($admin)->post(route('school.online.grant'), ['user' => $teacher->id, 'field' => 'can_host', 'value' => true])->assertRedirect();
+        $this->actingAs($teacher)->post(route('teacher.online.store'), ['title' => 'ریاضی', 'classroom_id' => $classroom->id, 'duration_min' => 45])->assertRedirect();
+        $room = OnlineRoom::firstOrFail();
+        $this->actingAs($teacher)->postJson(route('online.join', $room))->assertOk();
+        $this->actingAs($student)->postJson(route('online.join', $room))->assertOk();
+        $this->actingAs($other)->postJson(route('online.join', $room))->assertOk();
+
+        return [$teacher, $classroom, $student, $other, $room->fresh()];
+    }
+
+    private function questions(): array
+    {
+        return [
+            ['type' => 'mc', 'prompt' => '۲+۳ چند می‌شود؟', 'choices' => [['value' => '۴'], ['value' => '۵', 'correct' => true], ['value' => '۶']]],
+            ['type' => 'tf', 'prompt' => 'خورشید یک ستاره است.', 'choices' => [['value' => 'درست', 'correct' => true], ['value' => 'نادرست']]],
+            ['type' => 'blank', 'prompt' => 'پایتخت ایران …… است.', 'answer' => 'تهران'],
+        ];
+    }
+
+    private function exam($room, $user): ?array
+    {
+        return $this->actingAs($user)->postJson(route('online.sync', $room), ['v' => 0])->assertOk()->json('exam');
+    }
+
+    private function travelMs(int $ms): void
+    {
+        Carbon::setTestNow(Carbon::now()->addMilliseconds($ms));
+    }
+
+    public function test_sync_mode_runs_question_by_question_and_grades_once(): void
+    {
+        [$teacher, , $student, $other, $room] = $this->live();
+        $this->actingAs($student)->postJson(route('online.exam.start', $room), ['mode' => 'sync', 'questions' => $this->questions()])->assertForbidden();
+        $this->actingAs($teacher)->postJson(route('online.exam.start', $room), ['mode' => 'sync', 'questions' => $this->questions(),
+            'seconds' => 10, 'title' => 'آزمونِ سریع', 'chat_off' => true])->assertOk();
+        $exam = SmartExam::firstOrFail();
+        $this->assertSame('class', $exam->kind);
+        $this->assertSame(3, $exam->questions()->count());
+        $this->assertFalse((bool) $room->fresh()->opt('chat'));
+
+        // «آماده باش» → جواب پذیرفته نمی‌شود
+        $e = $this->exam($room, $student);
+        $this->assertSame('ready', $e['phase']);
+        $this->actingAs($student)->postJson(route('online.exam.answer', $room), ['k' => 0, 'value' => '۵'])->assertStatus(423);
+
+        // سؤالِ اول: بدونِ جوابِ درست
+        $this->travelMs(3500);
+        $e = $this->exam($room, $student);
+        $this->assertSame('question', $e['phase']);
+        $this->assertSame(0, $e['k']);
+        $this->assertSame('۲+۳ چند می‌شود؟', $e['q']['prompt']);
+        $this->assertArrayNotHasKey('reveal', $e);
+        $this->assertStringNotContainsString('correct', json_encode($e['q']));
+        $this->actingAs($student)->postJson(route('online.exam.answer', $room), ['k' => 0, 'value' => '۵'])->assertOk();
+        $this->actingAs($student)->postJson(route('online.exam.answer', $room), ['k' => 0, 'value' => '۴'])->assertOk()->assertJsonPath('mine', '۵');
+        $this->actingAs($other)->postJson(route('online.exam.answer', $room), ['k' => 0, 'value' => '۶'])->assertOk();
+        // پاسخ به سؤالِ بعدی پیش از وقتش
+        $this->actingAs($student)->postJson(route('online.exam.answer', $room), ['k' => 1, 'value' => 'درست'])->assertStatus(423);
+
+        // نظارتِ معلم
+        $m = $this->exam($room, $teacher);
+        $this->assertSame('۵', $m['q']['correct']);
+        $this->assertSame(2, $m['q']['answered']);
+        $this->assertCount(2, $m['rows']);
+        $this->assertSame(1, collect($m['rows'])->firstWhere('id', $student->id)['correct']);
+
+        // نمایشِ جواب
+        $this->travelMs(10000);
+        $e = $this->exam($room, $other);
+        $this->assertSame('reveal', $e['phase']);
+        $this->assertSame('۵', $e['reveal']['correct']);
+        $this->assertFalse($e['reveal']['ok']);
+        $this->assertSame(['۵' => 1, '۶' => 1], $e['reveal']['counts']);
+        // جوابِ دیر (بعد از مهلت) رد می‌شود
+        $this->travelMs(2000);
+        $this->actingAs($other)->postJson(route('online.exam.answer', $room), ['k' => 0, 'value' => '۵'])->assertStatus(423);
+
+        // سؤالِ دوم؛ معلم مکث و ادامه می‌دهد، «+۳۰ ثانیه» و «بعدی»
+        $this->travelMs(2500);
+        $this->assertSame(1, $this->exam($room, $student)['k']);
+        $this->actingAs($teacher)->postJson(route('online.exam.control', $room), ['action' => 'pause'])->assertOk();
+        $this->actingAs($student)->postJson(route('online.exam.answer', $room), ['k' => 1, 'value' => 'درست'])->assertStatus(423);
+        $this->travelMs(60000);
+        $this->actingAs($teacher)->postJson(route('online.exam.control', $room), ['action' => 'resume'])->assertOk();
+        $e = $this->exam($room, $student);
+        $this->assertSame('question', $e['phase']);
+        $this->assertSame(1, $e['k']);
+        $this->actingAs($student)->postJson(route('online.exam.answer', $room), ['k' => 1, 'value' => 'درست'])->assertOk();
+        $before = $e['ends'];
+        $this->actingAs($teacher)->postJson(route('online.exam.control', $room), ['action' => 'extend'])->assertOk();
+        $after = $this->exam($room, $student);
+        $this->assertSame($before + 30000, $after["ends"]);
+        $this->actingAs($teacher)->postJson(route('online.exam.control', $room), ['action' => 'next'])->assertOk();
+        $this->assertSame('reveal', $this->exam($room, $student)['phase']);
+        $this->actingAs($teacher)->postJson(route('online.exam.control', $room), ['action' => 'next'])->assertOk();
+
+        // سؤالِ سوم (جای خالی)
+        $e = $this->exam($room, $student);
+        $this->assertSame(2, $e['k']);
+        $this->assertSame('blank', $e['q']['type']);
+        $this->actingAs($student)->postJson(route('online.exam.answer', $room), ['k' => 2, 'value' => ' تهران '])->assertOk();
+
+        // پایانِ زمان → تصحیح؛ دو پایانِ هم‌زمان امتیاز را دو بار نمی‌دهد
+        $this->travelMs(20000);
+        $oe = OnlineExam::firstOrFail();
+        $svc = app(OnlineExamService::class);
+        $svc->finish(OnlineExam::find($oe->id));
+        $svc->finish(OnlineExam::find($oe->id));
+        $e = $this->exam($room, $student);
+        $this->assertSame('end', $e['phase']);
+        $this->assertSame(3, $e['result']['score']);
+        $this->assertSame(1, $e['result']['place']);
+        $this->assertSame(2, $e['result']['of']);
+        $this->assertSame(0, $this->exam($room, $other)['result']['score']);
+        $a = SmartExamAttempt::where('student_id', $student->id)->firstOrFail();
+        $this->assertSame('completed', $a->status);
+        $this->assertSame($oe->id, (int) $a->online_exam_id);
+        $this->assertSame(3, $a->answers()->where('correct', true)->count());
+        $this->assertSame(100, (int) XpEntry::where('student_id', $student->id)->sum('amount'));
+        $this->assertTrue((bool) $room->fresh()->opt('chat'));   // گفت‌وگو دوباره باز
+
+        // خلاصه برای معلم و گزارشِ کلاس
+        $m = $this->exam($room, $teacher);
+        $this->assertSame(2, $m['summary']['count']);
+        $this->assertSame(50, $m['summary']['avg']);
+        $rep = $this->actingAs($teacher)->getJson(route('online.report', $room))->assertOk()->json('exams');
+        $this->assertCount(1, $rep);
+        $this->assertSame(3, $rep[0]['rows'][0]['score']);
+        $this->actingAs($teacher)->getJson(route('online.exam.bank', $room))->assertOk()->assertJsonStructure(['questions', 'tree', 'facets']);
+        $this->actingAs($student)->getJson(route('online.exam.bank', $room))->assertForbidden();
+
+        // بستنِ کارتِ نتیجه
+        $this->actingAs($teacher)->postJson(route('online.exam.control', $room), ['action' => 'close'])->assertOk();
+        $this->assertNull($this->exam($room, $student));
+    }
+
+    public function test_free_mode_per_question_timer_and_overall_deadline(): void
+    {
+        [$teacher, , $student, $other, $room] = $this->live();
+        $this->actingAs($teacher)->postJson(route('online.exam.start', $room), ['mode' => 'free', 'questions' => $this->questions(),
+            'seconds' => 20, 'total_min' => 1])->assertOk();
+        $this->travelMs(3100);
+        $e = $this->exam($room, $student);
+        $this->assertSame('question', $e['phase']);
+        $this->assertSame(0, $e['pos']);
+        $k = $e['k'];
+        $this->actingAs($student)->postJson(route('online.exam.answer', $room), ['k' => $k, 'value' => $e['q']['type'] === 'blank' ? 'تهران' : $e['q']['choices'][0]])->assertOk();
+        $e = $this->exam($room, $student);
+        $this->assertSame(1, $e['pos']);
+        // جوابِ سؤالی که رد شده دیگر پذیرفته نمی‌شود
+        $this->actingAs($student)->postJson(route('online.exam.answer', $room), ['k' => $k, 'value' => 'x'])->assertStatus(409);
+        $this->actingAs($student)->postJson(route('online.exam.answer', $room), ['k' => $e['k'], 'skip' => true])->assertOk();
+        // سؤالِ سوم: وقتش (۲۰ ثانیه) تمام می‌شود → خودکار «تمام کرد»
+        $this->travelMs(23000);
+        $this->assertSame('done', $this->exam($room, $student)['phase']);
+        // دیگری هنوز یک کلمه هم ننوشته؛ نظارت: آرمین تمام کرده
+        $m = $this->exam($room, $teacher);
+        $this->assertTrue(collect($m['rows'])->firstWhere('id', $student->id)['done']);
+        // «بیرون رفتن از صفحه» شمرده می‌شود
+        $this->actingAs($other)->postJson(route('online.exam.answer', $room), ['away' => true])->assertOk();
+        $this->assertSame(1, collect($this->exam($room, $teacher)['rows'])->firstWhere('id', $other->id)['away']);
+        // پایانِ کل
+        $this->travelMs(40000);
+        $this->actingAs($other)->postJson(route('online.exam.answer', $room), ['k' => 0, 'value' => '۵'])->assertStatus(423);
+        $e = $this->exam($room, $other);
+        $this->assertSame('end', $e['phase']);
+        $this->assertNotNull($e['result']);
+        $this->assertSame(0, SmartExamAttempt::where('status', 'in_progress')->count());
+    }
+
+    public function test_question_sources_and_class_mistakes(): void
+    {
+        [$teacher, $classroom, $student, $other, $room] = $this->live();
+        $stranger = $this->makeUser($teacher->school, Roles::STUDENT);   // در این کلاس نیست
+        $otherTeacher = $this->makeUser($teacher->school, Roles::TEACHER);
+
+        // بازی: «کوتاه‌پاسخ» → «جای خالی»
+        $game = EduGame::create(['school_id' => $teacher->school_id, 'teacher_id' => $teacher->id, 'template_key' => 'snakes', 'title' => 'بازیِ اعداد', 'status' => 'published']);
+        EduGameQuestion::create(['edu_game_id' => $game->id, 'type' => 'mc', 'prompt' => '۳×۳ ؟', 'choices' => [['value' => '۶'], ['value' => '۹', 'correct' => true]], 'points' => 10, 'sort' => 0]);
+        EduGameQuestion::create(['edu_game_id' => $game->id, 'type' => 'short', 'prompt' => 'نصفِ ۱۰ ؟', 'answer' => ['۵'], 'points' => 10, 'sort' => 1]);
+        // مسابقه‌ی زنده
+        $contest = LiveContest::create(['school_id' => $teacher->school_id, 'teacher_id' => $teacher->id, 'title' => 'مسابقه‌ی جمعه', 'code' => '123456',
+            'questions' => [['prompt' => 'رنگِ آسمان؟', 'choices' => ['آبی', 'قرمز'], 'answer' => 0]]]);
+        $foreign = LiveContest::create(['school_id' => $teacher->school_id, 'teacher_id' => $otherTeacher->id, 'title' => 'مالِ دیگری', 'code' => '654321',
+            'questions' => [['prompt' => 'سؤالِ دیگری', 'choices' => ['الف', 'ب'], 'answer' => 0]]]);
+
+        $lists = $this->actingAs($teacher)->getJson(route('online.exam.sources', [$room, 'kind' => 'lists']))->assertOk()->json();
+        $this->assertSame('بازیِ اعداد', $lists['games'][0]['title']);
+        $this->assertCount(1, $lists['contests']);
+        $g = $this->actingAs($teacher)->getJson(route('online.exam.sources', [$room, 'kind' => 'game', 'id' => $game->id]))->assertOk()->json('questions');
+        $this->assertSame('blank', $g[1]['type']);
+        $this->assertSame('۵', $g[1]['answer']);
+        $c = $this->actingAs($teacher)->getJson(route('online.exam.sources', [$room, 'kind' => 'contest', 'id' => $contest->id]))->assertOk()->json('questions');
+        $this->assertSame([['value' => 'آبی', 'correct' => true], ['value' => 'قرمز', 'correct' => false]], $c[0]['choices']);
+        $this->actingAs($teacher)->getJson(route('online.exam.sources', [$room, 'kind' => 'contest', 'id' => $foreign->id]))->assertNotFound();
+        $this->actingAs($student)->getJson(route('online.exam.sources', [$room, 'kind' => 'lists']))->assertForbidden();
+
+        // اشتباه‌ها: مسابقه (دو نفر)، بازی (یک نفر)، کسی که در کلاس نیست شمرده نمی‌شود
+        foreach ([$student, $other, $stranger] as $u) {
+            LiveContestAnswer::create(['live_contest_id' => $contest->id, 'student_id' => $u->id, 'q_index' => 0, 'choice' => 1, 'correct' => false, 'points' => 0, 'ms' => 900, 'created_at' => now()]);
+        }
+        LiveContestAnswer::create(['live_contest_id' => $foreign->id, 'student_id' => $student->id, 'q_index' => 0, 'choice' => 1, 'correct' => false, 'points' => 0, 'ms' => 900, 'created_at' => now()]);
+        \App\Models\EduGameAttempt::create(['edu_game_id' => $game->id, 'student_id' => $student->id, 'score' => 10, 'max_score' => 20, 'status' => 'completed',
+            'progress' => ['answers' => [['picked' => 1, 'correct' => true], ['picked' => '۴', 'correct' => false]]]]);
+
+        $m = $this->actingAs($teacher)->getJson(route('online.exam.sources', [$room, 'kind' => 'mistakes', 'days' => 30]))->assertOk()->json('questions');
+        $this->assertCount(2, $m);
+        $this->assertSame('رنگِ آسمان؟', $m[0]['prompt']);
+        $this->assertSame(2, $m[0]['wrong']);
+        $this->assertSame('contest', $m[0]['from'][0]['kind']);
+        $this->assertSame('نصفِ ۱۰ ؟', $m[1]['prompt']);
+        $this->assertSame(1, $m[1]['wrong']);
+        $this->assertNotContains('سؤالِ دیگری', array_column($m, 'prompt'));
+
+        // «آزمونِ مرورِ اشتباه‌ها» با همین سؤال‌ها
+        $this->actingAs($teacher)->postJson(route('online.exam.start', $room), ['mode' => 'sync', 'questions' => $m, 'title' => 'مرورِ اشتباه‌ها'])->assertOk();
+        $exam = SmartExam::where('title', 'مرورِ اشتباه‌ها')->firstOrFail();
+        $this->assertSame(['mc', 'blank'], $exam->questions->pluck('type')->all());
+        // یک آزمونِ آماده‌ی معلم هم مستقیم اجرا می‌شود (آزمونِ معلمِ دیگر نه)
+        $foreignExam = SmartExam::create(['school_id' => $teacher->school_id, 'teacher_id' => $otherTeacher->id, 'title' => 'x', 'kind' => 'practice', 'status' => 'draft']);
+        $this->actingAs($teacher)->postJson(route('online.exam.start', $room), ['mode' => 'sync', 'exam_id' => $foreignExam->id])->assertNotFound();
+        $this->actingAs($teacher)->postJson(route('online.exam.start', $room), ['mode' => 'free', 'exam_id' => $exam->id])->assertOk();
+        // آزمونِ قبلی خودکار تمام شد
+        $this->assertSame(1, OnlineExam::where('status', 'ended')->count());
+    }
+}

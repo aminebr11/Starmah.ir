@@ -1,0 +1,589 @@
+<?php
+
+namespace App\Services;
+
+use App\Http\Controllers\Teacher\SmartExamController as TeacherExams;
+use App\Models\OnlineExam;
+use App\Models\OnlineParticipant;
+use App\Models\OnlineRoom;
+use App\Models\SmartExam;
+use App\Models\SmartExamAttempt;
+use App\Models\SmartExamQuestion;
+use App\Models\User;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * «آزمونِ کلاسی»: اجرای زنده‌ی یک آزمونِ هوشمند در کلاسِ آنلاین.
+ *
+ * - هم‌گام (sync): همه با هم سؤال‌به‌سؤال؛ زمانِ هر مرحله از started_ms و plan حساب می‌شود
+ *   (قطع‌ووصلِ اینترنت یا تازه‌سازیِ صفحه برنامه را به هم نمی‌ریزد).
+ * - آزاد (free): هر دانش‌آموز با سرعتِ خودش، هر سؤال زمانِ خودش را دارد و کلِ آزمون سرِ ends_ms بسته می‌شود.
+ *
+ * پاسخ‌ها در progressِ همان تلاشِ آزمونِ هوشمند جمع می‌شوند و در پایان با SmartExamGrader تصحیح می‌شوند؛
+ * پس گزارش‌ها، کارنامه، امتیاز و مرورِ اشتباه‌ها همان آزمونِ هوشمند است.
+ */
+class OnlineExamService
+{
+    public const LEAD_MS = 3000;    // «آماده باش!» پیش از سؤالِ اول
+    public const REVEAL_MS = 4000;  // نمایشِ جوابِ درست بعد از هر سؤال
+    public const GAP_MS = 1200;     // فاصله‌ی کوتاه وقتی جواب نشان داده نمی‌شود
+    public const GRACE_MS = 1500;   // جوابی که با تأخیرِ اینترنت می‌رسد
+
+    /** قاعده‌های آزمونی که الان نمایش داده می‌شود. */
+    private array $rules = [];
+
+    public function __construct(private SmartExamGrader $grader) {}
+
+    /** زمانِ پیش‌فرضِ هر سؤال بر اساسِ نوعش (ثانیه). */
+    public static function defaultSeconds(string $type): int
+    {
+        return ['tf' => 15, 'mc' => 20, 'blank' => 30, 'desc' => 90][$type] ?? 20;
+    }
+
+    public static function nowMs(): int
+    {
+        return (int) now()->getTimestampMs();
+    }
+
+    /** آزمونِ در جریان یا تمام‌شده‌ای که هنوز روی کلاس است. */
+    public function active(OnlineRoom $room): ?OnlineExam
+    {
+        $id = (int) $room->opt('exam', 0);
+
+        return $id && OnlineExam::ready() ? OnlineExam::with('exam.questions')->where('room_id', $room->id)->find($id) : null;
+    }
+
+    // ── شروع ──────────────────────────────────────────────────────────────
+
+    /**
+     * @param  array{exam_id?:int, questions?:array, title?:string, mode?:string, seconds?:int, total_min?:int, reveal?:bool, chat_off?:bool, shuffle?:bool}  $d
+     */
+    public function start(OnlineRoom $room, User $teacher, array $d): OnlineExam
+    {
+        abort_unless(OnlineExam::ready(), 503, 'جدولِ آزمونِ کلاسی هنوز ساخته نشده است (php artisan migrate).');
+        $exam = ! empty($d['exam_id'])
+            ? SmartExam::with('questions')->where('teacher_id', $teacher->id)->findOrFail((int) $d['exam_id'])
+            : $this->createExam($room, $teacher, (array) ($d['questions'] ?? []), (string) ($d['title'] ?? ''), ! empty($d['shuffle']));
+        $qs = $exam->questions->values();
+        abort_if($qs->isEmpty(), 422, 'این آزمون سؤالی ندارد.');
+        abort_if($qs->count() > 60, 422, 'آزمونِ کلاسی حداکثر ۶۰ سؤال دارد.');
+
+        // آزمونِ قبلیِ همین کلاس (اگر هنوز باز است) تمام شود
+        if ($prev = $this->active($room)) {
+            $this->finish($prev);
+        }
+
+        $mode = ($d['mode'] ?? 'sync') === 'free' ? 'free' : 'sync';
+        $override = (int) ($d['seconds'] ?? 0);
+        $rules = $exam->rules ?? [];
+        $plan = $qs->map(fn (SmartExamQuestion $q, $i) => ['i' => $i, 'sec' => max(5, min(600,
+            $override ?: ((int) $q->time_limit ?: ((int) ($rules['q_seconds'] ?? 0) ?: self::defaultSeconds($q->type)))))])->values();
+        if (! empty($d['shuffle']) && $mode === 'sync') {
+            $plan = $plan->shuffle()->values();
+        }
+        $start = self::nowMs() + self::LEAD_MS;
+        $sum = (int) $plan->sum('sec');
+        $total = (int) ($d['total_min'] ?? 0);
+        $ends = $mode === 'free' ? $start + ($total > 0 ? $total * 60000 : (int) ceil($sum * 1.25 / 60 + 1) * 60000) : null;
+
+        $prevChat = (bool) $room->opt('chat', true);
+        $oe = OnlineExam::create([
+            'room_id' => $room->id, 'smart_exam_id' => $exam->id, 'mode' => $mode, 'status' => 'running',
+            'started_ms' => $start, 'ends_ms' => $ends, 'plan' => $plan->all(),
+            'settings' => ['reveal' => (bool) ($d['reveal'] ?? true), 'chat_off' => (bool) ($d['chat_off'] ?? false),
+                'shuffle' => (bool) ($d['shuffle'] ?? false), 'chat_before' => $prevChat, 'title' => $exam->title],
+        ]);
+        // همه‌ی دانش‌آموزانِ حاضر از همین حالا در فهرستِ نظارت باشند
+        foreach (OnlineParticipant::with('user')->where('room_id', $room->id)->where('role', 'student')->where('kicked', false)->get() as $p) {
+            if ($p->online() && $p->user) {
+                $this->attempt($oe, $p->user);
+            }
+        }
+        $room->setOpts(['exam' => $oe->id] + ($oe->opt('chat_off') ? ['chat' => false] : []));
+
+        return $oe;
+    }
+
+    /** آزمونِ تازه از سؤال‌های انتخاب‌شده (بانک، هوش مصنوعی، بازی، مسابقه، اشتباه‌ها): پیش‌نویسِ «کلاسی». */
+    private function createExam(OnlineRoom $room, User $teacher, array $questions, string $title, bool $shuffle): SmartExam
+    {
+        $qs = TeacherExams::normalizeQuestions($questions);
+        abort_if(! $qs, 422, 'هیچ سؤالی انتخاب نشده است.');
+        $exam = SmartExam::create([
+            'school_id' => $room->school_id ?: $teacher->school_id, 'teacher_id' => $teacher->id,
+            'title' => mb_substr(trim($title) ?: ('آزمونِ کلاسی — ' . $room->title), 0, 150),
+            'kind' => 'class', 'status' => 'draft',
+            'rules' => ['duration' => 30, 'attempts' => 50, 'show_answer' => true, 'show_result' => true,
+                'shuffle' => false, 'shuffle_choices' => $shuffle, 'one_per_page' => true],
+        ]);
+        app(TeacherExams::class)->syncQuestions($exam, array_slice($qs, 0, 60));
+
+        return $exam->load('questions');
+    }
+
+    /** تلاشِ این دانش‌آموز در این آزمونِ کلاسی (اگر نیست ساخته می‌شود). */
+    public function attempt(OnlineExam $oe, User $user): SmartExamAttempt
+    {
+        $a = SmartExamAttempt::where('online_exam_id', $oe->id)->where('student_id', $user->id)->first();
+        if ($a) {
+            return $a;
+        }
+        $n = SmartExamAttempt::where('smart_exam_id', $oe->smart_exam_id)->where('student_id', $user->id)->count();
+        $order = collect($oe->plan)->keys();
+        if ($oe->mode === 'free' && $oe->opt('shuffle')) {
+            $order = $order->sortBy(fn ($k) => crc32($user->id . ':' . $k))->values();
+        }
+
+        return SmartExamAttempt::create([
+            'smart_exam_id' => $oe->smart_exam_id, 'student_id' => $user->id, 'attempt_no' => $n + 1,
+            'token' => (string) Str::uuid(), 'token_expires_at' => now()->addHours(3),
+            'started_at' => now(), 'status' => 'in_progress', 'online_exam_id' => $oe->id,
+            'max_score' => (int) $oe->exam->questions->sum('points'),
+            'progress' => ['order' => $order->all(), 'cur' => 0, 'qs' => max(self::nowMs(), (int) $oe->started_ms), 'ans' => [], 'away' => 0],
+        ]);
+    }
+
+    // ── زمان‌بندی ─────────────────────────────────────────────────────────
+
+    /** «اکنونِ» آزمون: هنگامِ مکث، زمان می‌ایستد. */
+    private function clock(OnlineExam $oe, ?int $now = null): int
+    {
+        return $oe->status === 'paused' && $oe->paused_ms ? (int) $oe->paused_ms : ($now ?? self::nowMs());
+    }
+
+    /**
+     * هم‌گام: مرحله‌ی فعلی.
+     *
+     * @return array{phase:string,k:int,from:int,ends:int}
+     */
+    public function timeline(OnlineExam $oe, ?int $now = null): array
+    {
+        $plan = $oe->plan;
+        $n = count($plan);
+        if ($oe->status === 'ended') {
+            return ['phase' => 'end', 'k' => $n, 'from' => 0, 'ends' => 0];
+        }
+        $t = $this->clock($oe, $now);
+        $at = (int) $oe->started_ms;
+        if ($t < $at) {
+            return ['phase' => 'ready', 'k' => 0, 'from' => $at - self::LEAD_MS, 'ends' => $at];
+        }
+        if ($oe->mode === 'free') {
+            return $t < (int) $oe->ends_ms
+                ? ['phase' => 'question', 'k' => 0, 'from' => $at, 'ends' => (int) $oe->ends_ms]
+                : ['phase' => 'end', 'k' => $n, 'from' => (int) $oe->ends_ms, 'ends' => (int) $oe->ends_ms];
+        }
+        $gap = $oe->opt('reveal', true) ? self::REVEAL_MS : self::GAP_MS;
+        foreach ($plan as $k => $step) {
+            $q = (int) $step['sec'] * 1000;
+            if ($t < $at + $q) {
+                return ['phase' => 'question', 'k' => $k, 'from' => $at, 'ends' => $at + $q];
+            }
+            $at += $q;
+            if ($t < $at + $gap) {
+                return ['phase' => 'reveal', 'k' => $k, 'from' => $at, 'ends' => $at + $gap];
+            }
+            $at += $gap;
+        }
+
+        return ['phase' => 'end', 'k' => $n, 'from' => $at, 'ends' => $at];
+    }
+
+    /** آزاد: جلو بردنِ دانش‌آموزی که وقتِ سؤالش تمام شده (حتی اگر صفحه‌اش بسته بوده). */
+    private function advance(OnlineExam $oe, array $pr, int $now): array
+    {
+        $order = $pr['order'] ?? [];
+        while (($pr['cur'] ?? 0) < count($order)) {
+            $sec = (int) ($oe->plan[$order[$pr['cur']]]['sec'] ?? 20);
+            $deadline = (int) $pr['qs'] + $sec * 1000 + self::GRACE_MS;
+            if ($now <= $deadline) {
+                break;
+            }
+            $pr['qs'] = $deadline;
+            $pr['cur']++;
+        }
+
+        return $pr;
+    }
+
+    // ── پاسخ ─────────────────────────────────────────────────────────────
+
+    /** پاسخِ یک دانش‌آموز به سؤالِ kام. پاسخِ اول قطعی است؛ دیر یا بی‌جا رد می‌شود. */
+    public function answer(OnlineExam $oe, User $user, int $k, mixed $value, bool $skip = false): array
+    {
+        abort_if($oe->status === 'ended', 423, 'آزمون تمام شده است.');
+        abort_if($oe->status === 'paused', 423, 'معلم آزمون را چند لحظه نگه داشته است.');
+        $now = self::nowMs();
+        $value = is_string($value) ? mb_substr(trim($value), 0, 300) : (is_scalar($value) ? (string) $value : null);
+
+        return DB::transaction(function () use ($oe, $user, $k, $value, $skip, $now) {
+            $a = $this->attempt($oe, $user);
+            $a = SmartExamAttempt::whereKey($a->id)->lockForUpdate()->first();
+            abort_if($a->status !== 'in_progress', 423, 'پاسخ‌هایت ثبت شده است.');
+            $pr = $a->progress ?? [];
+            $pr += ['order' => array_keys($oe->plan), 'cur' => 0, 'qs' => (int) $oe->started_ms, 'ans' => [], 'away' => 0];
+
+            if ($oe->mode === 'sync') {
+                $tl = $this->timeline($oe, $now);
+                $late = $tl['phase'] === 'reveal' && $tl['k'] === $k && $now <= $tl['from'] + self::GRACE_MS;
+                abort_unless(($tl['phase'] === 'question' && $tl['k'] === $k) || $late, 423, 'وقتِ این سؤال تمام شده است.');
+                $from = $this->questionStart($oe, $k);
+            } else {
+                abort_if($now >= (int) $oe->ends_ms + self::GRACE_MS, 423, 'وقتِ آزمون تمام شده است.');
+                $pr = $this->advance($oe, $pr, $now);
+                abort_unless(($pr['order'][$pr['cur']] ?? null) === $k, 409, 'وقتِ این سؤال تمام شده است.');
+                $from = (int) $pr['qs'];
+            }
+            $i = (int) $oe->plan[$k]['i'];
+            if (! $skip && ! isset($pr['ans'][$i]) && $value !== null && $value !== '') {
+                $q = $oe->exam->questions->values()[$i];
+                $pr['ans'][$i] = ['v' => $value, 'ok' => SmartExamGrader::check($q, $value), 'ms' => max(0, $now - $from)];
+            }
+            if ($oe->mode === 'free') {
+                $pr['cur']++;
+                $pr['qs'] = $now;
+            }
+            $a->forceFill(['progress' => $pr])->save();
+
+            return ['ok' => true, 'mine' => $pr['ans'][$i]['v'] ?? null];
+        });
+    }
+
+    /** هم‌گام: لحظه‌ی شروعِ سؤالِ kام. */
+    private function questionStart(OnlineExam $oe, int $k): int
+    {
+        $gap = $oe->opt('reveal', true) ? self::REVEAL_MS : self::GAP_MS;
+        $at = (int) $oe->started_ms;
+        foreach ($oe->plan as $j => $step) {
+            if ($j === $k) {
+                break;
+            }
+            $at += (int) $step['sec'] * 1000 + $gap;
+        }
+
+        return $at;
+    }
+
+    /** بیرون رفتن از صفحه (به معلم نشان داده می‌شود). */
+    public function away(OnlineExam $oe, User $user): void
+    {
+        if ($oe->status === 'ended') {
+            return;
+        }
+        DB::transaction(function () use ($oe, $user) {
+            $a = SmartExamAttempt::where('online_exam_id', $oe->id)->where('student_id', $user->id)->lockForUpdate()->first();
+            if ($a && $a->status === 'in_progress') {
+                $pr = $a->progress ?? [];
+                $pr['away'] = (int) ($pr['away'] ?? 0) + 1;
+                $a->forceFill(['progress' => $pr])->save();
+            }
+        });
+    }
+
+    // ── فرمان‌های معلم ─────────────────────────────────────────────────────
+
+    public function control(OnlineExam $oe, string $action): void
+    {
+        $now = self::nowMs();
+        if ($action === 'end') {
+            $this->finish($oe);
+
+            return;
+        }
+        if ($action === 'close') {
+            $this->finish($oe);
+            $room = $oe->room()->first();
+            $room?->setOpts(['exam' => null]);
+
+            return;
+        }
+        abort_if($oe->status === 'ended', 423, 'آزمون تمام شده است.');
+        DB::transaction(function () use ($oe, $action, $now) {
+            $oe->refresh();
+            switch ($action) {
+                case 'pause':
+                    if ($oe->status === 'running') {
+                        $oe->forceFill(['status' => 'paused', 'paused_ms' => $now])->save();
+                    }
+                    break;
+                case 'resume':
+                    if ($oe->status === 'paused') {
+                        $d = max(0, $now - (int) $oe->paused_ms);
+                        $oe->forceFill(['status' => 'running', 'paused_ms' => null, 'started_ms' => (int) $oe->started_ms + $d,
+                            'ends_ms' => $oe->ends_ms ? (int) $oe->ends_ms + $d : null])->save();
+                        if ($oe->mode === 'free') {
+                            $this->shiftStudents($oe, $d);
+                        }
+                    }
+                    break;
+                case 'next':
+                    abort_unless($oe->mode === 'sync' && $oe->status === 'running', 422);
+                    $tl = $this->timeline($oe, $now);
+                    if (in_array($tl['phase'], ['ready', 'question', 'reveal'], true)) {
+                        $oe->forceFill(['started_ms' => (int) $oe->started_ms - max(0, $tl['ends'] - $now)])->save();
+                    }
+                    break;
+                case 'extend':
+                    if ($oe->mode === 'free') {
+                        $oe->forceFill(['ends_ms' => (int) $oe->ends_ms + 30000])->save();
+                        $this->shiftStudents($oe, 30000);
+                    } elseif (($tl = $this->timeline($oe, $now))['phase'] === 'question') {
+                        // فقط همین سؤال طولانی‌تر می‌شود (سؤال‌های بعدی هم به همان اندازه عقب می‌روند)
+                        $plan = $oe->plan;
+                        $plan[$tl['k']]['sec'] = (int) $plan[$tl['k']]['sec'] + 30;
+                        $oe->forceFill(['plan' => $plan])->save();
+                    }
+                    break;
+            }
+        });
+    }
+
+    /** آزاد: زمانِ سؤالِ فعلیِ همه جلو برود (ادامه بعد از مکث، یا «+۳۰ ثانیه»). */
+    private function shiftStudents(OnlineExam $oe, int $d): void
+    {
+        foreach (SmartExamAttempt::where('online_exam_id', $oe->id)->where('status', 'in_progress')->lockForUpdate()->get() as $a) {
+            $pr = $a->progress ?? [];
+            if (isset($pr['qs'])) {
+                $pr['qs'] = (int) $pr['qs'] + $d;
+                $a->forceFill(['progress' => $pr])->save();
+            }
+        }
+    }
+
+    /** پایان و تصحیحِ همه — فقط یک بار (حتی با چند درخواستِ هم‌زمان). */
+    public function finish(OnlineExam $oe): void
+    {
+        if (! OnlineExam::whereKey($oe->id)->where('xp_done', false)->update(['xp_done' => true, 'status' => 'ended'])) {
+            $oe->refresh();
+
+            return;
+        }
+        $oe->forceFill(['xp_done' => true, 'status' => 'ended'])->syncOriginalAttributes(['xp_done', 'status']);
+        $exam = $oe->exam()->with('questions', 'teacher')->first();
+        $away = [];
+        foreach (SmartExamAttempt::with('student')->where('online_exam_id', $oe->id)->where('status', 'in_progress')->get() as $a) {
+            if (! $a->student || ! $exam) {
+                continue;
+            }
+            $pr = $a->progress ?? [];
+            $away[$a->student_id] = (int) ($pr['away'] ?? 0);
+            $given = collect($pr['ans'] ?? [])->map(fn ($x) => $x['v'] ?? null)->all();
+            $sec = (int) round(collect($pr['ans'] ?? [])->sum('ms') / 1000);
+            rescue(fn () => $this->grader->finalize($exam, $a, $a->student, $given, $sec, '📝 آزمونِ کلاسی — '), null, true);
+        }
+        $room = $oe->room()->first();
+        $oe->forceFill(['settings' => array_merge($oe->settings ?? [], ['away' => $away])])->save();
+        if ($room) {
+            // گفت‌وگو به حالتِ پیش از آزمون برمی‌گردد
+            $room->setOpts($oe->opt('chat_off') ? ['chat' => (bool) $oe->opt('chat_before', true)] : []);
+        }
+    }
+
+    /** اگر زمان تمام شده (یا در حالتِ آزاد همه تمام کرده‌اند) آزمون بسته شود. */
+    private function settle(OnlineExam $oe): void
+    {
+        if ($oe->status === 'ended') {
+            return;
+        }
+        $now = self::nowMs();
+        if ($this->timeline($oe, $now)['phase'] === 'end' && $oe->status !== 'paused') {
+            $this->finish($oe);
+
+            return;
+        }
+        if ($oe->mode === 'free' && $oe->status === 'running' && $now > (int) $oe->started_ms) {
+            $rows = SmartExamAttempt::where('online_exam_id', $oe->id)->get(['id', 'progress', 'status']);
+            $left = $rows->contains(fn ($a) => $a->status === 'in_progress'
+                && ($this->advance($oe, $a->progress ?? [], $now)['cur'] ?? 0) < count($oe->plan));
+            if ($rows->isNotEmpty() && ! $left) {
+                $this->finish($oe);
+            }
+        }
+    }
+
+    // ── داده برای صفحه‌ی کلاس ───────────────────────────────────────────────
+
+    /** آنچه هر نفر در هر همگام‌سازی می‌گیرد (دانش‌آموز: فقط سؤالِ خودش، بدونِ جواب). */
+    public function payload(OnlineRoom $room, OnlineParticipant $p): ?array
+    {
+        $oe = $this->active($room);
+        if (! $oe || ! $oe->exam) {
+            return null;
+        }
+        $this->settle($oe);
+        $this->rules = $oe->exam->rules ?? [];
+        $user = $p->user ?? User::find($p->user_id);
+        $mod = in_array($p->role, ['host', 'observer'], true);
+        $now = self::nowMs();
+        $tl = $this->timeline($oe, $now);
+        $qs = $oe->exam->questions->values();
+        $base = [
+            'id' => $oe->id, 'exam_id' => $oe->smart_exam_id, 'title' => $oe->opt('title', $oe->exam->title), 'mode' => $oe->mode,
+            'status' => $oe->status, 'phase' => $tl['phase'], 'k' => $tl['k'], 'n' => count($oe->plan), 'ends' => $tl['ends'],
+            'end_all' => $oe->ends_ms ? (int) $oe->ends_ms : null, 'reveal_on' => (bool) $oe->opt('reveal', true),
+            'paused' => $oe->status === 'paused',
+        ];
+
+        return array_merge($base, $mod ? $this->monitor($oe, $tl, $qs) : $this->forStudent($oe, $tl, $qs, $user));
+    }
+
+    private function forStudent(OnlineExam $oe, array $tl, Collection $qs, User $user): array
+    {
+        if ($oe->status === 'ended') {
+            return ['result' => $this->resultOf($oe, $user)];
+        }
+        $a = SmartExamAttempt::where('online_exam_id', $oe->id)->where('student_id', $user->id)->first()
+            ?? ($tl['phase'] !== 'end' ? $this->attempt($oe, $user) : null);
+        $pr = $a?->progress ?? [];
+        $ans = $pr['ans'] ?? [];
+        $out = ['answered' => count($ans)];
+        if ($oe->mode === 'free') {
+            $pr = $this->advance($oe, $pr + ['order' => array_keys($oe->plan), 'cur' => 0, 'qs' => (int) $oe->started_ms], $this->clock($oe));
+            $cur = (int) ($pr['cur'] ?? 0);
+            if ($tl['phase'] === 'ready') {
+                return $out;
+            }
+            if ($cur >= count($oe->plan)) {
+                return $out + ['phase' => 'done'];
+            }
+            $k = (int) $pr['order'][$cur];
+
+            return $out + ['phase' => 'question', 'k' => $k, 'pos' => $cur,
+                'ends' => min((int) $oe->ends_ms, (int) $pr['qs'] + (int) $oe->plan[$k]['sec'] * 1000),
+                'q' => $this->question($qs[(int) $oe->plan[$k]['i']], $user, (int) $oe->plan[$k]['i'])];
+        }
+        if (! in_array($tl['phase'], ['question', 'reveal'], true)) {
+            return $out;
+        }
+        $i = (int) $oe->plan[$tl['k']]['i'];
+        $q = $qs[$i];
+        $mine = $ans[$i] ?? null;
+        $out += ['pos' => $tl['k'], 'q' => $this->question($q, $user, $i), 'mine' => $mine['v'] ?? null];
+        if ($tl['phase'] === 'reveal' && $oe->opt('reveal', true)) {
+            $out['reveal'] = ['correct' => SmartExamGrader::correctValue($q), 'ok' => $mine['ok'] ?? null,
+                'counts' => $this->counts($oe, $i), 'explanation' => $q->explanation];
+        }
+
+        return $out;
+    }
+
+    /** سؤال برای دانش‌آموز: بدونِ جوابِ درست؛ ترتیبِ گزینه‌ها برای هر نفر ثابت ولی متفاوت (اگر خواسته شده). */
+    private function question(SmartExamQuestion $q, User $user, int $i): array
+    {
+        $choices = collect($q->choices ?? [])->map(fn ($c) => (string) ($c['value'] ?? ''))->filter(fn ($v) => $v !== '')->values();
+        if (($this->rules['shuffle_choices'] ?? false) && $q->type === 'mc') {
+            $choices = $choices->sortBy(fn ($v) => crc32($user->id . ':' . $i . ':' . $v))->values();
+        }
+
+        return ['i' => $i, 'type' => $q->type, 'prompt' => $q->prompt, 'media' => \App\Support\QuestionMedia::url($q->media_path),
+            'choices' => $choices->all(), 'points' => (int) $q->points];
+    }
+
+    /** چند نفر کدام گزینه را زده‌اند (برای نمایشِ نتیجه‌ی هر سؤال). */
+    private function counts(OnlineExam $oe, int $i): array
+    {
+        $out = [];
+        foreach (SmartExamAttempt::where('online_exam_id', $oe->id)->pluck('progress') as $pr) {
+            $v = $pr['ans'][$i]['v'] ?? ($pr['ans'][(string) $i]['v'] ?? null);
+            if ($v !== null) {
+                $out[$v] = ($out[$v] ?? 0) + 1;
+            }
+        }
+
+        return $out;
+    }
+
+    /** نظارتِ معلم: هر دانش‌آموز + سؤالِ فعلی با جواب و آمار + خلاصه‌ی پایان. */
+    private function monitor(OnlineExam $oe, array $tl, Collection $qs): array
+    {
+        $now = $this->clock($oe);
+        $attempts = SmartExamAttempt::with('student:id,name')->where('online_exam_id', $oe->id)->get();
+        $online = OnlineParticipant::where('room_id', $oe->room_id)->where('role', 'student')->get()->keyBy('user_id');
+        $n = count($oe->plan);
+        $rows = $attempts->map(function ($a) use ($oe, $now, $n, $online) {
+            $pr = $a->progress ?? [];
+            $ans = collect($pr['ans'] ?? []);
+            $pos = $oe->mode === 'free' && $a->status === 'in_progress'
+                ? (int) ($this->advance($oe, $pr + ['order' => array_keys($oe->plan), 'cur' => 0, 'qs' => (int) $oe->started_ms], $now)['cur'] ?? 0) : null;
+
+            return ['id' => (int) $a->student_id, 'name' => $a->student?->name ?? '—', 'online' => (bool) $online[$a->student_id]?->online(),
+                'answered' => $ans->count(), 'correct' => $ans->where('ok', true)->count(),
+                'pos' => $pos, 'done' => $a->status !== 'in_progress' || ($pos !== null && $pos >= $n),
+                'away' => (int) ($pr['away'] ?? ($oe->opt('away')[$a->student_id] ?? 0)),
+                'score' => $a->status !== 'in_progress' ? (int) $a->score : null, 'max' => (int) $a->max_score,
+                'sec' => (int) $a->duration_sec];
+        })->sortBy([['correct', 'desc'], ['name', 'asc']])->values();
+
+        $out = ['rows' => $rows];
+        if ($oe->mode === 'sync' && in_array($tl['phase'], ['question', 'reveal'], true)) {
+            $i = (int) $oe->plan[$tl['k']]['i'];
+            $q = $qs[$i];
+            $out['q'] = ['i' => $i, 'type' => $q->type, 'prompt' => $q->prompt, 'media' => \App\Support\QuestionMedia::url($q->media_path),
+                'choices' => collect($q->choices ?? [])->map(fn ($c) => (string) ($c['value'] ?? ''))->values()->all(),
+                'correct' => SmartExamGrader::correctValue($q), 'counts' => $this->counts($oe, $i),
+                'answered' => $attempts->filter(fn ($a) => isset(($a->progress['ans'] ?? [])[$i]))->count()];
+        }
+        if ($oe->status === 'ended') {
+            $out['summary'] = $this->summary($oe, $qs);
+        }
+
+        return $out;
+    }
+
+    /** نتیجه‌ی پایانی برای یک دانش‌آموز. */
+    private function resultOf(OnlineExam $oe, User $user): ?array
+    {
+        $rank = $this->ranking($oe);
+        $me = $rank->firstWhere('id', $user->id);
+        if (! $me) {
+            return null;
+        }
+
+        return $me + ['place' => $rank->search(fn ($r) => $r['id'] === $user->id) + 1, 'of' => $rank->count(),
+            'top' => $rank->take(3)->map(fn ($r) => ['name' => $r['name'], 'score' => $r['score'], 'max' => $r['max']])->values()];
+    }
+
+    /** ردیف‌ها به ترتیب: نمره (فقط درستی)، و در نمره‌ی برابر آن‌که زودتر جواب داده. */
+    private function ranking(OnlineExam $oe): Collection
+    {
+        return SmartExamAttempt::with('student:id,name')->where('online_exam_id', $oe->id)->where('status', '!=', 'in_progress')->get()
+            ->map(fn ($a) => ['id' => (int) $a->student_id, 'name' => $a->student?->name ?? '—', 'score' => (int) $a->score,
+                'max' => (int) $a->max_score, 'pending' => $a->status === 'needs_review', 'sec' => (int) $a->duration_sec,
+                'correct' => $a->answers()->where('correct', true)->count()])
+            ->sortBy([['score', 'desc'], ['sec', 'asc']])->values();
+    }
+
+    private function summary(OnlineExam $oe, Collection $qs): array
+    {
+        $rank = $this->ranking($oe);
+        $ids = SmartExamAttempt::where('online_exam_id', $oe->id)->pluck('id');
+        $byQ = \App\Models\SmartExamAnswer::whereIn('attempt_id', $ids)->whereNotNull('correct')->get(['q_index', 'correct'])->groupBy('q_index');
+        $hard = $byQ->map(fn ($g, $i) => ['i' => (int) $i, 'pct' => (int) round(100 * $g->where('correct', true)->count() / max(1, $g->count()))])
+            ->sortBy('pct')->first();
+        $max = max(1, (int) ($rank->first()['max'] ?? 1));
+
+        return [
+            'count' => $rank->count(),
+            'avg' => $rank->isEmpty() ? 0 : (int) round(100 * $rank->avg('score') / $max),
+            'top' => $rank->take(3)->values(),
+            'hardest' => $hard ? ['prompt' => mb_substr((string) ($qs[$hard['i']]->prompt ?? ''), 0, 120), 'pct' => $hard['pct']] : null,
+            'report' => route('teacher.smart.report', $oe->smart_exam_id),
+        ];
+    }
+
+    /** برای گزارشِ کلاس: هر آزمونِ کلاسیِ این کلاس با نمره‌ی هر نفر. */
+    public function reportFor(OnlineRoom $room): array
+    {
+        if (! OnlineExam::ready()) {
+            return [];
+        }
+
+        return OnlineExam::with('exam:id,title')->where('room_id', $room->id)->where('status', 'ended')->orderBy('id')->get()
+            ->map(fn ($oe) => ['id' => $oe->id, 'title' => $oe->opt('title', $oe->exam?->title), 'mode' => $oe->mode,
+                'report' => route('teacher.smart.report', $oe->smart_exam_id),
+                'rows' => $this->ranking($oe)->map(fn ($r) => ['name' => $r['name'], 'score' => $r['score'], 'max' => $r['max'],
+                    'pending' => $r['pending']])->values()])->values()->all();
+    }
+}

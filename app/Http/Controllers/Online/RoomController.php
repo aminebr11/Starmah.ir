@@ -8,7 +8,9 @@ use App\Models\OnlineMessage;
 use App\Models\OnlineParticipant;
 use App\Models\OnlinePoll;
 use App\Models\OnlineRoom;
+use App\Services\ClassQuestionSources;
 use App\Services\OnlineClassService;
+use App\Services\OnlineExamService;
 use App\Support\Jalali;
 use App\Support\OnlineAccess;
 use App\Support\OnlineBoard;
@@ -27,6 +29,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  */
 class RoomController extends Controller
 {
+    use \App\Http\Controllers\Concerns\BuildsAiQuestions;
+
     public function __construct(private OnlineClassService $svc) {}
 
     /** @return array{0:string,1:?OnlineParticipant} */
@@ -64,7 +68,10 @@ class RoomController extends Controller
             'config' => ['ice' => OnlineAccess::iceServers(), 'budget' => OnlineAccess::budgetKbps(), 'recording' => OnlineAccess::recordingAllowed(),
                 'max' => OnlineAccess::maxParticipants($room->school_id), 'livekit' => (bool) OnlineAccess::livekit(),
                 // برای «پیش‌اتصال» به سرورِ رسانه در لابی (فقط نشانیِ عمومی؛ کلید و رمز هرگز به مرورگر نمی‌رود)
-                'lk_origin' => ($lk = OnlineAccess::livekit()) ? preg_replace('#^ws#i', 'http', rtrim((string) ($lk['url'] ?? ''), '/')) ?: null : null],
+                'lk_origin' => ($lk = OnlineAccess::livekit()) ? preg_replace('#^ws#i', 'http', rtrim((string) ($lk['url'] ?? ''), '/')) ?: null : null,
+                // آزمونِ کلاسی: پیوند به گزارشِ کاملِ آزمونِ هوشمند فقط وقتی آزمایشگاه برای معلم روشن است
+                'smartlab' => $role === 'host' && \App\Support\SmartLab::enabledFor($user),
+                'exam_ready' => \App\Models\OnlineExam::ready()],
             'back' => match ($role) {
                 'host' => route('teacher.online'),
                 'student' => route('online.list'),
@@ -546,6 +553,99 @@ class RoomController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    // ── آزمونِ کلاسی ─────────────────────────────────────────────────────
+
+    /** منبع‌های سؤال: فهرست‌ها، سؤال‌های یک آزمون/بازی/مسابقه، یا اشتباه‌های پرتکرارِ کلاس. */
+    public function examSources(Request $request, OnlineRoom $room, ClassQuestionSources $src): JsonResponse
+    {
+        [$role] = $this->ctx($request, $room, false);
+        abort_unless($role === 'host', 403);
+        $d = $request->validate(['kind' => 'required|in:lists,exam,game,contest,mistakes', 'id' => 'nullable|integer',
+            'days' => 'nullable|integer|min:1|max:365', 'kinds' => 'nullable|array', 'kinds.*' => 'in:exam,game,contest,poll']);
+        $teacher = $request->user();
+
+        return response()->json(match ($d['kind']) {
+            'lists' => $src->lists($teacher),
+            'mistakes' => ['questions' => $src->mistakes($room, $teacher, (int) ($d['days'] ?? 30), $d['kinds'] ?? ['exam', 'game', 'contest', 'poll'])],
+            default => ['questions' => $src->questions($teacher, $d['kind'], (int) ($d['id'] ?? 0))],
+        });
+    }
+
+    /** بانکِ سؤالِ معلم برای آزمونِ کلاسی (همان انتخابگرِ آزمونِ هوشمند، بی‌نیاز از روشن بودنِ آزمایشگاه). */
+    public function examBank(Request $request, OnlineRoom $room): JsonResponse
+    {
+        [$role] = $this->ctx($request, $room, false);
+        abort_unless($role === 'host', 403);
+        $teacher = $request->user();
+        $filters = $request->only('grade', 'subject', 'chapter_id', 'chapter', 'uncategorized', 'lesson_no', 'topic', 'difficulty', 'source', 'search', 'exclude');
+        $filters['types'] = (array) ($request->types ?: ['mc', 'tf', 'blank', 'desc']);
+        $rows = \App\Support\BankAccess::search($teacher, $filters)->with('teacher:id,name')->orderByDesc('used_count')->latest('id')->limit(200)->get();
+
+        return response()->json([
+            'questions' => $rows->map(fn ($b) => \App\Support\BankAccess::row($b, $teacher))->values(),
+            'tree' => \App\Support\BankAccess::facetTree($teacher, $filters['types']),
+            'facets' => \App\Support\BankAccess::pickerFacets($teacher),
+        ]);
+    }
+
+    /** سؤال‌سازی با هوش مصنوعی برای آزمونِ کلاسی (از موضوع یا عکس/PDF). */
+    public function examAi(Request $request, OnlineRoom $room, \App\Services\SmartExamAiService $ai): JsonResponse
+    {
+        [$role] = $this->ctx($request, $room, false);
+        abort_unless($role === 'host', 403);
+        if (! \App\Support\SmartLab::flag('smart_ai_enabled')) {
+            return response()->json(['ok' => false, 'mode' => 'unavailable', 'questions' => [],
+                'message' => 'طراحیِ سؤال با هوش مصنوعی توسطِ ادمینِ کل خاموش است.']);
+        }
+
+        return $this->aiRespond($request, $ai, 'exam', ['mc', 'tf', 'blank'], 20);
+    }
+
+    public function examStart(Request $request, OnlineRoom $room, OnlineExamService $exams): JsonResponse
+    {
+        [$role] = $this->ctx($request, $room);
+        abort_unless($role === 'host' && $room->live(), 403);
+        $d = $request->validate([
+            'exam_id' => 'nullable|integer', 'questions' => 'nullable|array|max:60', 'questions.*' => 'array',
+            'title' => 'nullable|string|max:150', 'mode' => 'required|in:sync,free', 'seconds' => 'nullable|integer|min:0|max:600',
+            'total_min' => 'nullable|integer|min:0|max:180', 'reveal' => 'nullable|boolean', 'chat_off' => 'nullable|boolean',
+            'shuffle' => 'nullable|boolean',
+        ]);
+        abort_if(empty($d['exam_id']) && empty($d['questions']), 422, 'یک آزمون یا چند سؤال انتخاب کنید.');
+        $oe = $exams->start($room, $request->user(), $d);
+
+        return response()->json(['id' => $oe->id, 'exam_id' => $oe->smart_exam_id]);
+    }
+
+    public function examAnswer(Request $request, OnlineRoom $room, OnlineExamService $exams): JsonResponse
+    {
+        [$role] = $this->ctx($request, $room);
+        abort_unless($role === 'student', 403);
+        $d = $request->validate(['k' => 'nullable|integer|min:0|max:59', 'value' => 'nullable', 'skip' => 'nullable|boolean', 'away' => 'nullable|boolean']);
+        $oe = $exams->active($room);
+        abort_unless($oe, 404, 'آزمونی در جریان نیست.');
+        if ($request->boolean('away')) {
+            $exams->away($oe, $request->user());
+
+            return response()->json(['ok' => true]);
+        }
+        abort_unless(isset($d['k']) && isset($oe->plan[(int) $d['k']]), 422);
+
+        return response()->json($exams->answer($oe, $request->user(), (int) $d['k'], $d['value'] ?? null, $request->boolean('skip')));
+    }
+
+    public function examControl(Request $request, OnlineRoom $room, OnlineExamService $exams): JsonResponse
+    {
+        [$role] = $this->ctx($request, $room);
+        abort_unless($role === 'host', 403);
+        $d = $request->validate(['action' => 'required|in:pause,resume,next,extend,end,close']);
+        $oe = $exams->active($room);
+        abort_unless($oe, 404, 'آزمونی در جریان نیست.');
+        $exams->control($oe, $d['action']);
+
+        return response()->json(['ok' => true]);
+    }
+
     // ── ضبط ──────────────────────────────────────────────────────────────
 
     /** یک تکه از فایلِ ضبط (هر ۱۰ ثانیه از مرورگرِ معلم). */
@@ -675,6 +775,7 @@ class RoomController extends Controller
             'length' => $room->started_at ? (int) round(($room->ended_at ?? now())->diffInSeconds($room->started_at, true) / 60) : 0,
             'present' => $list->where('present', true)->count(), 'total' => $list->count(), 'rows' => $list,
             'messages' => $chat->where('kind', '!=', 'system')->count(), 'chat' => $chat->values(),
+            'exams' => rescue(fn () => app(OnlineExamService::class)->reportFor($room), [], true),
         ]);
     }
 }

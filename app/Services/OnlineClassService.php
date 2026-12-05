@@ -130,6 +130,8 @@ class OnlineClassService
             'signals' => $sig->map(fn ($s) => ['from' => (int) $s->from_id, 'kind' => $s->kind, 'payload' => $s->payload])->values(),
             'me' => $this->me($p),
             'now' => now()->getTimestampMs(),
+            // آزمونِ کلاسی: در هر دور (زمان‌بندیِ سؤال‌ها به زمان بستگی دارد، نه به نسخه‌ی کلاس)
+            'exam' => $room->opt('exam') ? rescue(fn () => app(OnlineExamService::class)->payload($room, $p), null, true) : null,
         ];
         if ((int) ($in['v'] ?? 0) !== (int) $room->version) {
             $out['state'] = $this->state($room, $p, (int) ($in['msg'] ?? 0));
