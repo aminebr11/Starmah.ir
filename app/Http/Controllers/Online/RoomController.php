@@ -327,6 +327,16 @@ class RoomController extends Controller
     /** ذخیره‌ی یک صفحه‌ی تخته — فقط معلم (منبعِ اصلیِ تخته). */
     public function boardSave(Request $request, OnlineRoom $room): JsonResponse
     {
+        // نوشتن‌های هم‌زمان روی تخته‌ی یک کلاس پشتِ سرِ هم انجام شود (وگرنه خطِ یک نفر با ذخیره‌ی دیگری گم می‌شد)
+        return DB::transaction(function () use ($request, $room) {
+            OnlineRoom::whereKey($room->id)->lockForUpdate()->first();
+
+            return $this->saveBoard($request, $room);
+        });
+    }
+
+    private function saveBoard(Request $request, OnlineRoom $room): JsonResponse
+    {
         [$role] = $this->ctx($request, $room);
         abort_unless($role === 'host', 403);
         $data = $request->validate(['page' => 'required|integer|min:0|max:3999', 'bg' => 'nullable|string|max:255',
@@ -376,6 +386,16 @@ class RoomController extends Controller
 
     /** نوشته یا پاک‌کردنِ یک خط از دانش‌آموز، وقتی اتصالِ مستقیمش برقرار نیست. */
     public function boardOp(Request $request, OnlineRoom $room): JsonResponse
+    {
+        // نوشتن‌های هم‌زمان روی تخته‌ی یک کلاس پشتِ سرِ هم انجام شود (وگرنه خطِ یک نفر با ذخیره‌ی دیگری گم می‌شد)
+        return DB::transaction(function () use ($request, $room) {
+            OnlineRoom::whereKey($room->id)->lockForUpdate()->first();
+
+            return $this->applyBoardOp($request, $room);
+        });
+    }
+
+    private function applyBoardOp(Request $request, OnlineRoom $room): JsonResponse
     {
         [$role, $p] = $this->ctx($request, $room);
         abort_unless($room->live() && ($role === 'host' || $p->can_draw), 403, 'اجازه‌ی نوشتن روی تخته را ندارید.');
@@ -533,7 +553,10 @@ class RoomController extends Controller
     {
         [$role] = $this->ctx($request, $room);
         abort_unless($role === 'host' && OnlineAccess::recordingAllowed(), 403);
-        $request->validate(['seq' => 'required|integer|min:0', 'rec' => 'nullable|integer', 'chunk' => 'required|file|max:51200']);
+        $request->validate(['seq' => 'required|integer|min:0', 'rec' => 'nullable|integer', 'key' => 'nullable|alpha_num|max:40',
+            'chunk' => 'required|file|max:51200']);
+        $seq = (int) $request->input('seq');
+        $key = (string) $request->input('key', '');
         $dir = "online/{$room->id}";
         Storage::disk('local')->makeDirectory($dir);
 
@@ -541,13 +564,17 @@ class RoomController extends Controller
         $rec = null;
         if (\App\Models\OnlineRecording::ready()) {
             $rec = $request->filled('rec') ? \App\Models\OnlineRecording::where('room_id', $room->id)->find($request->integer('rec')) : null;
+            // همان ضبط با شناسه‌ی مرورگر (وقتی پاسخِ تکه‌ی اول نرسیده بود)
+            if (! $rec && $key !== '') {
+                $rec = \App\Models\OnlineRecording::where('room_id', $room->id)->where('path', "$dir/rec-$key.webm")->first();
+            }
             // تکه‌ی بعدی بدونِ شناسه (نسخه‌ی قبلیِ برنامه، یا وقتی پاسخِ تکه‌ی اول نرسید): ادامه‌ی ضبطِ در جریان
-            if (! $rec && (int) $request->input('seq') > 0) {
+            if (! $rec && $seq > 0 && $key === '') {
                 $rec = \App\Models\OnlineRecording::where('room_id', $room->id)->where('updated_at', '>=', now()->subMinutes(2))->latest('id')->first();
             }
             if (! $rec) {
                 $rec = \App\Models\OnlineRecording::create(['room_id' => $room->id, 'school_id' => $room->school_id, 'teacher_id' => $room->teacher_id,
-                    'path' => "$dir/rec-" . now()->format('His') . '-' . Str::random(6) . '.webm', 'size' => 0]);
+                    'path' => $key !== '' ? "$dir/rec-$key.webm" : "$dir/rec-" . now()->format('His') . '-' . Str::random(6) . '.webm', 'size' => 0]);
             }
             $rel = $rec->path;
         } else {
@@ -559,7 +586,13 @@ class RoomController extends Controller
         $path = Storage::disk('local')->path($rel);
         clearstatcache(true, $path);
         abort_if(is_file($path) && filesize($path) > 2 * 1024 ** 3, 413, 'فایلِ ضبط بیش از اندازه بزرگ شد.');
-        file_put_contents($path, file_get_contents($request->file('chunk')->getRealPath()), FILE_APPEND | LOCK_EX);
+        // تکه‌ای که دوباره فرستاده شده (پاسخِ بارِ اول نرسیده بود) دو بار به فیلم اضافه نشود
+        $seqFile = "$path.seq";
+        $last = is_file($seqFile) ? (int) file_get_contents($seqFile) : -1;
+        if ($seq > $last || ! is_file($path)) {
+            file_put_contents($path, file_get_contents($request->file('chunk')->getRealPath()), FILE_APPEND | LOCK_EX);
+            @file_put_contents($seqFile, (string) $seq);
+        }
         clearstatcache(true, $path);
         $size = filesize($path);
         $rec?->forceFill(['size' => $size])->save();

@@ -56,7 +56,9 @@ export default async function createLk(opts) {
     room.on(RoomEvent.DataReceived, (payload, participant) => {
         try { onData?.(Number(participant?.identity), JSON.parse(dec.decode(payload))); } catch { /* */ }
     });
+    let closed = false;
     room.on(RoomEvent.ConnectionStateChanged, (s) => {
+        if (closed) return;   // اتصالِ قدیمی که بسته شده، وضعیتِ اتصالِ تازه را «قطع» نشان ندهد
         const state = s === ConnectionState.Connected ? 'connected' : s === ConnectionState.Reconnecting ? 'connecting' : s === ConnectionState.Disconnected ? 'failed' : 'connecting';
         onPeer?.(hostId, state, state === 'connected');
     });
@@ -108,6 +110,8 @@ export default async function createLk(opts) {
         ensure() {},
         hello() {},
         connected() { return room.state === ConnectionState.Connected; },
+        /** LiveKit دیگر خودش تلاش نمی‌کند (اینترنت مدتِ زیادی قطع بود) → باید از نو وصل شد. */
+        dead() { return room.state === ConnectionState.Disconnected; },
         dataOpen() { return room.state === ConnectionState.Connected; },
         stats() { return { total: room.numParticipants - 1, connected: room.numParticipants - 1 }; },
         setMic: (t) => publish('mic', t, Track.Source.Microphone),
@@ -152,6 +156,6 @@ export default async function createLk(opts) {
                 }
             }
         },
-        close() { room.disconnect().catch(() => {}); },
+        close() { closed = true; room.disconnect().catch(() => {}); },
     };
 }

@@ -261,9 +261,13 @@ class OnlineClassService
         $room->forceFill(['status' => 'live', 'started_at' => now(), 'ended_at' => null, 'host_seen_at' => now(),
             'media' => OnlineAccess::media(), 'xp_done' => false])->save();
         // هر جلسه از صفر: اجازه‌های جلسه‌ی قبل (میکروفون/دوربین/تخته، دستِ بالا، «میکِ همه باز») نماند
+        // و حضور/ستاره/اخراجِ جلسه‌ی قبل هم پاک می‌شود تا گزارش و امتیازِ حضورِ این جلسه درست باشد
         OnlineParticipant::where('room_id', $room->id)->where('role', 'student')
             ->update(['can_speak' => false, 'can_video' => false, 'can_draw' => false, 'hand_at' => null]);
-        $room->setOpts(['open_mics' => false]);
+        OnlineParticipant::where('room_id', $room->id)
+            ->update(['seconds' => 0, 'joins' => 0, 'stars' => 0, 'xp' => 0, 'kicked' => false, 'left_at' => now()]);
+        $room->setOpts(['open_mics' => false, 'playing' => null, 'spotlight' => null, 'view' => null, 'recording' => false,
+            'timer_end' => null, 'announce' => null]);
         $room->bump();
         $this->announce($room);
     }
@@ -274,14 +278,21 @@ class OnlineClassService
         if ($room->ended()) {
             return;
         }
+        // فقط یک درخواست کلاس را می‌بندد (چند همگام‌سازیِ هم‌زمان قبلاً امتیازِ حضور را چند بار می‌داد)
+        $at = now();
+        if (! OnlineRoom::whereKey($room->id)->where('status', '!=', 'ended')->update(['status' => 'ended', 'ended_at' => $at])) {
+            $room->refresh();
+
+            return;
+        }
+        $room->forceFill(['status' => 'ended', 'ended_at' => $at])->syncOriginalAttributes(['status', 'ended_at']);
         foreach (OnlineParticipant::where('room_id', $room->id)->whereNull('left_at')->get() as $p) {
             if ($p->online()) {
                 $this->touch($p, true);
             }
             $p->forceFill(['left_at' => now(), 'hand_at' => null])->save();
         }
-        $room->forceFill(['status' => 'ended', 'ended_at' => now()])->save();
-        $room->setOpts(['timer_end' => null, 'recording' => false, 'announce' => null]);
+        $room->setOpts(['timer_end' => null, 'recording' => false, 'announce' => null, 'playing' => null, 'spotlight' => null, 'view' => null]);
         DB::table('online_signals')->where('room_id', $room->id)->delete();
         $this->rewardAttendance($room);
     }
@@ -292,7 +303,11 @@ class OnlineClassService
         if ($room->xp_done || ! $room->started_at) {
             return;
         }
-        $room->forceFill(['xp_done' => true])->save();
+        // یک بار و فقط یک بار (حتی با دو درخواستِ هم‌زمان)
+        if (! OnlineRoom::whereKey($room->id)->where('xp_done', false)->update(['xp_done' => true])) {
+            return;
+        }
+        $room->forceFill(['xp_done' => true])->syncOriginalAttributes(['xp_done']);
         $length = max(60, ($room->ended_at ?? now())->diffInSeconds($room->started_at, true));
         $need = (int) min(600, $length / 2);
         $teacher = $room->teacher;
@@ -325,7 +340,9 @@ class OnlineClassService
     /** بستنِ نظرسنجی: امتیازِ پاسخِ درست. */
     public function closePoll(OnlineRoom $room, OnlinePoll $poll, ?User $by): void
     {
-        if ($poll->status === 'open' && $poll->correct !== null && $poll->xp > 0) {
+        // دو بار زدنِ «پایان» یا ساختنِ سؤالِ تازه هم‌زمان: امتیاز فقط یک بار
+        $first = $poll->status === 'open' && OnlinePoll::whereKey($poll->id)->where('status', 'open')->update(['status' => 'shown']) > 0;
+        if ($first && $poll->correct !== null && $poll->xp > 0) {
             $ids = DB::table('online_poll_answers')->where('poll_id', $poll->id)->where('choice', $poll->correct)->pluck('user_id');
             foreach (User::whereIn('id', $ids)->get() as $u) {
                 $xp = self::xp($u, 'online_poll', (int) $poll->xp);
@@ -412,6 +429,10 @@ class OnlineClassService
             'video' => ['room' => $roomName, 'roomJoin' => true, 'canSubscribe' => true, 'canPublish' => true,
                 'canPublishData' => true, 'roomAdmin' => $role !== 'student'],
         ];
+        // دانش‌آموز فقط میکروفون و دوربین (اشتراکِ صفحه و پخشِ صدا فقط برای معلم)
+        if ($role === 'student') {
+            $claims['video']['canPublishSources'] = ['microphone', 'camera'];
+        }
         $b64 = fn (string $s) => rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
         $head = $b64(json_encode(['alg' => 'HS256', 'typ' => 'JWT']));
         $body = $b64(json_encode($claims, JSON_UNESCAPED_UNICODE));

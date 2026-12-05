@@ -639,6 +639,52 @@ class OnlineClassTest extends TestCase
         $this->assertFalse($me['can_speak']);
     }
 
+    /** درخواست‌های هم‌زمان: امتیازِ حضور/سؤال یک بار، تنظیم‌ها پاک نمی‌شوند، تکه‌ی تکراریِ ضبط دو بار نوشته نمی‌شود. */
+    public function test_concurrent_requests_do_not_double_xp_or_lose_settings(): void
+    {
+        [, $teacher, , $student, , , $room] = $this->live();
+        Storage::fake('local');
+        $svc = app(\App\Services\OnlineClassService::class);
+        $this->actingAs($student)->postJson(route('online.join', $room))->assertOk();
+
+        // دو درخواست با یک نسخه‌ی قدیمی از کلاس: صفحه‌ی ورق‌خورده با ذخیره‌ی بزرگ‌نمایی برنمی‌گردد
+        $stale = OnlineRoom::findOrFail($room->id);
+        $room->fresh()->setOpts(['page' => 3]);
+        $stale->setOpts(['view' => ['page' => 0, 'z' => 2]]);
+        $this->assertSame(3, (int) $room->fresh()->opt('page'));
+
+        // سؤال: دو بار «پایان» با مدلِ قدیمی → امتیاز یک بار
+        $this->actingAs($teacher)->postJson(route('online.poll', $room), ['question' => '۱+۱؟', 'options' => ['۲', '۳'], 'correct' => 0, 'xp' => 4])->assertOk();
+        $poll = \App\Models\OnlinePoll::firstOrFail();
+        $this->actingAs($student)->postJson(route('online.poll.answer', [$room, $poll]), ['choice' => 0])->assertOk();
+        $p1 = \App\Models\OnlinePoll::findOrFail($poll->id);
+        $p2 = \App\Models\OnlinePoll::findOrFail($poll->id);
+        $svc->closePoll($room->fresh(), $p1, $teacher);
+        $svc->closePoll($room->fresh(), $p2, $teacher);
+        $this->assertSame(4, (int) XpEntry::where('student_id', $student->id)->where('source_type', \App\Models\OnlinePoll::class)->sum('amount'));
+
+        // پایانِ هم‌زمان (همگام‌سازی‌های چند بچه + دکمه‌ی معلم) → امتیازِ حضور یک بار
+        OnlineParticipant::where('user_id', $student->id)->update(['seconds' => 900]);
+        $this->travel(20)->minutes();
+        $a = OnlineRoom::findOrFail($room->id);
+        $b = OnlineRoom::findOrFail($room->id);
+        $svc->end($a, $teacher);
+        $svc->end($b, $teacher);
+        $this->assertSame(10, (int) XpEntry::where('student_id', $student->id)->where('reason', 'like', '🎥 حضور%')->sum('amount'));
+
+        // ضبط: تکه‌ای که دوباره فرستاده شد (پاسخِ بارِ اول گم شد) یک بار نوشته می‌شود؛ تکه‌ی اولِ تکراری ضبطِ دوم نمی‌سازد
+        $room->fresh()->forceFill(['status' => 'scheduled'])->save();
+        $this->actingAs($teacher)->postJson(route('online.join', $room))->assertOk();
+        $chunk = fn (int $seq, string $body) => $this->actingAs($teacher)->post(route('online.record', $room),
+            ['seq' => $seq, 'key' => 'abc123', 'chunk' => UploadedFile::fake()->createWithContent("p$seq.webm", $body)])->assertOk();
+        $chunk(0, 'AAAA')->assertJsonPath('size', 4);
+        $chunk(0, 'AAAA')->assertJsonPath('size', 4);
+        $chunk(1, 'BB')->assertJsonPath('size', 6);
+        $chunk(1, 'BB')->assertJsonPath('size', 6);
+        $chunk(2, 'C')->assertJsonPath('size', 7);
+        $this->assertSame(1, \App\Models\OnlineRecording::where('room_id', $room->id)->count());
+    }
+
     /** تصویرِ خوش‌آمد، سابقه‌ی گفت‌وگو در گزارش، چیدمانِ «همه‌ی دوربین‌ها» و بازگشتِ ناظر. */
     public function test_welcome_image_chat_history_gallery_and_supervisor_back_link(): void
     {

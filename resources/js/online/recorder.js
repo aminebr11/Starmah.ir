@@ -17,6 +17,8 @@ export default class ClassRecorder {
         this.saved = 0;      // تکه‌هایی که به سرور رسید
         this.failed = 0;
         this.queue = Promise.resolve();
+        // شناسه‌ی این ضبط از سمتِ مرورگر: اگر پاسخِ تکه‌ی اول گم شد، تکه‌ی تکراری ضبطِ دوم نسازد
+        this.key = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
     }
 
     static supported() {
@@ -96,6 +98,7 @@ export default class ClassRecorder {
         this.queue = this.queue.then(async () => {
             const fd = new FormData();
             fd.append('seq', String(seq));
+            fd.append('key', this.key);
             fd.append('chunk', new File([blob], `part-${seq}.webm`, { type: 'video/webm' }));
             for (let i = 0; i < 3; i += 1) {
                 // شناسه‌ی همین ضبط (از پاسخِ تکه‌ی اول) تا تکه‌ها به همان فایل اضافه شوند

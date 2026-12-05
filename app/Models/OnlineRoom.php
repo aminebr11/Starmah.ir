@@ -43,8 +43,13 @@ class OnlineRoom extends Model
     /** تغییرِ چند تنظیم و اعلامِ تغییر. */
     public function setOpts(array $values): void
     {
-        $this->settings = array_merge($this->settings ?? [], $values);
-        $this->save();
+        // روی ردیفِ تازه‌ی پایگاه‌داده ادغام می‌شود (با قفل)، نه روی نسخه‌ای که اولِ درخواست خوانده شده؛
+        // وگرنه دو تغییرِ هم‌زمان (مثلاً بزرگ‌نمایی و ورق زدن) یکدیگر را پاک می‌کردند و کلاس یک صفحه برمی‌گشت.
+        DB::transaction(function () use ($values) {
+            $cur = static::whereKey($this->getKey())->lockForUpdate()->first()?->settings;
+            $this->settings = array_merge(is_array($cur) ? $cur : ($this->settings ?? []), $values);
+            $this->save();
+        });
         $this->bump();
     }
 

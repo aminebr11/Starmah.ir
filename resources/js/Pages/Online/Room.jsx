@@ -138,6 +138,10 @@ export default function Room({ room, me, config, back }) {
     const lastReact = useRef(0);
     const helloAt = useRef(0);
     const joinedAt = useRef(0);
+    const joiningRef = useRef(false);   // یک ورود در جریان است (دوباره نفرستد)
+    const joinHold = useRef(0);         // کلاس بسته/پر بود: تا این زمان ورودِ خودکار تکرار نشود
+    const mediaBusy = useRef(false);    // اتصالِ صدا و تصویر در حالِ ساخته شدن است
+    const restartAt = useRef(0);
     const playEl = useRef(null);
     const playTracks = useRef({ video: null, audio: null, stream: null });
     const playRef = useRef(null);
@@ -187,6 +191,8 @@ export default function Room({ room, me, config, back }) {
     };
     const camOn = (uid) => (uid === me.id ? !!local.cam : msOf(uid).includes('+cam'));
     const spotId = st?.settings?.spotlight || null;
+    /** دوربینِ دانش‌آموز فقط با اجازه‌ی دوربین دیده شود (معلم/ناظر همیشه). */
+    const camAllowed = (uid) => { const p = people.find((x) => x.id === uid); return !p || p.role !== 'student' || !!p.can_video; };
     // تصویرِ اصلیِ کلاس برای دانش‌آموز: دوربینِ معلم (یا دانش‌آموزی که معلم نمایش داده)
     const mainCam = isHost
         ? (spotId && media === 'livekit' ? tiles[spotId]?.cam : local.cam) || null
@@ -224,7 +230,7 @@ export default function Room({ room, me, config, back }) {
         }
         const others = (media === 'livekit' || isHost) ? Object.entries(tiles)
             .map(([uid, t]) => ({ id: Number(uid), track: t.cam }))
-            .filter((c) => c.track && camOn(c.id) && !seen.has(c.id)) : [];
+            .filter((c) => c.track && camOn(c.id) && !seen.has(c.id) && camAllowed(c.id)) : [];
         others.sort((a, b) => ((lastSpoke.current[b.id] || 0) - (lastSpoke.current[a.id] || 0)) || String(nameOf(a.id)).localeCompare(String(nameOf(b.id)), 'fa'));
         others.forEach((c) => add({ ...c, pinned: c.id === spotId }));
         return out.map((t) => ({ ...t, name: t.label || nameOf(t.id), spk: speaking.includes(t.id) }));
@@ -632,7 +638,8 @@ export default function Room({ room, me, config, back }) {
                 observersSeen.current = new Set(obs.map((o) => o.id));
             }
             if (isHost) {
-                tr.current?.setSpeakers(s.people.filter((p) => p.can_speak && p.role === 'student').map((p) => p.id));
+                // ناظر هم (مثلِ دانش‌آموزِ دارای اجازه) برای بچه‌ها پخش شود
+                tr.current?.setSpeakers(s.people.filter((p) => p.id !== me.id && (p.role !== 'student' || p.can_speak)).map((p) => p.id));
             }
         }
         if (isHost && stRef.current) tr.current?.ensure(stRef.current.people);
@@ -641,6 +648,8 @@ export default function Room({ room, me, config, back }) {
             tr.current.hello();
         }
         if (tr.current) setLink((l) => ({ ...l, ...tr.current.stats() }));
+        // LiveKit دیگر تلاش نمی‌کند (یا اولِ کار وصل نشد): هر ۳۰ ثانیه خودکار از نو
+        if (phaseRef.current === 'in' && joinedAt.current && Date.now() - joinedAt.current > 15000 && lkDown() && Date.now() - restartAt.current > 30000) restartMedia();
         // دانش‌آموزی که پس از ۲۵ ثانیه هنوز صدا ندارد: پیامِ روشن + دکمه‌ی تلاشِ دوباره
         if (!isHost && joinedAt.current && Date.now() - joinedAt.current > 25000 && !tr.current?.connected()) {
             setLink((l) => (l.state === 'nortc' || l.state === 'failed' ? l : { ...l, state: 'failed' }));
@@ -653,7 +662,8 @@ export default function Room({ room, me, config, back }) {
 
     // ── ورود ─────────────────────────────────────────────────────────
     const startMedia = async () => {
-        if (tr.current) return;
+        if (tr.current || mediaBusy.current) return;
+        mediaBusy.current = true;
         const common = {
             me: me.id, isHost, hostId: room.teacher_id,
             onTrack: (uid, slot, track, sid, old) => setTiles((t) => {
@@ -678,6 +688,11 @@ export default function Room({ room, me, config, back }) {
                 const [{ data }, lk] = await Promise.all([axios.get(R('token')), import('@/online/lk')]);
                 const createLk = lk.default;
                 tr.current = await createLk({ ...common, url: data.url, token: data.token });
+                // میکروفون/دوربینی که در حینِ اتصال (یا پیش از اتصالِ دوباره) روشن شده، منتشر شود
+                const L = localRef.current;
+                if (L.mic) await tr.current.setMic(L.mic);
+                if (L.cam) await tr.current.setCam(L.cam);
+                if (L.screen && isHost) await tr.current.setScreen(L.screen);
             } else {
                 tr.current = createMesh({ ...common, ice: config.ice, budget: config.budget, signal: (to, kind, payload) => { sync.current?.fast(); return axios.post(R('signal'), { to, kind, payload }); } });
                 if (!isHost) { helloAt.current = Date.now(); tr.current.hello(); }
@@ -687,10 +702,24 @@ export default function Room({ room, me, config, back }) {
             setLinkErr(String(e?.response?.data?.message || e?.message || e).slice(0, 160));
             setLink((l) => ({ ...l, state: 'failed', open: false }));
             toast('اتصالِ صدا و تصویر برقرار نشد؛ تخته و گفت‌وگو کار می‌کند.', 'error');
-        }
+        } finally { mediaBusy.current = false; }
     };
+    /** LiveKit: وقتی اتصال کاملاً از دست رفته (یا اصلاً برقرار نشده)، از نو وصل شو. */
+    const restartMedia = async () => {
+        if (media !== 'livekit' || mediaBusy.current || phaseRef.current !== 'in') return;
+        restartAt.current = Date.now();
+        try { tr.current?.close(); } catch { /* */ }
+        tr.current = null;
+        setTiles({});
+        setLinkErr(null);
+        setLink((l) => ({ ...l, state: 'connecting', open: false }));
+        await startMedia();
+    };
+    const lkDown = () => media === 'livekit' && (!tr.current || tr.current.dead?.());
 
     const join = async (silent = false) => {
+        if (joiningRef.current || (silent && Date.now() < joinHold.current)) return;
+        joiningRef.current = true;
         setJoining(true); setJoinErr(null);
         unlockAudio();
         try {
@@ -716,9 +745,11 @@ export default function Room({ room, me, config, back }) {
             await startMedia();
         } catch (e) {
             const msg = e?.response?.data?.error || e?.response?.data?.message || 'ورود انجام نشد. دوباره امتحان کن.';
+            // کلاس بسته یا پر است: هر دو ثانیه دوباره نفرستد (فقط هر ۳۰ ثانیه یک بار)
+            if ([403, 423].includes(e?.response?.status)) joinHold.current = Date.now() + 30000;
             if (!silent) setJoinErr(msg);
             else toast(msg);
-        } finally { setJoining(false); }
+        } finally { joiningRef.current = false; setJoining(false); }
     };
 
     const unlockAudio = () => {
@@ -772,7 +803,8 @@ export default function Room({ room, me, config, back }) {
             sync.current?.now();
             tr.current?.resumeAudio?.();
             document.querySelectorAll('audio[data-oc-audio]').forEach((a) => a.play().catch(() => setAudioBlocked(true)));
-            if (!isHost && tr.current && !tr.current.connected() && Date.now() - helloAt.current > 4000) { helloAt.current = Date.now(); tr.current.hello(); }
+            if (lkDown() && Date.now() - restartAt.current > 4000) restartMedia();
+            else if (!isHost && tr.current && !tr.current.connected() && Date.now() - helloAt.current > 4000) { helloAt.current = Date.now(); tr.current.hello(); }
         };
         const online = () => { toast('🌐 اینترنت برگشت؛ در حالِ اتصالِ دوباره…', 'info'); back(); };
         document.addEventListener('visibilitychange', back);
@@ -1191,8 +1223,15 @@ export default function Room({ room, me, config, back }) {
     const kick = (p) => { if (confirm(`«${p.name}» از کلاس بیرون گذاشته شود؟`)) control('kick', null, p.id); };
     const spot = async (uid) => {
         await control('spotlight', null, uid);
-        if (media !== 'livekit') tr.current?.relayCam(uid ? tiles[uid]?.cam : null);
     };
+    // حالتِ داخلی: تصویرِ دانش‌آموزِ نمایش‌داده همیشه همان دوربینِ زنده‌ی او باشد
+    // (اتصالِ دوباره‌ی او، خروجش، یا تازه‌سازیِ صفحه‌ی معلم قبلاً تصویرِ همه را سیاه/اشتباه می‌کرد)
+    const spotCam = spotId && camOn(spotId) ? tiles[spotId]?.cam || null : null;
+    useEffect(() => {
+        if (!isHost || media === 'livekit' || phase !== 'in') return;
+        tr.current?.relayCam(spotCam);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [spotCam, phase]);
 
     /** چیدمانِ صفحه‌ی کلاس برای همه: تخته+دوربین، فقط تخته/فایل، فقط دوربین، اشتراکِ صفحه. */
     const setLayout = async (v) => {
@@ -1239,11 +1278,13 @@ export default function Room({ room, me, config, back }) {
         setEndOpen(false);
         if (recRef.current) await toggleRec();
         await saveBoard(true);
-        await control('end');
+        // اگر پایانِ کلاس به سرور نرسید، کلاس برای بچه‌ها باز می‌ماند؛ پس فقط بعد از تأیید بسته شود
+        if (!(await control('end'))) return;
         setPhase('ended');
         cleanup();
     };
     const leave = async () => {
+        sync.current?.stop();   // همگام‌سازیِ دیرتر، «خروج» را خنثی نکند
         try { await axios.post(R('leave')); } catch { /* */ }
         cleanup();
         window.location.href = back;
@@ -1461,7 +1502,10 @@ export default function Room({ room, me, config, back }) {
                 <Countdown end={st?.settings?.timer_end} skew={skew} />
                 {st?.settings?.recording && <span className="oc-rec">⏺ ضبط</span>}
                 <span className={`oc-link ${link.state === 'failed' && !isHost ? 'bad' : ''}`} title={linkBadge}><i>{linkBadge.split(' ')[0]}</i><em>{linkBadge.slice(linkBadge.indexOf(' ') + 1)}</em></span>
-                {!isHost && link.state === 'failed' && <button type="button" className="oc-ib" onClick={() => { helloAt.current = Date.now(); joinedAt.current = Date.now(); setLink((l) => ({ ...l, state: 'connecting' })); tr.current?.hello(); }} title="تلاشِ دوباره">↻</button>}
+                {(!isHost || media === 'livekit') && link.state === 'failed' && <button type="button" className="oc-ib" onClick={() => {
+                    if (media === 'livekit') { restartMedia(); return; }
+                    helloAt.current = Date.now(); joinedAt.current = Date.now(); setLink((l) => ({ ...l, state: 'connecting' })); tr.current?.hello();
+                }} title="تلاشِ دوباره">↻</button>}
                 <span className="oc-count">👥 {fa(people.filter((p) => p.online).length)}</span>
                 {isMod && <button type="button" className="oc-end" onClick={() => setEndOpen(true)}>⏹ پایانِ کلاس</button>}
             </header>
