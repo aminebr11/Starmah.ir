@@ -112,7 +112,7 @@ export function ExamBuilder({ R, onClose, onStarted }) {
             let examId = base && !dirty ? base.id : null;
             if (!examId && base?.cls) { const { data } = await saveReq(); examId = data.id; }
             if (examId) body.exam_id = examId; else body.questions = basket;
-            await axios.post(R('exam.start'), body);
+            await axios.post(R('exam.start'), body, { timeout: 45000 });
             toast('🚀 آزمون برای همه شروع شد!', 'success');
             onStarted?.();
             onClose();
@@ -135,7 +135,7 @@ export function ExamBuilder({ R, onClose, onStarted }) {
         if (busy || !window.confirm(`«${it.title}» برای همه شروع شود؟`)) return;
         setBusy(true);
         try {
-            await axios.post(R('exam.start'), { ...(it.settings || {}), exam_id: it.id, title: it.title });
+            await axios.post(R('exam.start'), { ...(it.settings || {}), exam_id: it.id, title: it.title }, { timeout: 45000 });
             toast('🚀 آزمون برای همه شروع شد!', 'success');
             onStarted?.();
             onClose();
@@ -321,7 +321,7 @@ export function ExamBuilder({ R, onClose, onStarted }) {
     );
 }
 
-export function ExamMonitor({ ex, skew, canControl, smartlab, onControl, onNew }) {
+export function ExamMonitor({ ex, skew, canControl, smartlab, onControl, onNew, busy = null }) {
     const left = useLeft(ex.phase === 'end' ? 0 : ex.ends, skew);
     const allLeft = useLeft(ex.mode === 'free' && ex.phase !== 'end' ? ex.end_all : 0, skew);
     const rows = ex.rows || [];
@@ -338,6 +338,7 @@ export function ExamMonitor({ ex, skew, canControl, smartlab, onControl, onNew }
                 {s ? (
                     <div className="oc-exm-sum">
                         <div className="oc-exm-kpi"><span>👥 شرکت‌کننده<b>{fa(s.count)}</b></span><span>📈 میانگین<b>{fa(s.avg)}٪</b></span></div>
+                        {s.wait > 0 && <div className="oc-empty">⏳ تصحیحِ {fa(s.wait)} نفر در جریان است…</div>}
                         {s.top?.length > 0 && <ol className="oc-ex-top">{s.top.map((t, i) => <li key={i}><span>{['🥇', '🥈', '🥉'][i]}</span>{t.name}<b>{fa(t.score)}/{fa(t.max)}</b></li>)}</ol>}
                         {s.hardest && <div className="oc-exm-hard">😓 سخت‌ترین سؤال ({fa(s.hardest.pct)}٪ درست): {s.hardest.prompt}</div>}
                         {smartlab && s.report && <a className="oc-btn" href={s.report} target="_blank" rel="noreferrer">📊 گزارشِ کاملِ آزمون</a>}
@@ -351,7 +352,7 @@ export function ExamMonitor({ ex, skew, canControl, smartlab, onControl, onNew }
                 </table>
                 {canControl && (
                     <div className="oc-exm-ctl">
-                        <button type="button" className="oc-btn" onClick={() => onControl('close')}>✖ بستنِ کارتِ نتیجه برای همه</button>
+                        <button type="button" className="oc-btn" disabled={busy === 'close'} onClick={() => onControl('close')}>{busy === 'close' ? '⏳ در حالِ بستن…' : '✖ بستنِ کارتِ نتیجه برای همه'}</button>
                         <button type="button" className="oc-btn" onClick={onNew}>📝 آزمونِ تازه</button>
                     </div>
                 )}
@@ -373,11 +374,11 @@ export function ExamMonitor({ ex, skew, canControl, smartlab, onControl, onNew }
             </div>
             {canControl && (
                 <div className="oc-exm-ctl">
-                    {ex.paused ? <button type="button" className="oc-btn" onClick={() => onControl('resume')}>▶️ ادامه</button>
-                        : <button type="button" className="oc-btn" onClick={() => onControl('pause')}>⏸️ مکث</button>}
-                    {ex.mode === 'sync' && <button type="button" className="oc-btn" disabled={ex.paused} onClick={() => onControl('next')}>⏭️ سؤالِ بعد</button>}
-                    <button type="button" className="oc-btn" disabled={ex.paused} onClick={() => onControl('extend')}>➕ ۳۰ ثانیه</button>
-                    <button type="button" className="oc-btn danger" onClick={confirmEnd}>🏁 پایان</button>
+                    {ex.paused ? <button type="button" className="oc-btn" disabled={!!busy} onClick={() => onControl('resume')}>▶️ ادامه</button>
+                        : <button type="button" className="oc-btn" disabled={!!busy} onClick={() => onControl('pause')}>⏸️ مکث</button>}
+                    {ex.mode === 'sync' && <button type="button" className="oc-btn" disabled={ex.paused || !!busy} onClick={() => onControl('next')}>⏭️ سؤالِ بعد</button>}
+                    <button type="button" className="oc-btn" disabled={ex.paused || !!busy} onClick={() => onControl('extend')}>➕ ۳۰ ثانیه</button>
+                    <button type="button" className="oc-btn danger" disabled={busy === 'end'} onClick={confirmEnd}>{busy === 'end' ? '⏳ در حالِ تصحیح…' : '🏁 پایان'}</button>
                 </div>
             )}
             {q && (
@@ -416,15 +417,28 @@ export function ExamMonitor({ ex, skew, canControl, smartlab, onControl, onNew }
 /** پیش‌فرض: آنچه در زبانه‌ی «📝 سؤال و آزمون» معلم/ناظر دیده می‌شود. */
 export default function ExamHost({ ex, skew, R, isHost, smartlab, ready, onChanged }) {
     const [build, setBuild] = useState(false);
+    const [busy, setBusy] = useState(null);
+    // کارتی که معلم بسته، بی‌درنگ کنار می‌رود (منتظرِ همگام‌سازیِ بعدی نمی‌ماند)
+    const [closedId, setClosedId] = useState(null);
     const control = async (action) => {
+        if (busy) return;
+        setBusy(action);
         try {
-            await axios.post(R('exam.control'), { action });
+            // اینترنتِ کند/سرورِ شلوغ: دکمه هرگز برای همیشه قفل نمی‌ماند
+            await axios.post(R('exam.control'), { action }, { timeout: 20000 });
+            if (action === 'close') setClosedId(ex?.id ?? null);
+        } catch (e) {
+            if (action === 'close' && e?.response?.status === 404) setClosedId(ex?.id ?? null);
+            else toast(e?.response?.data?.message || (e?.code === 'ECONNABORTED' ? 'پاسخی از سرور نرسید؛ دوباره بزنید.' : 'انجام نشد.'), 'error');
+        } finally {
+            setBusy(null);
             onChanged?.();
-        } catch (e) { toast(e?.response?.data?.message || 'انجام نشد.', 'error'); }
+        }
     };
+    const shown = ex && ex.id !== closedId ? ex : null;
     return (
         <div className="oc-exh">
-            {ex ? <ExamMonitor ex={ex} skew={skew} canControl={isHost} smartlab={smartlab} onControl={control} onNew={() => setBuild(true)} />
+            {shown ? <ExamMonitor key={shown.id} ex={shown} skew={skew} canControl={isHost} smartlab={smartlab} busy={busy} onControl={control} onNew={() => setBuild(true)} />
                 : isHost && (
                     <button type="button" className="oc-exh-new" disabled={!ready} onClick={() => setBuild(true)}>
                         <b>📝 آزمونِ کلاسی</b>

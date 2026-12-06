@@ -11,6 +11,7 @@ import { importSlides, openPdf, renderPdfPage } from '@/online/slides';
 import BookPanel from '@/online/books';
 import { fa, Avatar, Vid, DragBox, AudioSink, Clock, Countdown, Chat, People, PollPanel, PollCard, ReportModal, HandCards, CamViewer, CoverEditor } from '@/online/parts';
 import { ExamStage, ExamChip } from '@/online/exam';
+import ErrorBoundary from '@/Components/ErrorBoundary';
 import '@/../css/online.css';
 
 // بخشِ معلمِ «آزمونِ کلاسی» (سازنده و نظارت) فقط وقتی لازم شد بارگذاری می‌شود
@@ -658,7 +659,9 @@ export default function Room({ room, me, config, back }) {
             helloAt.current = Date.now();
             tr.current.hello();
         }
-        if (tr.current) setLink((l) => ({ ...l, ...tr.current.stats() }));
+        // آمار همین‌جا خوانده شود: restartMedia() ممکن است پیش از اجرای setLink مقدارِ tr.current را null کند
+        const stats = tr.current?.stats?.();
+        if (stats) setLink((l) => ({ ...l, ...stats }));
         // LiveKit دیگر تلاش نمی‌کند (یا اولِ کار وصل نشد): هر ۳۰ ثانیه خودکار از نو
         if (phaseRef.current === 'in' && joinedAt.current && Date.now() - joinedAt.current > 15000 && lkDown() && Date.now() - restartAt.current > 30000) restartMedia();
         // دانش‌آموزی که پس از ۲۵ ثانیه هنوز صدا ندارد: پیامِ روشن + دکمه‌ی تلاشِ دوباره
@@ -691,19 +694,20 @@ export default function Room({ room, me, config, back }) {
                     tr.current?.broadcast({ t: 'speak', uids: ok });
                 }
             },
-            onPeer: (uid, state, open) => { if (!isHost || media === 'livekit') setLink((l) => ({ ...l, state, open })); setLink((l) => ({ ...l, ...(tr.current?.stats() || {}) })); },
+            onPeer: (uid, state, open) => { if (!isHost || media === 'livekit') setLink((l) => ({ ...l, state, open })); const st = tr.current?.stats?.(); if (st) setLink((l) => ({ ...l, ...st })); },
         };
         try {
             if (media === 'livekit') {
                 // توکن و کتابخانه هم‌زمان (کتابخانه از لابی پیش‌بارگذاری شده است)
                 const [{ data }, lk] = await Promise.all([axios.get(R('token')), import('@/online/lk')]);
                 const createLk = lk.default;
-                tr.current = await createLk({ ...common, url: data.url, token: data.token });
+                const t = await createLk({ ...common, url: data.url, token: data.token });
+                tr.current = t;
                 // میکروفون/دوربینی که در حینِ اتصال (یا پیش از اتصالِ دوباره) روشن شده، منتشر شود
                 const L = localRef.current;
-                if (L.mic) await tr.current.setMic(L.mic);
-                if (L.cam) await tr.current.setCam(L.cam);
-                if (L.screen && isHost) await tr.current.setScreen(L.screen);
+                if (L.mic) await t.setMic(L.mic);
+                if (L.cam) await t.setCam(L.cam);
+                if (L.screen && isHost) await t.setScreen(L.screen);
             } else {
                 tr.current = createMesh({ ...common, ice: config.ice, budget: config.budget, signal: (to, kind, payload) => { sync.current?.fast(); return axios.post(R('signal'), { to, kind, payload }); } });
                 if (!isHost) { helloAt.current = Date.now(); tr.current.hello(); }
@@ -1230,6 +1234,14 @@ export default function Room({ room, me, config, back }) {
     const newPoll = (d) => axios.post(R('poll'), d).then(() => { sync.current?.now(); send({ t: 'sync' }); }).catch(() => toast('سؤال فرستاده نشد.'));
     const closePoll = (id) => axios.post(R('poll.close', id)).then(() => { sync.current?.now(); send({ t: 'sync' }); }).catch(() => {});
     const examChanged = () => { sync.current?.now(); send({ t: 'sync' }); };
+    /** خطا در بخشِ آزمون فقط همان کارت را از کار می‌اندازد، نه کلِ کلاس را. */
+    const examOops = (e, retry) => (
+        <div className="oc-exh-oops">
+            <b>⚠️ بخشِ آزمون درست نمایش داده نشد.</b>
+            <small dir="ltr">{String(e?.message ?? e).slice(0, 140)}</small>
+            <button type="button" className="oc-go" onClick={() => { sync.current?.now(); retry(); }}>↻ تلاشِ دوباره</button>
+        </div>
+    );
     const examAnswer = async (k, value, skip = false) => {
         try {
             await axios.post(R('exam.answer'), { k, value, skip });
@@ -1522,7 +1534,9 @@ export default function Room({ room, me, config, back }) {
                     spotlight={st?.settings?.spotlight} onAll={allAct} openMics={!!st?.settings?.open_mics} onLower={lowerHand} onCam={isMod ? setViewer : undefined} />}
                 {panel === 'poll' && isMod && (
                     <Suspense fallback={<div className="oc-empty">…</div>}>
-                        <ExamHost ex={exam} skew={skew} R={R} isHost={isHost} smartlab={!!config.smartlab} ready={!!config.exam_ready} onChanged={examChanged} />
+                        <ErrorBoundary name="exam-host" fallback={examOops}>
+                            <ExamHost ex={exam} skew={skew} R={R} isHost={isHost} smartlab={!!config.smartlab} ready={!!config.exam_ready} onChanged={examChanged} />
+                        </ErrorBoundary>
                     </Suspense>
                 )}
                 {panel === 'poll' && <PollPanel poll={poll} isMod={isMod} onCreate={newPoll} onClose={closePoll} onDelete={deletePoll} />}
@@ -1620,7 +1634,7 @@ export default function Room({ room, me, config, back }) {
                         <div className="oc-reacts" aria-hidden="true">
                             {reacts.map((r) => <span key={r.id} style={{ right: `${r.x}%` }}>{r.e}{r.name && <small>{r.name}</small>}</span>)}
                         </div>
-                        {isMod && exam && <ExamChip ex={exam} skew={skew} onOpen={() => { setPanel('poll'); setSheet(true); }} />}
+                        {isMod && exam && <ErrorBoundary name="exam-chip" fallback={null}><ExamChip ex={exam} skew={skew} onOpen={() => { setPanel('poll'); setSheet(true); }} /></ErrorBoundary>}
                         {showPollCard && !showExam && <PollCard poll={poll} onAnswer={answer} onDismiss={() => setPollHidden(`${poll.id}:${poll.status}`)} />}
                         {busy && <div className="oc-busy"><Mascot mood="think" size={64} /><span>{busy}</span></div>}
                         {!busy && job && <div className="oc-job">⏳ {job}</div>}
@@ -1847,7 +1861,11 @@ export default function Room({ room, me, config, back }) {
             )}
             {/* بیرون از نوارِ پایین: آن نوار در تمام‌صفحه پنهان است و این دکمه هم با آن پنهان می‌شد */}
             {fs && <button type="button" className="oc-fs-x" onClick={toggleFs}>⤫ خروج از تمام‌صفحه</button>}
-            {showExam && phase === 'in' && <ExamStage ex={exam} skew={skew} onAnswer={examAnswer} onTick={() => sync.current?.now()} onClose={() => setExamHidden(exam.id)} />}
+            {showExam && phase === 'in' && (
+                <ErrorBoundary key={exam.id} name="exam-stage" fallback={null}>
+                    <ExamStage key={exam.id} ex={exam} skew={skew} onAnswer={examAnswer} onTick={() => sync.current?.now()} onClose={() => setExamHidden(exam.id)} />
+                </ErrorBoundary>
+            )}
             {isMod && phase === 'in' && viewer === null && !peopleShown && <HandCards people={people} onPerm={perm} onLower={lowerHand} onMore={() => { setPanel('people'); setSheet(true); }} />}
             {isMod && viewer !== null && (
                 <CamViewer cams={camList} id={viewer} onChange={setViewer} onClose={() => setViewer(null)} people={people} isMod={isMod} isHost={isHost}

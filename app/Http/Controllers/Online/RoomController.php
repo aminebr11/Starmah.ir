@@ -677,6 +677,12 @@ class RoomController extends Controller
         abort_unless($role === 'host', 403);
         $d = $request->validate(['action' => 'required|in:pause,resume,next,extend,end,close']);
         $oe = $exams->active($room);
+        if (! $oe && $d['action'] === 'close') {
+            // بستنِ دوباره (مثلاً دو بار زدن یا پاسخِ دیررسیده) خطا نیست
+            $room->setOpts(['exam' => null]);
+
+            return response()->json(['ok' => true]);
+        }
         abort_unless($oe, 404, 'آزمونی در جریان نیست.');
         $exams->control($oe, $d['action']);
 

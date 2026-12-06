@@ -1013,3 +1013,7 @@ html.oc-kb nav.oc-bar,html.oc-kb .oc-pages,html.oc-kb .oc-announce{display:none}
 .oc-rep-exam-h span{color:var(--oc-mut);font-weight:700;font-size:13px}
 .oc-rep-exam-h a{margin-inline-start:auto;color:var(--oc-pri);font-weight:800;font-size:13px}
 .oc-tabs button{white-space:nowrap}
+
+/* آزمونِ کلاسی: اگر بخشِ آزمون خطا داد، فقط همین کارت */
+.oc-exh-oops{display:flex;flex-direction:column;gap:8px;align-items:stretch;padding:14px;border-radius:16px;background:#fff7ed;border:1.5px solid #fed7aa;color:#7c2d12;font-size:13px}
+.oc-exh-oops small{color:#9a6b4f;font-size:11px;word-break:break-word}

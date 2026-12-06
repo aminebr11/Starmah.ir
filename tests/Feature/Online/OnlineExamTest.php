@@ -217,7 +217,93 @@ class OnlineExamTest extends TestCase
         $e = $this->exam($room, $other);
         $this->assertSame('end', $e['phase']);
         $this->assertNotNull($e['result']);
+        // تصحیح پخش شده است: هر کس مالِ خودش؛ باقی‌مانده با همگام‌سازیِ معلم
+        $this->assertSame(1, SmartExamAttempt::where('status', 'in_progress')->count());
+        $this->exam($room, $teacher);
         $this->assertSame(0, SmartExamAttempt::where('status', 'in_progress')->count());
+    }
+
+    /** چند آزمونِ پشتِ سرِ هم: پایان → بستن → آزمونِ تازه، و آزمونِ تازه بدونِ بستنِ قبلی. */
+    public function test_exams_run_back_to_back(): void
+    {
+        [$teacher, , $student, $other, $room] = $this->live();
+        $start = fn (array $extra = []) => $this->actingAs($teacher)->postJson(route('online.exam.start', $room),
+            ['mode' => 'sync', 'questions' => $this->questions(), 'seconds' => 5, 'chat_off' => true] + $extra)->assertOk()->json('id');
+
+        // ── آزمونِ ۱: پایانِ دستی فوری است؛ هر کس نتیجه‌ی خودش را می‌گیرد
+        $one = $start(['title' => 'یک']);
+        $this->travelMs(3500);
+        $this->actingAs($student)->postJson(route('online.exam.answer', $room), ['k' => 0, 'value' => '۵'])->assertOk();
+        $this->actingAs($teacher)->postJson(route('online.exam.control', $room), ['action' => 'end'])->assertOk();
+        $this->assertTrue((bool) $room->fresh()->opt('chat'));   // گفت‌وگو همان لحظه باز
+        $r = $this->exam($room, $student)['result'];
+        $this->assertSame(1, $r['score']);
+        $m = $this->exam($room, $teacher);    // معلم باقی‌مانده را تصحیح می‌کند
+        $this->assertSame('end', $m['phase']);
+        $this->assertSame(2, $m['summary']['count']);
+        $this->assertSame(0, $m['summary']['wait']);
+        $this->assertSame(1, $this->exam($room, $other)['result']['of'] - 1);
+
+        // بستن (دو بار زدن هم خطا نیست)
+        $this->actingAs($teacher)->postJson(route('online.exam.control', $room), ['action' => 'close'])->assertOk();
+        $this->actingAs($teacher)->postJson(route('online.exam.control', $room), ['action' => 'close'])->assertOk();
+        $this->assertNull($this->exam($room, $student));
+        $this->assertNull($this->exam($room, $teacher));
+
+        // ── آزمونِ ۲ وسطِ کار، و «آزمونِ تازه» (۳) بدونِ بستن
+        $two = $start(['title' => 'دو']);
+        $this->travelMs(3500);
+        $this->actingAs($other)->postJson(route('online.exam.answer', $room), ['k' => 0, 'value' => '۵'])->assertOk();
+        $this->assertFalse((bool) $room->fresh()->opt('chat'));
+        $three = $start(['title' => 'سه']);
+        $this->assertNotSame($two, $three);
+        $this->assertSame('ended', OnlineExam::find($two)->status);
+        $this->assertSame(0, SmartExamAttempt::where('online_exam_id', $two)->whereIn('status', ['in_progress', 'grading'])->count());
+        $this->assertSame('سه', $this->exam($room, $student)['title']);
+        // «پیش از آزمون» گفت‌وگو باز بود — نه حالتِ بسته‌ی وسطِ آزمونِ ۲
+        $this->assertTrue((bool) OnlineExam::find($three)->opt('chat_before'));
+        $this->travelMs(60000);
+        $this->assertSame('end', $this->exam($room, $student)['phase']);
+        $this->assertTrue((bool) $room->fresh()->opt('chat'));
+        $this->actingAs($teacher)->postJson(route('online.exam.control', $room), ['action' => 'close'])->assertOk();
+        $this->assertNull($this->exam($room, $other));
+        $this->assertSame(3, OnlineExam::where('status', 'ended')->count());
+        $this->assertNotSame($one, $three);
+    }
+
+    /** تصحیحِ نیمه‌کاره یا خراب کلاس را قفل نمی‌کند. */
+    public function test_broken_or_interrupted_grading_never_locks_the_class(): void
+    {
+        [$teacher, , $student, $other, $room] = $this->live();
+        $start = fn () => $this->actingAs($teacher)->postJson(route('online.exam.start', $room),
+            ['mode' => 'sync', 'questions' => $this->questions(), 'seconds' => 5])->assertOk()->json('id');
+
+        // درخواستی که وسطِ تصحیح قطع شده: «grading» مانده
+        $a = $start();
+        $this->travelMs(3500);
+        $this->actingAs($student)->postJson(route('online.exam.answer', $room), ['k' => 0, 'value' => '۵'])->assertOk();
+        $this->actingAs($teacher)->postJson(route('online.exam.control', $room), ['action' => 'end'])->assertOk();
+        SmartExamAttempt::where('online_exam_id', $a)->where('student_id', $student->id)->update(['status' => 'grading', 'updated_at' => now()]);
+        $this->assertSame(['grading' => true], $this->exam($room, $student)['result']);
+        $this->travelMs(150000);   // بعد از ۲ دقیقه دوباره برداشته می‌شود
+        $this->assertSame(1, $this->exam($room, $student)['result']['score']);
+
+        // تصحیح‌کننده‌ی خراب: «بستن» و «آزمونِ بعدی» باز هم کار می‌کنند
+        $this->actingAs($teacher)->postJson(route('online.exam.control', $room), ['action' => 'close'])->assertOk();
+        $b = $start();
+        $this->travelMs(3500);
+        $this->actingAs($other)->postJson(route('online.exam.answer', $room), ['k' => 0, 'value' => '۵'])->assertOk();
+        $this->partialMock(\App\Services\SmartExamGrader::class, fn ($m) => $m->shouldReceive('finalize')->andThrow(new \RuntimeException('boom')));
+        $this->actingAs($teacher)->postJson(route('online.exam.control', $room), ['action' => 'close'])->assertOk();
+        $this->assertNull($this->exam($room, $teacher));
+        $this->assertSame('needs_review', SmartExamAttempt::where('online_exam_id', $b)->where('student_id', $other->id)->value('status'));
+        $c = $start();
+        $this->assertSame($c, $this->exam($room, $student)['id']);
+
+        // آزمونی که پاک شده کلاس را گیر نمی‌اندازد
+        OnlineExam::whereKey($c)->delete();
+        $this->assertNull($this->exam($room, $teacher));
+        $this->assertNull($room->fresh()->opt('exam'));
     }
 
     public function test_saved_class_exam_templates(): void

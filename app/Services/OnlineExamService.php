@@ -51,8 +51,18 @@ class OnlineExamService
     public function active(OnlineRoom $room): ?OnlineExam
     {
         $id = (int) $room->opt('exam', 0);
+        if (! $id || ! OnlineExam::ready()) {
+            return null;
+        }
+        $oe = OnlineExam::with('exam.questions')->where('room_id', $room->id)->find($id);
+        if (! $oe || ! $oe->exam) {
+            // آزمون (یا آزمونِ هوشمندش) پاک شده: کلاس روی آن گیر نکند
+            $room->setOpts(['exam' => null]);
 
-        return $id && OnlineExam::ready() ? OnlineExam::with('exam.questions')->where('room_id', $room->id)->find($id) : null;
+            return null;
+        }
+
+        return $oe;
     }
 
     // ── شروع ──────────────────────────────────────────────────────────────
@@ -71,8 +81,10 @@ class OnlineExamService
         abort_if($qs->count() > 60, 422, 'آزمونِ کلاسی حداکثر ۶۰ سؤال دارد.');
 
         // آزمونِ قبلیِ همین کلاس (اگر هنوز باز است) تمام شود
+        // — اگر تصحیحِ آن خطا بدهد، آزمونِ تازه باز هم شروع می‌شود (کلاس قفل نمی‌شود)
         if ($prev = $this->active($room)) {
-            $this->finish($prev);
+            $this->wrapUp($prev);
+            $room->refresh();   // گفت‌وگو شاید همین حالا به حالتِ پیش از آزمونِ قبلی برگشته باشد
         }
 
         $mode = ($d['mode'] ?? 'sync') === 'free' ? 'free' : 'sync';
@@ -93,7 +105,8 @@ class OnlineExamService
             'room_id' => $room->id, 'smart_exam_id' => $exam->id, 'mode' => $mode, 'status' => 'running',
             'started_ms' => $start, 'ends_ms' => $ends, 'plan' => $plan->all(),
             'settings' => ['reveal' => (bool) ($d['reveal'] ?? true), 'chat_off' => (bool) ($d['chat_off'] ?? false),
-                'shuffle' => (bool) ($d['shuffle'] ?? false), 'chat_before' => $prevChat, 'title' => $exam->title],
+                'shuffle' => (bool) ($d['shuffle'] ?? false), 'chat_before' => $prevChat,
+                'title' => mb_substr(trim((string) ($d['title'] ?? '')), 0, 150) ?: $exam->title],
         ]);
         // همه‌ی دانش‌آموزانِ حاضر از همین حالا در فهرستِ نظارت باشند
         foreach (OnlineParticipant::with('user')->where('room_id', $room->id)->where('role', 'student')->where('kicked', false)->get() as $p) {
@@ -326,14 +339,15 @@ class OnlineExamService
     {
         $now = self::nowMs();
         if ($action === 'end') {
-            $this->finish($oe);
+            // فوری: تصحیح در همگام‌سازی‌های بعدی پخش می‌شود (هر دانش‌آموز مالِ خودش)
+            $this->finish($oe, false);
 
             return;
         }
         if ($action === 'close') {
-            $this->finish($oe);
-            $room = $oe->room()->first();
-            $room?->setOpts(['exam' => null]);
+            // اول کلاس آزاد شود؛ تصحیح (اگر هنوز مانده) بعد — و خطایش «بستن» را نمی‌شکند
+            $oe->room()->first()?->setOpts(['exam' => null]);
+            $this->wrapUp($oe);
 
             return;
         }
@@ -390,44 +404,154 @@ class OnlineExamService
         }
     }
 
-    /** پایان و تصحیحِ همه — فقط یک بار (حتی با چند درخواستِ هم‌زمان). */
-    public function finish(OnlineExam $oe): void
+    /**
+     * پایانِ آزمون — فقط یک بار (حتی با چند درخواستِ هم‌زمان).
+     *
+     * ترتیب مهم است: اول آزمون «تمام‌شده» و گفت‌وگو آزاد می‌شود، بعد تصحیح.
+     * اگر تصحیح نیمه‌کاره بماند (زمانِ PHP تمام شود یا خطا بدهد) کلاس قفل نمی‌ماند؛
+     * باقی‌مانده را همگام‌سازی‌های بعدی (خودِ دانش‌آموز یا معلم) تصحیح می‌کنند.
+     *
+     * @param  bool  $gradeAll  false: فقط پایان (از همگام‌سازیِ یک دانش‌آموز) — تصحیح پخش می‌شود
+     */
+    public function finish(OnlineExam $oe, bool $gradeAll = true): void
     {
         if (! OnlineExam::whereKey($oe->id)->where('xp_done', false)->update(['xp_done' => true, 'status' => 'ended'])) {
             $oe->refresh();
 
             return;
         }
+        @ignore_user_abort(true);
+        @set_time_limit(120);
         $oe->forceFill(['xp_done' => true, 'status' => 'ended'])->syncOriginalAttributes(['xp_done', 'status']);
-        $exam = $oe->exam()->with('questions', 'teacher')->first();
+
         $away = [];
-        foreach (SmartExamAttempt::with('student')->where('online_exam_id', $oe->id)->where('status', 'in_progress')->get() as $a) {
-            if (! $a->student || ! $exam) {
-                continue;
-            }
-            $pr = $a->progress ?? [];
-            $away[$a->student_id] = (int) ($pr['away'] ?? 0);
-            $given = collect($pr['ans'] ?? [])->map(fn ($x) => $x['v'] ?? null)->all();
-            $sec = (int) round(collect($pr['ans'] ?? [])->sum('ms') / 1000);
-            rescue(fn () => $this->grader->finalize($exam, $a, $a->student, $given, $sec, '📝 آزمونِ کلاسی — '), null, true);
+        foreach (SmartExamAttempt::where('online_exam_id', $oe->id)->get(['id', 'student_id', 'progress']) as $a) {
+            $away[$a->student_id] = (int) (($a->progress ?? [])['away'] ?? 0);
         }
-        $room = $oe->room()->first();
-        $oe->forceFill(['settings' => array_merge($oe->settings ?? [], ['away' => $away])])->save();
-        if ($room) {
-            // گفت‌وگو به حالتِ پیش از آزمون برمی‌گردد
-            $room->setOpts($oe->opt('chat_off') ? ['chat' => (bool) $oe->opt('chat_before', true)] : []);
+        $this->mergeSettings($oe, ['away' => $away]);
+        // گفت‌وگو به حالتِ پیش از آزمون برمی‌گردد
+        if ($oe->opt('chat_off')) {
+            rescue(fn () => $oe->room()->first()?->setOpts(['chat' => (bool) $oe->opt('chat_before', true)]), null, true);
+        }
+        $this->storeFinal($oe);
+        if ($gradeAll) {
+            $this->gradePending($oe);
         }
     }
 
+    /** کنار گذاشتنِ آزمون (بستن/آزمونِ تازه): پایان + تصحیحِ هر چه مانده — بی‌آنکه خطایش چیزی را قفل کند. */
+    private function wrapUp(OnlineExam $oe): void
+    {
+        rescue(fn () => $this->finish($oe, false), null, true);
+        rescue(fn () => $this->gradePending($oe), null, true);
+    }
+
+    /**
+     * تلاش‌های تصحیح‌نشده‌ی یک آزمونِ تمام‌شده را تصحیح می‌کند (هر کدام فقط یک بار).
+     * «grading»ی که بیش از ۲ دقیقه مانده (درخواستی که وسطِ کار قطع شده) دوباره برداشته می‌شود.
+     *
+     * @return int  تعدادِ تصحیح‌شده‌ها
+     */
+    public function gradePending(OnlineExam $oe, ?int $limit = null, ?int $studentId = null): int
+    {
+        $exam = $oe->exam()->with('questions', 'teacher')->first();
+        if (! $exam) {
+            return 0;
+        }
+        $stale = now()->subMinutes(2);
+        $q = SmartExamAttempt::with('student')->where('online_exam_id', $oe->id)
+            ->where(fn ($w) => $w->where('status', 'in_progress')->orWhere(fn ($g) => $g->where('status', 'grading')->where('updated_at', '<', $stale)));
+        if ($studentId) {
+            $q->where('student_id', $studentId);
+        }
+        $done = 0;
+        foreach ($q->orderBy('id')->limit($limit ?? 1000)->get() as $a) {
+            // ادعای اتمیِ همین یک نفر
+            if (! SmartExamAttempt::whereKey($a->id)->where('status', $a->status)->where('updated_at', $a->updated_at)->update(['status' => 'grading', 'updated_at' => now()])) {
+                continue;
+            }
+            if (! $a->student) {
+                SmartExamAttempt::whereKey($a->id)->update(['status' => 'completed', 'finished_at' => now()]);
+
+                continue;
+            }
+            $pr = $a->progress ?? [];
+            $given = collect($pr['ans'] ?? [])->map(fn ($x) => $x['v'] ?? null)->all();
+            $sec = (int) round(collect($pr['ans'] ?? [])->sum('ms') / 1000);
+            try {
+                $this->grader->finalize($exam, $a, $a->student, $given, $sec, '📝 آزمونِ کلاسی — ');
+            } catch (\Throwable $e) {
+                report($e);
+                // گیر نکند: معلم می‌تواند از گزارشِ آزمون دستی بررسی کند
+                SmartExamAttempt::whereKey($a->id)->update(['status' => 'needs_review', 'finished_at' => now()]);
+            }
+            $done++;
+        }
+        if ($done) {
+            $this->storeFinal($oe);
+        }
+
+        return $done;
+    }
+
+    /** نتیجه‌ی پایانی یک بار حساب و ذخیره می‌شود؛ همگام‌سازی‌ها فقط همین را می‌خوانند. */
+    private function storeFinal(OnlineExam $oe): array
+    {
+        $rank = $this->ranking($oe);
+        $wait = SmartExamAttempt::where('online_exam_id', $oe->id)->whereIn('status', ['in_progress', 'grading'])->count();
+        $ids = SmartExamAttempt::where('online_exam_id', $oe->id)->pluck('id');
+        $byQ = \App\Models\SmartExamAnswer::whereIn('attempt_id', $ids)->whereNotNull('correct')->get(['q_index', 'correct'])->groupBy('q_index');
+        $hard = $byQ->map(fn ($g, $i) => ['i' => (int) $i, 'pct' => (int) round(100 * $g->where('correct', true)->count() / max(1, $g->count()))])
+            ->sortBy('pct')->first();
+        $prompt = '';
+        if ($hard) {
+            $oe->loadMissing('exam.questions');
+            $prompt = (string) ($oe->exam?->questions->values()[$hard['i']]->prompt ?? '');
+        }
+        $final = ['rank' => $rank->all(), 'wait' => $wait,
+            'hardest' => $hard ? ['prompt' => mb_substr($prompt, 0, 120), 'pct' => $hard['pct']] : null];
+        $this->mergeSettings($oe, ['final' => $final]);
+
+        return $final;
+    }
+
+    /** نوشتنِ چند کلید در settings بدونِ پاک کردنِ نوشته‌ی هم‌زمانِ دیگران. */
+    private function mergeSettings(OnlineExam $oe, array $add): void
+    {
+        DB::transaction(function () use ($oe, $add) {
+            $row = OnlineExam::whereKey($oe->id)->lockForUpdate()->first();
+            $settings = array_merge($row?->settings ?? [], $add);
+            OnlineExam::whereKey($oe->id)->update(['settings' => json_encode($settings, JSON_UNESCAPED_UNICODE)]);
+            $oe->forceFill(['settings' => $settings])->syncOriginalAttributes(['settings']);
+        });
+    }
+
+    /** نتیجه‌ی ذخیره‌شده؛ اگر کهنه است (کسی در این میان تصحیح شده) از نو. */
+    private function final(OnlineExam $oe): array
+    {
+        $f = $oe->opt('final');
+        if (! is_array($f) || ! isset($f['rank'])) {
+            return $this->storeFinal($oe);
+        }
+        if ((int) ($f['wait'] ?? 0) > 0) {
+            $wait = SmartExamAttempt::where('online_exam_id', $oe->id)->whereIn('status', ['in_progress', 'grading'])->count();
+            if ($wait !== (int) $f['wait']) {
+                return $this->storeFinal($oe);
+            }
+        }
+
+        return $f;
+    }
+
     /** اگر زمان تمام شده (یا در حالتِ آزاد همه تمام کرده‌اند) آزمون بسته شود. */
-    private function settle(OnlineExam $oe): void
+    private function settle(OnlineExam $oe, bool $gradeAll): void
     {
         if ($oe->status === 'ended') {
             return;
         }
         $now = self::nowMs();
         if ($this->timeline($oe, $now)['phase'] === 'end' && $oe->status !== 'paused') {
-            $this->finish($oe);
+            $this->finish($oe, $gradeAll);
 
             return;
         }
@@ -436,7 +560,7 @@ class OnlineExamService
             $left = $rows->contains(fn ($a) => $a->status === 'in_progress'
                 && ($this->advance($oe, $a->progress ?? [], $now)['cur'] ?? 0) < count($oe->plan));
             if ($rows->isNotEmpty() && ! $left) {
-                $this->finish($oe);
+                $this->finish($oe, $gradeAll);
             }
         }
     }
@@ -450,10 +574,15 @@ class OnlineExamService
         if (! $oe || ! $oe->exam) {
             return null;
         }
-        $this->settle($oe);
-        $this->rules = $oe->exam->rules ?? [];
         $user = $p->user ?? User::find($p->user_id);
         $mod = in_array($p->role, ['host', 'observer'], true);
+        // پایانی که در همگام‌سازیِ یک دانش‌آموز رخ دهد کسی را منتظرِ تصحیحِ همه نگه نمی‌دارد
+        $this->settle($oe, false);
+        if ($oe->status === 'ended') {
+            // تصحیحِ پخش‌شده: هر دانش‌آموز تلاشِ خودش را، معلم هر بار چند نفرِ باقی‌مانده را
+            rescue(fn () => $mod ? ($p->role === 'host' ? $this->gradePending($oe, 5) : 0) : $this->gradePending($oe, 1, $user->id), null, true);
+        }
+        $this->rules = $oe->exam->rules ?? [];
         $now = self::nowMs();
         $tl = $this->timeline($oe, $now);
         $qs = $oe->exam->questions->values();
@@ -565,49 +694,51 @@ class OnlineExamService
                 'answered' => $attempts->filter(fn ($a) => isset(($a->progress['ans'] ?? [])[$i]))->count()];
         }
         if ($oe->status === 'ended') {
-            $out['summary'] = $this->summary($oe, $qs);
+            $out['summary'] = $this->summary($oe);
         }
 
         return $out;
     }
 
-    /** نتیجه‌ی پایانی برای یک دانش‌آموز. */
+    /** نتیجه‌ی پایانی برای یک دانش‌آموز (از نتیجه‌ی ذخیره‌شده؛ بدونِ کوئریِ سنگین). */
     private function resultOf(OnlineExam $oe, User $user): ?array
     {
-        $rank = $this->ranking($oe);
-        $me = $rank->firstWhere('id', $user->id);
-        if (! $me) {
-            return null;
+        $f = $this->final($oe);
+        $rank = collect($f['rank'] ?? []);
+        $at = $rank->search(fn ($r) => (int) $r['id'] === (int) $user->id);
+        if ($at === false) {
+            // هنوز تصحیح نشده؟ («⏳ در حالِ تصحیح…»)؛ اگر اصلاً شرکت نکرده null
+            return SmartExamAttempt::where('online_exam_id', $oe->id)->where('student_id', $user->id)->whereIn('status', ['in_progress', 'grading'])->exists()
+                ? ['grading' => true] : null;
         }
 
-        return $me + ['place' => $rank->search(fn ($r) => $r['id'] === $user->id) + 1, 'of' => $rank->count(),
-            'top' => $rank->take(3)->map(fn ($r) => ['name' => $r['name'], 'score' => $r['score'], 'max' => $r['max']])->values()];
+        return $rank[$at] + ['place' => $at + 1, 'of' => $rank->count(),
+            'top' => $rank->take(3)->map(fn ($r) => ['name' => $r['name'], 'score' => $r['score'], 'max' => $r['max']])->values()->all()];
     }
 
     /** ردیف‌ها به ترتیب: نمره (فقط درستی)، و در نمره‌ی برابر آن‌که زودتر جواب داده. */
     private function ranking(OnlineExam $oe): Collection
     {
-        return SmartExamAttempt::with('student:id,name')->where('online_exam_id', $oe->id)->where('status', '!=', 'in_progress')->get()
+        return SmartExamAttempt::with('student:id,name')->withCount(['answers as correct_n' => fn ($q) => $q->where('correct', true)])
+            ->where('online_exam_id', $oe->id)->whereNotIn('status', ['in_progress', 'grading'])->get()
             ->map(fn ($a) => ['id' => (int) $a->student_id, 'name' => $a->student?->name ?? '—', 'score' => (int) $a->score,
                 'max' => (int) $a->max_score, 'pending' => $a->status === 'needs_review', 'sec' => (int) $a->duration_sec,
-                'correct' => $a->answers()->where('correct', true)->count()])
+                'correct' => (int) $a->correct_n])
             ->sortBy([['score', 'desc'], ['sec', 'asc']])->values();
     }
 
-    private function summary(OnlineExam $oe, Collection $qs): array
+    private function summary(OnlineExam $oe): array
     {
-        $rank = $this->ranking($oe);
-        $ids = SmartExamAttempt::where('online_exam_id', $oe->id)->pluck('id');
-        $byQ = \App\Models\SmartExamAnswer::whereIn('attempt_id', $ids)->whereNotNull('correct')->get(['q_index', 'correct'])->groupBy('q_index');
-        $hard = $byQ->map(fn ($g, $i) => ['i' => (int) $i, 'pct' => (int) round(100 * $g->where('correct', true)->count() / max(1, $g->count()))])
-            ->sortBy('pct')->first();
+        $f = $this->final($oe);
+        $rank = collect($f['rank'] ?? []);
         $max = max(1, (int) ($rank->first()['max'] ?? 1));
 
         return [
             'count' => $rank->count(),
+            'wait' => (int) ($f['wait'] ?? 0),
             'avg' => $rank->isEmpty() ? 0 : (int) round(100 * $rank->avg('score') / $max),
-            'top' => $rank->take(3)->values(),
-            'hardest' => $hard ? ['prompt' => mb_substr((string) ($qs[$hard['i']]->prompt ?? ''), 0, 120), 'pct' => $hard['pct']] : null,
+            'top' => $rank->take(3)->values()->all(),
+            'hardest' => $f['hardest'] ?? null,
             'report' => route('teacher.smart.report', $oe->smart_exam_id),
         ];
     }

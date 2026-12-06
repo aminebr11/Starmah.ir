@@ -85,7 +85,9 @@ export function ExamStage({ ex, skew, onAnswer, onTick, onClose }) {
             <div className="oc-ex oc-ex-end" role="dialog" aria-label="نتیجه‌ی آزمون">
                 <button type="button" className="oc-ex-x" onClick={onClose} aria-label="بستن">×</button>
                 <div className="oc-ex-title">🏁 {ex.title}</div>
-                {r ? (
+                {r?.grading ? (
+                    <><div className="oc-ex-big">⏳</div><div className="oc-ex-msg">در حالِ تصحیح… چند لحظه صبر کن.</div></>
+                ) : r ? (
                     <>
                         <div className="oc-ex-stars" aria-label={`${fa(stars(pct))} ستاره`}>{[0, 1, 2].map((i) => <span key={i} className={i < stars(pct) ? 'on' : ''}>⭐</span>)}</div>
                         <div className="oc-ex-score"><b>{fa(r.score)}</b> از {fa(r.max)}</div>
