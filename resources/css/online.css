@@ -1049,3 +1049,8 @@ html.oc-kb nav.oc-bar,html.oc-kb .oc-pages,html.oc-kb .oc-announce{display:none}
 .oc-reactpop{display:flex!important;position:fixed;bottom:calc(76px + var(--oc-sab));left:50%;transform:translateX(-50%);z-index:1;background:#fff;
   box-shadow:0 14px 30px -10px rgba(40,20,120,.5),0 0 0 1px #ece7fb}
 @media (orientation:landscape) and (max-height:520px){.oc-reactpop{bottom:calc(52px + var(--oc-sab))}}
+
+/* میکروفونِ خاموش: خودِ میکروفون با خطِ قرمزِ ضربدری (نه بلندگو) */
+.oc-mic-off{position:relative;display:inline-block;font-style:normal;opacity:.85}
+.oc-mic-off::after{content:'';position:absolute;left:50%;top:50%;width:118%;height:3px;border-radius:3px;background:#e11d48;
+  box-shadow:0 0 0 1.5px #fff;transform:translate(-50%,-50%) rotate(45deg);pointer-events:none}

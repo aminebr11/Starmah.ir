@@ -296,7 +296,7 @@ export function People({ people, me, isMod, isHost, tiles, onPerm, onStar, onKic
                 <div className="oc-pp-acts">
                     <button type="button" onClick={() => onAll('lower_hands')}>✋ پایین آوردنِ دست‌ها</button>
                     <button type="button" className={handsOn ? '' : 'off'} onClick={() => onAll('hands', !handsOn)}>{handsOn ? '🔒 قفلِ دست بالا' : '🔓 باز کردنِ دست بالا'}</button>
-                    <button type="button" onClick={() => onAll('mute_all')}>🔇 بی‌صدا کردنِ همه</button>
+                    <button type="button" onClick={() => onAll('mute_all')}><i className="oc-mic-off">🎤</i> بی‌صدا کردنِ همه</button>
                     <button type="button" onClick={() => onAll('open_mics', true)}>🎤 باز کردنِ میکِ همه</button>
                 </div>
             )}

@@ -619,6 +619,7 @@ export default function Room({ room, me, config, back }) {
                 toggleCam(false).finally(() => { closing.current.cam = false; });
             }
             if (prev && !prev.can_speak && d.me.can_speak && !isMod) toast('🎤 معلم اجازه‌ی صحبت داد! دکمه‌ی میکروفون را بزن.', 'success');
+            if (prev && !prev.can_video && d.me.can_video && !isMod) toast('🎥 معلم اجازه‌ی دوربین داد! دکمه‌ی «دوربین» پایینِ صفحه را بزن تا روشن شود.', 'success');
             if (prev && !prev.can_draw && d.me.can_draw && !isMod) toast('✏️ حالا می‌توانی روی تخته بنویسی!', 'success');
             if (prev && d.me.stars > prev.stars) { showReact('⭐', 'معلم'); toast('⭐ آفرین! از معلم ستاره گرفتی.', 'success'); }
         }
@@ -1773,7 +1774,7 @@ export default function Room({ room, me, config, back }) {
             <nav className="oc-bar">
                 {(isMod || mine?.can_speak) && (
                     <button type="button" className={`oc-cb ${local.mic ? 'on' : 'off'}`} onClick={() => toggleMic()}>
-                        <span>{local.mic ? '🎤' : '🔇'}</span><small>{local.mic ? 'میکروفون' : 'میک خاموش'}</small>
+                        {local.mic ? <span>🎤</span> : <span className="oc-mic-off" aria-hidden="true">🎤</span>}<small>{local.mic ? 'میکروفون' : 'میک خاموش'}</small>
                     </button>
                 )}
                 {(isMod || mine?.can_video) && (
@@ -1858,7 +1859,7 @@ export default function Room({ room, me, config, back }) {
                     </>
                 )}
                 <button type="button" className={`oc-cb ${mute ? 'off' : ''}`} onClick={() => setMute((m) => !m)}>
-                    <span>{mute ? '🔈' : '🔊'}</span><small>{mute ? 'صدا بسته' : 'صدا'}</small>
+                    <span>{mute ? '🔇' : '🔊'}</span><small>{mute ? 'صدا بسته' : 'صدا'}</small>
                 </button>
                 {isHost && config.recording && (CAN.rec || rec) && (
                     <button type="button" className={`oc-cb ${rec ? 'rec' : ''}`} onClick={toggleRec}>
@@ -1922,7 +1923,7 @@ export default function Room({ room, me, config, back }) {
                         <div className="oc-chips">
                             <button type="button" onClick={() => control('chat', !(st?.settings?.chat !== false))}>{st?.settings?.chat !== false ? '🔒 بستنِ گفت‌وگو' : '💬 باز کردنِ گفت‌وگو'}</button>
                             <button type="button" onClick={() => control('lock', !st?.settings?.locked)}>{st?.settings?.locked ? '🔓 باز کردنِ در' : '🔐 قفلِ ورودِ تازه'}</button>
-                            <button type="button" onClick={() => control('mute_all')}>🔇 بی‌صدا کردنِ همه</button>
+                            <button type="button" onClick={() => control('mute_all')}><i className="oc-mic-off">🎤</i> بی‌صدا کردنِ همه</button>
                             <button type="button" onClick={() => allAct('lower_hands')}>✋ پایین آوردنِ دست‌ها</button>
                             <button type="button" className={st?.settings?.hands === false ? '' : 'on'} onClick={() => allAct('hands', st?.settings?.hands === false)}
                                 title="بچه‌ها بتوانند دست بالا کنند یا نه">{st?.settings?.hands === false ? '🔒 دست بالا: بسته' : '✋ دست بالا: باز'}</button>
