@@ -366,6 +366,75 @@ class OnlineExamTest extends TestCase
         $this->assertNull($room->fresh()->opt('exam'));
     }
 
+    /** «به‌هم‌ریخته»: در آزاد هر نفر ترتیبِ جدا (پایدار)، گزینه‌ها برای هر نفر جدا، حتی وقتی از قالبِ ذخیره‌شده اجرا شود. */
+    public function test_shuffle_gives_each_student_their_own_order(): void
+    {
+        [$teacher, $classroom, $student, $other, $room] = $this->live();
+        $kids = collect([$student, $other]);
+        for ($i = 2; $i < 10; $i++) {
+            $u = $this->makeUser($teacher->school, Roles::STUDENT);
+            DB::table('classroom_student')->insert(['classroom_id' => $classroom->id, 'student_id' => $u->id]);
+            $this->actingAs($u)->postJson(route('online.join', $room))->assertOk();
+            $kids->push($u);
+        }
+        $qs = [];
+        for ($n = 1; $n <= 6; $n++) {
+            $qs[] = ['type' => 'mc', 'prompt' => "سؤالِ {$n}", 'choices' => [['value' => "الف{$n}", 'correct' => true], ['value' => "ب{$n}"], ['value' => "پ{$n}"], ['value' => "ت{$n}"]]];
+        }
+        // قالبی که بدونِ «به‌هم‌ریخته» ذخیره شده؛ اجرا با تیکِ به‌هم‌ریخته
+        $id = $this->actingAs($teacher)->postJson(route('online.exam.save', $room), ['title' => 'ترتیب', 'questions' => $qs,
+            'settings' => ['mode' => 'free', 'shuffle' => false]])->assertOk()->json('id');
+        $this->actingAs($teacher)->postJson(route('online.exam.start', $room), ['exam_id' => $id, 'mode' => 'free', 'shuffle' => true, 'seconds' => 20])->assertOk();
+        $oe = OnlineExam::firstOrFail();
+        $this->travelMs(3100);
+
+        $orders = $firstChoices = [];
+        foreach ($kids as $k) {
+            $order = SmartExamAttempt::where('online_exam_id', $oe->id)->where('student_id', $k->id)->firstOrFail()->progress['order'];
+            $this->assertEqualsCanonicalizing(array_keys($oe->plan), $order);        // هر سؤال دقیقاً یک بار
+            $e = $this->exam($room, $k);
+            $this->assertSame($order[0], $e['k']);
+            $this->assertSame($e['q']['choices'], $this->exam($room, $k)['q']['choices']);   // پایدار در درخواست‌های پشتِ سرِ هم
+            $orders[] = implode(',', $order);
+            $firstChoices[] = implode(',', $e['q']['choices']);
+        }
+        $this->assertGreaterThanOrEqual(6, count(array_unique($orders)), 'ترتیبِ سؤال‌ها برای بچه‌ها تقریباً یکی است');
+        $this->assertGreaterThanOrEqual(2, count(array_unique($firstChoices)));
+
+        // نمره با ترتیبِ به‌هم‌ریخته درست است: همه‌ی سؤال‌ها را درست جواب بده
+        foreach ($oe->plan as $_) {
+            $e = $this->exam($room, $student);
+            $right = collect($e['q']['choices'])->first(fn ($c) => str_starts_with($c, 'الف'));
+            $this->actingAs($student)->postJson(route('online.exam.answer', $room), ['k' => $e['k'], 'value' => $right])->assertOk();
+        }
+        $this->assertSame('done', $this->exam($room, $student)['phase']);
+        $ans = SmartExamAttempt::where('online_exam_id', $oe->id)->where('student_id', $student->id)->first()->progress['ans'];
+        $this->assertCount(6, array_filter($ans, fn ($a) => $a['ok'] === true));
+
+        // بدونِ به‌هم‌ریخته: ترتیبِ اصلی، گزینه‌ها دست نخورده
+        $this->actingAs($teacher)->postJson(route('online.exam.control', $room), ['action' => 'close'])->assertOk();
+        $this->actingAs($teacher)->postJson(route('online.exam.start', $room), ['exam_id' => $id, 'mode' => 'free', 'shuffle' => false, 'seconds' => 20])->assertOk();
+        $this->travelMs(3100);
+        $e = $this->exam($room, $other);
+        $this->assertSame([0, 'سؤالِ 1', ['الف1', 'ب1', 'پ1', 'ت1']], [$e['k'], $e['q']['prompt'], $e['q']['choices']]);
+    }
+
+    /** زمانِ جدا برای هر سؤال (۸ سؤال) و زمانِ دستیِ یکسان برای همه. */
+    public function test_per_question_and_manual_seconds(): void
+    {
+        [$teacher, , $student, , $room] = $this->live();
+        $secs = [10, 15, 25, 7, 40, 33, 12, 90];
+        $qs = [];
+        foreach ($secs as $n => $sec) {
+            $qs[] = ['type' => 'tf', 'prompt' => "جمله‌ی {$n}", 'choices' => [['value' => 'درست', 'correct' => true], ['value' => 'نادرست']], 'time_limit' => $sec];
+        }
+        $this->actingAs($teacher)->postJson(route('online.exam.start', $room), ['mode' => 'sync', 'questions' => $qs, 'seconds' => 0])->assertOk();
+        $this->assertSame($secs, array_column(OnlineExam::latest('id')->first()->plan, 'sec'));
+
+        $this->actingAs($teacher)->postJson(route('online.exam.start', $room), ['mode' => 'free', 'questions' => $qs, 'seconds' => 25])->assertOk();
+        $this->assertSame(array_fill(0, 8, 25), array_column(OnlineExam::latest('id')->first()->plan, 'sec'));
+    }
+
     public function test_saved_class_exam_templates(): void
     {
         [$teacher, $classroom, $student, $other, $room] = $this->live();

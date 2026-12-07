@@ -117,7 +117,7 @@ class RoomController extends Controller
         }
         [$p, $error] = $this->svc->join($room, $request->user(), $role);
         if ($error) {
-            return response()->json(['error' => $error], 423);
+            return response()->json(['error' => $error] + ($p->kicked ? ['kicked' => true] : []), 423);
         }
 
         return response()->json($this->svc->sync($room->fresh(), $p, []));
@@ -219,7 +219,7 @@ class RoomController extends Controller
         [$role, $me] = $this->ctx($request, $room);
         abort_unless($this->moderator($role), 403);
         $data = $request->validate([
-            'action' => 'required|in:perm,mute_all,revoke_all,lower_hands,hands,chat,lock,timer,star,stage,page,kick,spotlight,announce,recording,open_mics,kidview,layout,book_close,reactions,playing,view,end',
+            'action' => 'required|in:perm,mute_all,revoke_all,lower_hands,hands,chat,lock,timer,star,stage,page,kick,spotlight,announce,recording,open_mics,kidview,layout,book_close,reactions,playing,view,readmit,end',
             'user' => 'nullable|integer', 'perm' => 'nullable|in:can_speak,can_video,can_draw,all', 'value' => 'nullable', 'keep_hand' => 'nullable|boolean',
         ]);
         $target = isset($data['user']) ? OnlineParticipant::where('room_id', $room->id)->where('user_id', $data['user'])->first() : null;
@@ -255,14 +255,14 @@ class RoomController extends Controller
                 break;
             case 'lower_hands':
                 // همه، یا فقط یک نفر (دکمه‌ی ✓ روی کارتِ «دستِ بالا»)
-                OnlineParticipant::where('room_id', $room->id)->when($target, fn ($q) => $q->where('user_id', $target->user_id))->update(['hand_at' => null]);
+                OnlineParticipant::where('room_id', $room->id)->where('kicked', false)->when($target, fn ($q) => $q->where('user_id', $target->user_id))->update(['hand_at' => null]);
                 $room->bump();
                 break;
             case 'hands':
                 // قفل/بازِ «✋ دست بالا»؛ با قفل، دست‌های بالا هم پایین می‌آیند
                 $on = filter_var($value, FILTER_VALIDATE_BOOLEAN);
                 if (! $on) {
-                    OnlineParticipant::where('room_id', $room->id)->whereNotNull('hand_at')->update(['hand_at' => null]);
+                    OnlineParticipant::where('room_id', $room->id)->where('kicked', false)->whereNotNull('hand_at')->update(['hand_at' => null]);
                 }
                 $room->setOpts(['hands' => $on]);
                 break;
@@ -338,6 +338,12 @@ class RoomController extends Controller
             case 'kick':
                 abort_unless($target && $target->role === 'student', 422);
                 $target->forceFill(['kicked' => true, 'left_at' => now(), 'hand_at' => null])->save();
+                $room->bump();
+                break;
+            case 'readmit':
+                // اجازه‌ی برگشت: از فهرستِ بیرون‌گذاشته‌ها برداشته می‌شود (دسترسی‌ها بسته می‌مانند)
+                abort_unless($target && $target->kicked, 422);
+                $target->forceFill(['kicked' => false, 'hand_at' => null, 'can_speak' => false, 'can_video' => false, 'can_draw' => false])->save();
                 $room->bump();
                 break;
             case 'end':

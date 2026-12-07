@@ -31,9 +31,6 @@ class OnlineExamService
     public const GAP_MS = 1200;     // فاصله‌ی کوتاه وقتی جواب نشان داده نمی‌شود
     public const GRACE_MS = 1500;   // جوابی که با تأخیرِ اینترنت می‌رسد
 
-    /** قاعده‌های آزمونی که الان نمایش داده می‌شود. */
-    private array $rules = [];
-
     public function __construct(private SmartExamGrader $grader) {}
 
     /** زمانِ پیش‌فرضِ هر سؤال بر اساسِ نوعش (ثانیه). */
@@ -197,6 +194,26 @@ class OnlineExamService
         return $exam->load('questions');
     }
 
+    /**
+     * عددِ تصادفیِ پایدار برای (آزمون، نفر، چیز): برای هر نفر و هر آزمون متفاوت، ولی در هر درخواست یکسان.
+     * (crc32 خطی است و برای شناسه‌های هم‌طول تقریباً یک ترتیب می‌داد؛ sha256 واقعاً پخش می‌کند.)
+     */
+    private static function seeded(OnlineExam $oe, int $uid, string $what): string
+    {
+        return hash('sha256', $oe->id . ':' . $uid . ':' . $what);
+    }
+
+    /** ترتیبِ سؤال‌ها برای این نفر: آزاد + به‌هم‌ریخته → ترتیبِ جدا برای هر نفر؛ وگرنه همان برنامه. */
+    private function orderFor(OnlineExam $oe, int $uid): array
+    {
+        $keys = array_keys($oe->plan ?? []);
+        if ($oe->mode === 'free' && $oe->opt('shuffle')) {
+            usort($keys, fn ($a, $b) => strcmp(self::seeded($oe, $uid, 'q' . $a), self::seeded($oe, $uid, 'q' . $b)));
+        }
+
+        return $keys;
+    }
+
     /** تلاشِ این دانش‌آموز در این آزمونِ کلاسی (اگر نیست ساخته می‌شود). */
     public function attempt(OnlineExam $oe, User $user): SmartExamAttempt
     {
@@ -205,10 +222,7 @@ class OnlineExamService
             return $a;
         }
         $n = SmartExamAttempt::where('smart_exam_id', $oe->smart_exam_id)->where('student_id', $user->id)->count();
-        $order = collect($oe->plan)->keys();
-        if ($oe->mode === 'free' && $oe->opt('shuffle')) {
-            $order = $order->sortBy(fn ($k) => crc32($user->id . ':' . $k))->values();
-        }
+        $order = collect($this->orderFor($oe, (int) $user->id));
 
         return SmartExamAttempt::create([
             'smart_exam_id' => $oe->smart_exam_id, 'student_id' => $user->id, 'attempt_no' => $n + 1,
@@ -297,7 +311,7 @@ class OnlineExamService
             $a = SmartExamAttempt::whereKey($a->id)->lockForUpdate()->first();
             abort_if($a->status !== 'in_progress', 423, 'پاسخ‌هایت ثبت شده است.');
             $pr = $a->progress ?? [];
-            $pr += ['order' => array_keys($oe->plan), 'cur' => 0, 'qs' => (int) $oe->started_ms, 'ans' => [], 'away' => 0];
+            $pr += ['order' => $this->orderFor($oe, (int) $user->id), 'cur' => 0, 'qs' => (int) $oe->started_ms, 'ans' => [], 'away' => 0];
 
             if ($oe->mode === 'sync') {
                 $tl = $this->timeline($oe, $now);
@@ -612,7 +626,6 @@ class OnlineExamService
             rescue(fn () => $mod ? ($p->role === 'host' ? $this->gradePending($oe, 5) : 0)
                 : ($this->gradePending($oe, 1, $user->id) ?: $this->gradePending($oe, 1)), null, true);
         }
-        $this->rules = $oe->exam->rules ?? [];
         $now = self::nowMs();
         $tl = $this->timeline($oe, $now);
         $qs = $oe->exam->questions->values();
@@ -638,7 +651,7 @@ class OnlineExamService
         $ans = $pr['ans'] ?? [];
         $out = ['answered' => count($ans)];
         if ($oe->mode === 'free') {
-            $pr = $this->advance($oe, $pr + ['order' => array_keys($oe->plan), 'cur' => 0, 'qs' => (int) $oe->started_ms], $this->clock($oe));
+            $pr = $this->advance($oe, $pr + ['order' => $this->orderFor($oe, (int) $user->id), 'cur' => 0, 'qs' => (int) $oe->started_ms], $this->clock($oe));
             $cur = (int) ($pr['cur'] ?? 0);
             if ($tl['phase'] === 'ready') {
                 return $out;
@@ -650,7 +663,7 @@ class OnlineExamService
 
             return $out + ['phase' => 'question', 'k' => $k, 'pos' => $cur, 'dur' => (int) $oe->plan[$k]['sec'] * 1000,
                 'ends' => min((int) $oe->ends_ms, (int) $pr['qs'] + (int) $oe->plan[$k]['sec'] * 1000),
-                'q' => $this->question($qs[(int) $oe->plan[$k]['i']], $user, (int) $oe->plan[$k]['i'])];
+                'q' => $this->question($oe, $qs[(int) $oe->plan[$k]['i']], $user, (int) $oe->plan[$k]['i'])];
         }
         if (! in_array($tl['phase'], ['question', 'reveal'], true)) {
             return $out;
@@ -658,7 +671,7 @@ class OnlineExamService
         $i = (int) $oe->plan[$tl['k']]['i'];
         $q = $qs[$i];
         $mine = $ans[$i] ?? null;
-        $out += ['pos' => $tl['k'], 'q' => $this->question($q, $user, $i), 'mine' => $mine['v'] ?? null];
+        $out += ['pos' => $tl['k'], 'q' => $this->question($oe, $q, $user, $i), 'mine' => $mine['v'] ?? null];
         if ($tl['phase'] === 'reveal' && $oe->opt('reveal', true)) {
             $out['reveal'] = ['correct' => SmartExamGrader::correctValue($q), 'ok' => $mine['ok'] ?? null,
                 'counts' => $this->counts($oe, $i), 'explanation' => $q->explanation];
@@ -668,11 +681,12 @@ class OnlineExamService
     }
 
     /** سؤال برای دانش‌آموز: بدونِ جوابِ درست؛ ترتیبِ گزینه‌ها برای هر نفر ثابت ولی متفاوت (اگر خواسته شده). */
-    private function question(SmartExamQuestion $q, User $user, int $i): array
+    private function question(OnlineExam $oe, SmartExamQuestion $q, User $user, int $i): array
     {
         $choices = collect($q->choices ?? [])->map(fn ($c) => (string) ($c['value'] ?? ''))->filter(fn ($v) => $v !== '')->values();
-        if (($this->rules['shuffle_choices'] ?? false) && $q->type === 'mc') {
-            $choices = $choices->sortBy(fn ($v) => crc32($user->id . ':' . $i . ':' . $v))->values();
+        // تیکِ «به‌هم‌ریخته»ی همین اجرا (نه تنظیمِ قالبِ ذخیره‌شده)
+        if ($q->type === 'mc' && $oe->opt('shuffle')) {
+            $choices = $choices->sortBy(fn ($v) => self::seeded($oe, (int) $user->id, 'c' . $i . ':' . $v))->values();
         }
 
         return ['i' => $i, 'type' => $q->type, 'prompt' => $q->prompt, 'media' => \App\Support\QuestionMedia::url($q->media_path),
@@ -713,7 +727,7 @@ class OnlineExamService
             $pr = $a->progress ?? [];
             $ans = collect($pr['ans'] ?? []);
             $pos = $oe->mode === 'free' && $a->status === 'in_progress'
-                ? (int) ($this->advance($oe, $pr + ['order' => array_keys($oe->plan), 'cur' => 0, 'qs' => (int) $oe->started_ms], $now)['cur'] ?? 0) : null;
+                ? (int) ($this->advance($oe, $pr + ['order' => $this->orderFor($oe, (int) $a->student_id), 'cur' => 0, 'qs' => (int) $oe->started_ms], $now)['cur'] ?? 0) : null;
 
             return ['id' => (int) $a->student_id, 'name' => $a->student?->name ?? '—', 'online' => (bool) $online[$a->student_id]?->online(),
                 'answered' => $ans->count(), 'correct' => $ans->where('ok', true)->count(),

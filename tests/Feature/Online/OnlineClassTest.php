@@ -203,6 +203,51 @@ class OnlineClassTest extends TestCase
         $this->actingAs($student)->postJson(route('online.join', $room))->assertStatus(423);
     }
 
+    /** بیرون‌گذاشته: تلاشِ برگشت به معلم خبر داده می‌شود؛ معلم از فهرستِ «بیرون‌گذاشته‌ها» اجازه‌ی برگشت می‌دهد. */
+    public function test_removed_student_can_knock_and_be_readmitted(): void
+    {
+        [$school, $teacher, $classroom, $student] = $this->live();
+        $room = OnlineRoom::firstOrFail();
+        $other = $this->addStudent($school, $classroom);
+        $this->actingAs($student)->postJson(route('online.join', $room))->assertOk();
+        $this->actingAs($other)->postJson(route('online.join', $room))->assertOk();
+        $state = fn ($u) => $this->actingAs($u)->postJson(route('online.sync', $room), ['v' => 0])->assertOk()->json('state');
+        $part = fn () => OnlineParticipant::where('room_id', $room->id)->where('user_id', $student->id)->firstOrFail();
+
+        $this->actingAs($teacher)->postJson(route('online.control', $room), ['action' => 'perm', 'user' => $student->id, 'perm' => 'can_speak', 'value' => true])->assertOk();
+        $this->actingAs($teacher)->postJson(route('online.control', $room), ['action' => 'kick', 'user' => $student->id])->assertOk();
+        $removed = $state($teacher)['removed'];
+        $this->assertSame([[$student->id, null]], array_map(fn ($r) => [$r['id'], $r['knock']], $removed));
+        $this->assertNotContains($student->id, array_column($state($teacher)['people'], 'id'));
+        $this->assertSame([], $state($other)['removed']);                 // بچه‌ها فهرست را نمی‌بینند
+
+        // در می‌زند → معلم می‌بیند (و پیام به دانش‌آموز)
+        $v = (int) $room->fresh()->version;
+        $this->actingAs($student)->postJson(route('online.join', $room))->assertStatus(423)->assertJsonPath('kicked', true);
+        $this->assertGreaterThan($v, (int) $room->fresh()->version);
+        $this->assertNotNull($state($teacher)['removed'][0]['knock']);
+        // در زدن‌های پشتِ سرِ هم کلاس را شلوغ نمی‌کند (هر ۱۵ ثانیه یک بار)
+        $v = (int) $room->fresh()->version;
+        $this->actingAs($student)->postJson(route('online.join', $room))->assertStatus(423);
+        $this->assertSame($v, (int) $room->fresh()->version);
+        // «پایین آوردنِ دست‌ها» و قفلِ دست، در زدن را پاک نمی‌کند
+        $this->actingAs($teacher)->postJson(route('online.control', $room), ['action' => 'lower_hands'])->assertOk();
+        $this->assertNotNull($part()->hand_at);
+
+        // فقط معلم/ناظر؛ و فقط برای بیرون‌گذاشته
+        $this->actingAs($other)->postJson(route('online.control', $room), ['action' => 'readmit', 'user' => $student->id])->assertForbidden();
+        $this->actingAs($teacher)->postJson(route('online.control', $room), ['action' => 'readmit', 'user' => $other->id])->assertStatus(422);
+        $this->actingAs($teacher)->postJson(route('online.control', $room), ['action' => 'readmit', 'user' => $student->id])->assertOk();
+        $this->assertSame([], $state($teacher)['removed']);
+        $p = $part();
+        $this->assertSame([false, null, false], [$p->kicked, $p->hand_at, $p->can_speak]);   // دسترسی‌های قبلی برنمی‌گردد
+
+        // دوباره وارد می‌شود
+        $this->actingAs($student)->postJson(route('online.join', $room))->assertOk();
+        $this->assertContains($student->id, array_column($state($teacher)['people'], 'id'));
+        $this->assertFalse($this->actingAs($student)->postJson(route('online.sync', $room))->json('kicked') ?? false);
+    }
+
     public function test_board_assets_recording_and_livekit_token(): void
     {
         Storage::fake('local');
@@ -679,7 +724,7 @@ class OnlineClassTest extends TestCase
 
         $builds = 0;
         DB::listen(function ($q) use (&$builds) {
-            if (str_contains($q->sql, 'from "online_participants" where "room_id" = ? and "kicked" = ?')) {
+            if ($q->sql === 'select * from "online_participants" where "room_id" = ?') {      // فهرستِ نفرات (sharedState)
                 $builds++;
             }
         });

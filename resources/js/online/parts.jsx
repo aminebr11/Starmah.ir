@@ -227,7 +227,7 @@ const clock = (ms) => { try { return ms ? new Date(ms).toLocaleTimeString('fa-IR
  * فهرستِ نفرات: جستجو؛ «دسترسی‌دارها» بالای فهرست (تا برای قطعِ دسترسی دنبالِ اسم نگردی)؛
  * بقیه به ترتیبِ زمانِ ورود. کارتِ «دستِ بالا» همان‌جا دکمه‌ی صحبت/دوربین/تخته دارد.
  */
-export function People({ people, me, isMod, isHost, tiles, onPerm, onStar, onKick, onSpot, spotlight, onAll, speaking = [], msOf = () => '', openMics = false, onCam, onLower, handsOn = true }) {
+export function People({ people, me, isMod, isHost, tiles, onPerm, onStar, onKick, onSpot, spotlight, onAll, speaking = [], msOf = () => '', openMics = false, onCam, onLower, handsOn = true, removed = [], onReadmit, now = Date.now() }) {
     const [q, setQ] = useState('');
     const [newest, setNewest] = useState(false);
     const online = people.filter((p) => p.online);
@@ -311,6 +311,12 @@ export function People({ people, me, isMod, isHost, tiles, onPerm, onStar, onKic
                     ))}
                 </div>
             )}
+            {isMod && !nq && removed.filter((p) => p.knock && now - p.knock < KNOCK_MS).map((p) => (
+                <div key={p.id} className="oc-knock-bar" role="status">
+                    <span>🙋 «{p.name}» که بیرون گذاشته شده، می‌خواهد برگردد.</span>
+                    <button type="button" onClick={() => onReadmit?.(p)}>🚪 اجازه‌ی برگشت</button>
+                </div>
+            ))}
             <div className="oc-pp-count">{fa(online.length)} نفر آنلاین · {fa(students.length)} دانش‌آموز</div>
             {staff.map((p) => row(p))}
             {access.length > 0 && (
@@ -328,9 +334,27 @@ export function People({ people, me, isMod, isHost, tiles, onPerm, onStar, onKic
             )}
             {rest.map((p) => row(p))}
             {!found && <div className="oc-pp-none">کسی با این نام پیدا نشد.</div>}
+            {isMod && removed.length > 0 && (
+                <div className="oc-removed">
+                    <div className="oc-pp-sec out"><b>🚫 بیرون‌گذاشته‌ها ({fa(removed.length)})</b><small>با «🚪» دوباره اجازه‌ی ورود بدهید</small></div>
+                    {removed.filter(match).map((p) => {
+                        const knocking = p.knock && now - p.knock < KNOCK_MS;
+                        return (
+                            <div key={p.id} className={`oc-out ${knocking ? 'knock' : ''}`}>
+                                <span><b>{p.name}</b>{knocking && <small>🙋 می‌خواهد برگردد · {ago(now - p.knock)}</small>}</span>
+                                <button type="button" onClick={() => onReadmit?.(p)} title="اجازه‌ی برگشت به کلاس">🚪 اجازه‌ی برگشت</button>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
         </div>
     );
 }
+
+/** «در زدنِ» بیرون‌گذاشته تا این مدت تازه حساب می‌شود (دانش‌آموزِ منتظر هر چند ثانیه دوباره در می‌زند). */
+export const KNOCK_MS = 60000;
+const ago = (ms) => (ms < 60000 ? `${fa(Math.max(1, Math.round(ms / 1000)))} ثانیه پیش` : `${fa(Math.round(ms / 60000))} دقیقه پیش`);
 
 /** دکمه‌های دسترسی برای کسی که دست بالا کرده: صحبت، دوربین، تخته + «رسیدگی شد». */
 export function HandActs({ p, onPerm, onLower }) {

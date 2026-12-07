@@ -17,6 +17,11 @@ const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 
 const TYPE = { mc: 'چندگزینه‌ای', tf: 'درست/نادرست', blank: 'جای خالی', desc: 'تشریحی' };
 const DEF_SEC = { tf: 15, mc: 20, blank: 30, desc: 90 };
 const KIND = { exam: '🧪 آزمون', game: '🎮 بازی', contest: '🏆 مسابقه', poll: '📊 سؤالِ سریع' };
+const PRESETS = [10, 15, 20, 30, 45, 60, 90, 120];
+/** «۱۲» / «١٢» / «12» → 12 (خالی یا نامعتبر → 0) */
+const toNum = (v) => Number(String(v ?? '').replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d]/g, '')) || 0;
+const clampSec = (n) => (n ? Math.max(5, Math.min(600, n)) : 0);
+let uidSeq = 0;
 const keyOf = (q) => (q.bank_id ? `b${q.bank_id}` : `p${(q.prompt || '').replace(/\s+/g, ' ').trim()}`);
 
 /** هر سؤال (از هر منبع) → شکلِ مشترکِ سبد. */
@@ -27,8 +32,10 @@ const norm = (q, from) => ({
     answer: q.answer || (q.type === 'blank' || q.type === 'short' ? (q.choices || []).find((c) => c.correct)?.value || '' : ''),
     explanation: q.explanation || '', difficulty: q.difficulty || 'medium', media_url: q.media_url || null,
     bank_id: from === 'bank' ? q.id : (q.bank_id || null), source: from === 'bank' ? 'bank' : from === 'ai' ? 'ai' : 'manual',
-    time_limit: q.time_limit || null, points: q.points || 1,
+    time_limit: q.time_limit || null, points: q.points || 1, uid: ++uidSeq,
 });
+/** پیش از ذخیره/شروع: متنِ نیمه‌کاره‌ی خانه‌ی زمان → عدد؛ کلیدهای فقط-صفحه حذف. */
+const clean = (b) => b.map(({ uid, time_txt, ...q }) => ({ ...q, time_limit: time_txt !== undefined ? (clampSec(toNum(time_txt)) || null) : q.time_limit }));
 
 export function ExamBuilder({ R, onClose, onStarted }) {
     const [tab, setTab] = useState('mine');
@@ -44,7 +51,22 @@ export function ExamBuilder({ R, onClose, onStarted }) {
     const [ctx, setCtx] = useState({});
     const [cfg, setCfg] = useState({ title: '', mode: 'sync', seconds: 0, total_min: 0, reveal: true, chat_off: true, shuffle: false });
     const [busy, setBusy] = useState(false);
-    const set = (k, v) => { setCfg((c) => ({ ...c, [k]: v })); if (k === 'title' && base?.cls) setDirty(true); };
+    const [manualSec, setManualSec] = useState(false);   // «✍️ دستی (برای همه)»
+    const [secTxt, setSecTxt] = useState('');
+    const [fillTxt, setFillTxt] = useState('');
+    // هر تغییرِ تنظیمات قالبِ ذخیره‌شده را «تغییریافته» می‌کند تا ذخیره/شروع تنظیمِ تازه را بفرستد
+    const set = (k, v) => { setCfg((c) => ({ ...c, [k]: v })); if (base?.cls) setDirty(true); };
+    const pickSec = (v) => {
+        if (v === 'manual') { const n = clampSec(toNum(secTxt)) || cfg.seconds || 30; setManualSec(true); setSecTxt(fa(n)); set('seconds', n); return; }
+        setManualSec(false); set('seconds', Number(v));
+    };
+    const fillAll = () => {
+        const n = clampSec(toNum(fillTxt));
+        if (!n) { toast('یک عدد بین ۵ تا ۶۰۰ بنویسید.', 'info'); return; }
+        setDirty(true);
+        setBasket((b) => b.map((q) => ({ ...q, time_limit: n, time_txt: undefined })));
+        toast(`⏱ زمانِ همه‌ی سؤال‌ها ${fa(n)} ثانیه شد؛ حالا هر کدام را خواستید جدا عوض کنید.`, 'success');
+    };
 
     const loadLists = () => axios.get(R('exam.sources'), { params: { kind: 'lists' } })
         .then(({ data }) => {
@@ -86,11 +108,12 @@ export function ExamBuilder({ R, onClose, onStarted }) {
         } catch { setOpen(null); toast('سؤال‌ها بارگذاری نشد.', 'error'); }
     };
 
-    const total = basket.reduce((s, q) => s + (Number(cfg.seconds) || Number(q.time_limit) || DEF_SEC[q.type] || 20), 0);
+    const secOf = (q) => Number(cfg.seconds) || (q.time_txt !== undefined ? clampSec(toNum(q.time_txt)) : Number(q.time_limit)) || DEF_SEC[q.type] || 20;
+    const total = basket.reduce((s, q) => s + secOf(q), 0);
     const settings = () => ({ mode: cfg.mode, seconds: Number(cfg.seconds) || 0, total_min: cfg.mode === 'free' ? Number(cfg.total_min) || 0 : 0,
         reveal: cfg.reveal, chat_off: cfg.chat_off, shuffle: cfg.shuffle });
     const saveReq = () => axios.post(R('exam.save'), { exam_id: base?.cls ? base.id : null, title: cfg.title.trim() || 'آزمونِ کلاسی',
-        questions: basket, settings: settings(), ctx });
+        questions: clean(basket), settings: settings(), ctx });
     const savedNow = !!base?.cls && !dirty;
     const save = async () => {
         if (!basket.length || busy) return;
@@ -111,7 +134,7 @@ export function ExamBuilder({ R, onClose, onStarted }) {
             const body = { ...settings(), title: cfg.title.trim() || 'آزمونِ کلاسی', ctx };
             let examId = base && !dirty ? base.id : null;
             if (!examId && base?.cls) { const { data } = await saveReq(); examId = data.id; }
-            if (examId) body.exam_id = examId; else body.questions = basket;
+            if (examId) body.exam_id = examId; else body.questions = clean(basket);
             await axios.post(R('exam.start'), body, { timeout: 45000 });
             toast('🚀 آزمون برای همه شروع شد!', 'success');
             onStarted?.();
@@ -128,6 +151,8 @@ export function ExamBuilder({ R, onClose, onStarted }) {
             setBasket((data.questions || []).map((q) => norm(q, 'exam')));
             setBase({ id: it.id, cls: true }); setDirty(false);
             setCfg((c) => ({ ...c, ...(it.settings || {}), title: it.title }));
+            const sec = Number(it.settings?.seconds) || 0;
+            setManualSec(!!sec && !PRESETS.includes(sec)); setSecTxt(sec ? fa(sec) : '');
             setStep('ready');
         } catch { toast('آزمون باز نشد.', 'error'); }
     };
@@ -269,11 +294,20 @@ export function ExamBuilder({ R, onClose, onStarted }) {
                         </div>
                         <div className="oc-exb-opts">
                             <label>⏱️ زمانِ هر سؤال
-                                <select value={cfg.seconds} onChange={(e) => set('seconds', Number(e.target.value))}>
-                                    <option value={0}>خودکار (به نوعِ سؤال)</option>
-                                    {[10, 15, 20, 30, 45, 60, 90, 120].map((s) => <option key={s} value={s}>{fa(s)} ثانیه برای همه</option>)}
+                                <select value={manualSec ? 'manual' : cfg.seconds} onChange={(e) => pickSec(e.target.value)}>
+                                    <option value={0}>🎯 جدا برای هر سؤال (خانه‌ی کنارِ هر سؤال)</option>
+                                    {PRESETS.map((s) => <option key={s} value={s}>{fa(s)} ثانیه برای همه</option>)}
+                                    <option value="manual">✍️ دستی (برای همه)…</option>
                                 </select>
                             </label>
+                            {manualSec && (
+                                <label className="oc-exb-man">
+                                    <input type="text" inputMode="numeric" autoFocus value={secTxt} aria-label="ثانیه برای همه‌ی سؤال‌ها" placeholder="مثلاً ۲۵"
+                                        onChange={(e) => { setSecTxt(e.target.value); const n = clampSec(toNum(e.target.value)); if (n) set('seconds', n); }}
+                                        onBlur={() => { const n = clampSec(toNum(secTxt)) || 30; setSecTxt(fa(n)); set('seconds', n); }} />
+                                    ثانیه برای همه‌ی سؤال‌ها
+                                </label>
+                            )}
                             {cfg.mode === 'free' && (
                                 <label>⌛ زمانِ کل
                                     <select value={cfg.total_min} onChange={(e) => set('total_min', Number(e.target.value))}>
@@ -284,20 +318,35 @@ export function ExamBuilder({ R, onClose, onStarted }) {
                             )}
                             {cfg.mode === 'sync' && <label className="chk"><input type="checkbox" checked={cfg.reveal} onChange={(e) => set('reveal', e.target.checked)} /> بعد از هر سؤال جوابِ درست را نشان بده</label>}
                             <label className="chk"><input type="checkbox" checked={cfg.chat_off} onChange={(e) => set('chat_off', e.target.checked)} /> گفت‌وگو در طولِ آزمون بسته باشد</label>
-                            <label className="chk"><input type="checkbox" checked={cfg.shuffle} onChange={(e) => set('shuffle', e.target.checked)} /> ترتیبِ سؤال‌ها به‌هم‌ریخته</label>
+                            <label className="chk"><input type="checkbox" checked={cfg.shuffle} onChange={(e) => set('shuffle', e.target.checked)} /> {cfg.mode === 'free'
+                                ? '🔀 هر نفر ترتیبِ جدا (سؤال‌ها و گزینه‌ها به‌هم‌ریخته)'
+                                : '🔀 ترتیبِ سؤال‌ها تصادفی (برای همه یکسان) و گزینه‌ها برای هر نفر جدا'}</label>
                         </div>
                         <p className="oc-small">نمره فقط با درستیِ جواب است؛ سرعت فقط در ردیفِ «برترین‌ها» برای نمره‌های برابر اثر دارد. حدودِ زمان: {mmss(total * 1000)} {total < 60 ? 'ثانیه' : 'دقیقه'}</p>
+                        {cfg.seconds ? (
+                            <div className="oc-exb-fill">⏱ همه‌ی سؤال‌ها {fa(cfg.seconds)} ثانیه‌اند.
+                                <button type="button" onClick={() => pickSec(0)}>✏️ جدا برای هر سؤال تعیین کنم</button>
+                            </div>
+                        ) : (
+                            <div className="oc-exb-fill">⏱ همه را
+                                <input type="text" inputMode="numeric" value={fillTxt} onChange={(e) => setFillTxt(e.target.value)} placeholder="۳۰" aria-label="ثانیه برای همه" />
+                                ثانیه کن <button type="button" onClick={fillAll}>اعمال</button>
+                                <small>بعد هر کدام را خواستید جدا عوض کنید.</small>
+                            </div>
+                        )}
                         <ol className="oc-exb-basket">
                             {basket.map((q, i) => (
-                                <li key={keyOf(q) + i}>
+                                <li key={q.uid ?? keyOf(q) + i}>
                                     <span className="n">{fa(i + 1)}</span>
                                     <span className="t"><em>{TYPE[q.type]}</em>{q.prompt}
                                         {(q.type === 'mc' || q.type === 'tf') && <small>✅ {q.choices.find((c) => c.correct)?.value || '—'}</small>}
                                         {q.type === 'blank' && <small>✅ {q.answer || '—'}</small>}
                                     </span>
                                     <label className="sec" title="ثانیه برای این سؤال">⏱
-                                        <input type="number" min={5} max={600} inputMode="numeric" value={q.time_limit || ''} placeholder={fa(DEF_SEC[q.type] || 20)}
-                                            disabled={!!cfg.seconds} onChange={(e) => edit(i, { time_limit: e.target.value ? Math.max(5, Math.min(600, Number(e.target.value))) : null })} />
+                                        <input type="text" inputMode="numeric" aria-label={`ثانیه برای سؤالِ ${fa(i + 1)}`}
+                                            value={cfg.seconds ? fa(cfg.seconds) : (q.time_txt ?? (q.time_limit ? fa(q.time_limit) : ''))} placeholder={fa(DEF_SEC[q.type] || 20)}
+                                            disabled={!!cfg.seconds} onChange={(e) => edit(i, { time_txt: e.target.value })}
+                                            onBlur={() => { if (q.time_txt === undefined) return; const n = clampSec(toNum(q.time_txt)); edit(i, { time_limit: n || null, time_txt: undefined }); }} />
                                     </label>
                                     <span className="a">
                                         <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label="بالاتر">▲</button>

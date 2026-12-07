@@ -35,7 +35,13 @@ class OnlineClassService
     {
         $p = OnlineParticipant::firstOrNew(['room_id' => $room->id, 'user_id' => $user->id]);
         if ($p->kicked) {
-            return [$p, 'معلم تو را از این کلاس بیرون گذاشته است.'];
+            // «در زدن»: برای دانش‌آموزِ بیرون‌گذاشته، hand_at زمانِ آخرین تلاشِ برگشت است (معلم در «👥 نفرات» می‌بیند)
+            if (! $p->hand_at || $p->hand_at->lt(now()->subSeconds(15))) {
+                $p->forceFill(['hand_at' => now()])->save();
+                $room->bump();
+            }
+
+            return [$p, 'معلم تو را از این کلاس بیرون گذاشته است. به معلم خبر دادیم که می‌خواهی برگردی؛ اگر اجازه بدهد، خودکار وارد می‌شوی.'];
         }
         if ($role === 'student') {
             if (! $p->exists && $room->opt('locked')) {
@@ -225,7 +231,7 @@ class OnlineClassService
     /** وضعیتِ کلاس بدونِ بخش‌های شخصی (برای همه‌ی دانش‌آموزان یکی؛ برای معلم/ناظر یکی). */
     public function sharedState(OnlineRoom $room, bool $host): array
     {
-        $people = OnlineParticipant::with('user:id,name')->where('room_id', $room->id)->where('kicked', false)->get();
+        [$removed, $people] = OnlineParticipant::with('user:id,name')->where('room_id', $room->id)->get()->partition(fn ($x) => $x->kicked);
 
         $msgs = OnlineMessage::with('user:id,name')->where('room_id', $room->id)->where('hidden', false)
             ->orderByDesc('id')->limit(80)->get()->reverse()->values();
@@ -266,6 +272,9 @@ class OnlineClassService
             'messages' => $msgs->map(fn ($m) => ['id' => (int) $m->id, 'uid' => (int) $m->user_id, 'name' => $m->user?->name ?? '—',
                 'kind' => $m->kind, 'body' => $m->body, 'at' => $m->created_at?->getTimestampMs()])->all(),
             'hidden' => $hidden->all(),
+            // بیرون‌گذاشته‌ها (فقط برای معلم/ناظر): knock = آخرین تلاشِ برگشت
+            'removed' => $host ? $removed->map(fn ($x) => ['id' => (int) $x->user_id, 'name' => $x->user?->name ?? '—',
+                'knock' => $x->hand_at?->getTimestampMs()])->sortByDesc('knock')->values()->all() : [],
             'poll' => $poll ? $this->pollData($poll, null, $host) : null,
             'pages' => $pages->map(fn ($pg) => ['page' => (int) $pg->page, 'bg' => $pg->bg, 'version' => (int) $pg->version])
                 ->concat($this->bookPages($room))->values()->all(),

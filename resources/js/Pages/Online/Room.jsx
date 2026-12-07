@@ -9,7 +9,8 @@ import createMesh from '@/online/mesh';
 import ClassRecorder from '@/online/recorder';
 import { importSlides, openPdf, renderPdfPage } from '@/online/slides';
 import BookPanel from '@/online/books';
-import { fa, Avatar, Vid, DragBox, AudioSink, Clock, Countdown, Chat, People, PollPanel, PollCard, ReportModal, HandCards, CamViewer, CoverEditor } from '@/online/parts';
+import { createPortal } from 'react-dom';
+import { fa, Avatar, Vid, DragBox, AudioSink, Clock, Countdown, Chat, People, PollPanel, PollCard, ReportModal, HandCards, CamViewer, CoverEditor, KNOCK_MS } from '@/online/parts';
 import { ExamStage, ExamChip } from '@/online/exam';
 import ErrorBoundary from '@/Components/ErrorBoundary';
 import '@/../css/online.css';
@@ -28,6 +29,22 @@ const ExamHost = lazy(() => import('@/online/examHost'));
  */
 
 const REACTIONS = ['👏', '❤️', '😂', '🌟', '👍', '😮'];
+
+/**
+ * منوی شناورِ نوارِ پایین (واکنش‌ها، چیدمان، دوربین/میکروفون، ابزارها): بیرون از نوار، مستقیم در body
+ * تا روی گوشی (به‌خصوص Safariِ آیفون که نوارِ اسکرول‌شونده لایه‌ی جدا می‌سازد) زیرِ پنلِ گفت‌وگو نیفتد.
+ * لمسِ بیرونِ منو آن را می‌بندد.
+ */
+function Pop({ onClose, children }) {
+    if (typeof document === 'undefined') return null;
+    return createPortal(
+        <div className="oc-pop" dir="rtl">
+            <div className="oc-pop-back" onClick={onClose} aria-hidden="true" />
+            {children}
+        </div>,
+        document.body,
+    );
+}
 const OFFICE = /\.(pptx?|ppsx?|odp|docx?|odt|rtf)$/i;
 const LAYOUTS = [
     ['board_cam', '📝🎥', 'تخته + دوربین', 'تخته بزرگ، تصویرِ معلم کوچک و جابه‌جاشدنی'],
@@ -121,6 +138,8 @@ export default function Room({ room, me, config, back }) {
     const sync = useRef(null);
     const board = useRef(null);
     const stRef = useRef(null);
+    const knockSeen = useRef({});         // آخرین «در زدنِ» هر بیرون‌گذاشته که به معلم خبر داده شد
+    const [knock, setKnock] = useState(null); // دانش‌آموزِ بیرون‌گذاشته: null | 'wait' (منتظرِ اجازه‌ی معلم) | پیامِ خطا
     const mineRef = useRef(null);
     const loaded = useRef({ page: -1, version: -1 });
     const saveT = useRef(null);
@@ -607,6 +626,16 @@ export default function Room({ room, me, config, back }) {
         if (d.state) {
             const s = d.state;
             const prevS = stRef.current;
+            // معلم/ناظر: دانش‌آموزِ بیرون‌گذاشته‌ای که تازه «در زده»
+            if (isMod) {
+                for (const r of s.removed || []) {
+                    if (r.knock && Date.now() - r.knock < KNOCK_MS && knockSeen.current[r.id] !== r.knock) {
+                        const first = !knockSeen.current[r.id];
+                        knockSeen.current[r.id] = r.knock;
+                        if (first) toast(`🙋 «${r.name}» که بیرون گذاشته شده، می‌خواهد برگردد. در «👥 نفرات» با «🚪 اجازه‌ی برگشت» راهش بدهید.`, 'info');
+                    }
+                }
+            }
             if (!isMod && prevS && (prevS.settings?.hands !== false) !== (s.settings?.hands !== false)) {
                 toast(s.settings?.hands === false ? '🔒 معلم فعلاً «دست بالا» را بسته است.' : '✋ حالا دوباره می‌توانی دست بالا کنی.', 'info');
             }
@@ -763,6 +792,8 @@ export default function Room({ room, me, config, back }) {
             sync.current.fast(8000);
             await startMedia();
         } catch (e) {
+            // بیرون‌گذاشته: سرور «در زدن» را برای معلم ثبت کرد؛ منتظرِ اجازه بمان
+            if (e?.response?.data?.kicked) { cleanup(); setPhase('kicked'); setKnock('wait'); return; }
             const msg = e?.response?.data?.error || e?.response?.data?.message || 'ورود انجام نشد. دوباره امتحان کن.';
             // کلاس بسته یا پر است: هر دو ثانیه دوباره نفرستد (فقط هر ۳۰ ثانیه یک بار)
             if ([403, 423].includes(e?.response?.status)) joinHold.current = Date.now() + 30000;
@@ -1279,6 +1310,8 @@ export default function Room({ room, me, config, back }) {
         patchPerson(uid, p === 'all' ? { can_speak: v, can_video: v, can_draw: v } : { [p]: v, ...(p === 'can_speak' && v && !keep ? { hand: null } : {}) });
         return control('perm', v, uid, p, keep ? { keep_hand: true } : null);
     };
+    // فقط یک منوی پایین در هر لحظه باز است
+    const closeMenus = () => { setReactOpen(false); setLayoutOpen(false); setDevOpen(false); setMore(false); };
     const lowerHand = (uid) => { patchPerson(uid, { hand: null }); return control('lower_hands', null, uid); };
     const allAct = (a, v) => {
         if (a === 'revoke_all') patchPerson(null, { can_speak: false, can_video: false, can_draw: false });
@@ -1286,7 +1319,11 @@ export default function Room({ room, me, config, back }) {
         return control(a, v);
     };
     const star = async (uid) => { const d = await control('star', null, uid); if (d) { showReact('⭐'); toast(d.xp ? `⭐ ستاره داده شد (+${fa(d.xp)} امتیاز)` : '⭐ ستاره داده شد', 'success'); } };
-    const kick = (p) => { if (confirm(`«${p.name}» از کلاس بیرون گذاشته شود؟`)) control('kick', null, p.id); };
+    const kick = (p) => { if (confirm(`«${p.name}» از کلاس بیرون گذاشته شود؟\n(بعداً از پایینِ فهرستِ «👥 نفرات»، بخشِ «بیرون‌گذاشته‌ها»، با 🚪 می‌توانید اجازه‌ی برگشت بدهید.)`)) control('kick', null, p.id); };
+    const readmit = (p) => {
+        if (!confirm(`«${p.name}» دوباره اجازه‌ی ورود به کلاس داشته باشد؟`)) return;
+        control('readmit', null, p.id).then(() => toast(`🚪 «${p.name}» می‌تواند برگردد.`, 'success')).catch(() => {});
+    };
     const spot = async (uid) => {
         await control('spotlight', null, uid);
     };
@@ -1467,9 +1504,24 @@ export default function Room({ room, me, config, back }) {
     useEffect(() => { if (!isHost) tr.current?.setMovie?.(st?.settings?.playing?.kind === 'video'); }, [isHost, st?.settings?.playing?.kind, tiles]);
 
     const poll = st?.poll;
+    // بیرون‌گذاشته‌ی منتظر: هر ۶ ثانیه «در می‌زند»؛ معلم که اجازه داد، خودکار وارد می‌شود
+    useEffect(() => {
+        if (phase !== 'kicked' || knock !== 'wait') return undefined;
+        let stop = false;
+        const tick = () => axios.post(R('join')).then(() => { if (!stop) { stop = true; setKnock(null); join(); } }).catch((e) => {
+            if (stop || e?.response?.data?.kicked || !e?.response) return;
+            stop = true;
+            setKnock(e?.response?.data?.error || e?.response?.data?.message || 'ورود انجام نشد.');
+        });
+        tick();
+        const t = setInterval(tick, 6000);
+        return () => { stop = true; clearInterval(t); };
+    }, [phase, knock]); // eslint-disable-line react-hooks/exhaustive-deps
+
     const showExam = !isMod && !!exam && !(exam.phase === 'end' && examHidden === exam.id);
     const showPollCard = !isMod && poll && pollHidden !== `${poll.id}:${poll.status}` && (poll.status === 'open' || (poll.status === 'shown' && poll.mine !== null));
     const hands = people.filter((p) => p.online && p.hand).length;
+    const knocks = isMod ? (st?.removed || []).filter((r) => r.knock && Date.now() - r.knock < KNOCK_MS).length : 0;
     // فهرستِ نفرات جلوی چشمِ معلم است؟ (آن‌وقت کارتِ شناورِ «دستِ بالا» تکراری است و جلوی فهرست را می‌گیرد)
     const peopleShown = panel === 'people' && (sheet || (typeof window !== 'undefined' && (window.innerWidth > 900 || window.matchMedia('(orientation: portrait)').matches)));
 
@@ -1511,6 +1563,27 @@ export default function Room({ room, me, config, back }) {
         );
     }
 
+    if (phase === 'kicked' && !isMod) {
+        return (
+            <div className="oc-lobby" dir="rtl">
+                <Head title={room.title} />
+                <div className="oc-lobby-card">
+                    <Mascot mood="idle" size={120} />
+                    <h1>معلم تو را از کلاس بیرون گذاشت</h1>
+                    {knock === 'wait' ? (
+                        <div className="oc-wait">⏳ به معلم خبر دادیم که می‌خواهی برگردی. همین‌جا بمان؛ اگر اجازه بدهد، خودکار وارد کلاس می‌شوی.</div>
+                    ) : (
+                        <>
+                            {knock && <div className="oc-err">{knock}</div>}
+                            <p>اگر می‌خواهی برگردی، از معلم اجازه بگیر.</p>
+                            <button type="button" className="oc-go" onClick={() => setKnock('wait')}>🙋 از معلم بخواه برگردم</button>
+                        </>
+                    )}
+                    <a href={back} className="oc-back">بازگشت</a>
+                </div>
+            </div>
+        );
+    }
     if (phase === 'ended' || phase === 'kicked') {
         const myRow = people.find((p) => p.id === me.id);
         return (
@@ -1537,14 +1610,14 @@ export default function Room({ room, me, config, back }) {
         <aside className={`oc-side ${sheet ? 'open' : ''}`}>
             <div className="oc-tabs" role="tablist">
                 <button type="button" className={panel === 'chat' ? 'on' : ''} onClick={() => setPanel('chat')}>💬 گفت‌وگو{unread > 0 && panel !== 'chat' && <i>{fa(unread)}</i>}</button>
-                <button type="button" className={panel === 'people' ? 'on' : ''} onClick={() => setPanel('people')}>👥 نفرات{hands > 0 && <i>✋{fa(hands)}</i>}</button>
+                <button type="button" className={panel === 'people' ? 'on' : ''} onClick={() => setPanel('people')}>👥 نفرات{hands > 0 && <i>✋{fa(hands)}</i>}{knocks > 0 && <i className="knock">🙋{fa(knocks)}</i>}</button>
                 <button type="button" className={panel === 'poll' ? 'on' : ''} onClick={() => setPanel('poll')}>{isMod ? '📝 سؤال و آزمون' : '📊 سؤال'}{isMod && exam && exam.phase !== 'end' && <i>●</i>}</button>
                 <button type="button" className="oc-side-x" onClick={() => setSheet(false)} aria-label="بستن">×</button>
             </div>
             <div className="oc-side-body">
                 {panel === 'chat' && <Chat msgs={msgs} me={me.id} chatOn={st?.settings?.chat !== false} isMod={isMod} onSend={chat} onHide={hideMsg} />}
                 {panel === 'people' && <People people={people} me={me.id} isMod={isMod} isHost={isHost} tiles={tiles} speaking={speaking} msOf={msOf} onPerm={perm} onStar={star} onKick={kick} onSpot={spot}
-                    spotlight={st?.settings?.spotlight} onAll={allAct} openMics={!!st?.settings?.open_mics} handsOn={st?.settings?.hands !== false} onLower={lowerHand} onCam={isMod ? setViewer : undefined} />}
+                    spotlight={st?.settings?.spotlight} onAll={allAct} openMics={!!st?.settings?.open_mics} handsOn={st?.settings?.hands !== false} removed={st?.removed || []} onReadmit={readmit} onLower={lowerHand} onCam={isMod ? setViewer : undefined} />}
                 {panel === 'poll' && isMod && (
                     <Suspense fallback={<div className="oc-empty">…</div>}>
                         <ErrorBoundary name="exam-host" fallback={examOops}>
@@ -1709,11 +1782,12 @@ export default function Room({ room, me, config, back }) {
                     </button>
                 )}
                 {((local.cam && devs.cams.length > 1) || (local.mic && devs.mics.length > 1)) && (
-                    <button type="button" className={`oc-cb ${devOpen ? 'on' : ''}`} onClick={() => { listDevices(); setDevOpen((o) => !o); }} title="انتخابِ دوربین و میکروفون">
+                    <button type="button" className={`oc-cb ${devOpen ? 'on' : ''}`} onClick={() => { listDevices(); const o = !devOpen; closeMenus(); setDevOpen(o); }} title="انتخابِ دوربین و میکروفون">
                         <span>🔄</span><small>{local.cam && devs.cams.length > 1 ? 'تعویضِ دوربین' : 'میکروفون'}</small>
                     </button>
                 )}
                 {devOpen && (
+                    <Pop onClose={() => setDevOpen(false)}>
                     <div className="oc-layouts oc-devs" role="menu" aria-label="دوربین و میکروفون">
                         {local.cam && devs.cams.length > 1 && (
                             <>
@@ -1742,6 +1816,7 @@ export default function Room({ room, me, config, back }) {
                             </>
                         )}
                     </div>
+                    </Pop>
                 )}
                 {isHost && (CAN.share || (local.screen && !play)) && (
                     <button type="button" className={`oc-cb ${local.screen && !play ? 'on' : ''}`} onClick={toggleScreen}>
@@ -1767,10 +1842,17 @@ export default function Room({ room, me, config, back }) {
                 )}
                 {reactOn && (
                     <>
-                        <div className={`oc-reactbar ${reactOpen ? 'open' : ''}`}>
-                            {REACTIONS.map((e) => <button key={e} type="button" onClick={() => { react(e); setReactOpen(false); }} aria-label={`واکنش ${e}`}>{e}</button>)}
+                        <div className="oc-reactbar">
+                            {REACTIONS.map((e) => <button key={e} type="button" onClick={() => react(e)} aria-label={`واکنش ${e}`}>{e}</button>)}
                         </div>
-                        <button type="button" className={`oc-cb oc-only-n ${reactOpen ? 'on' : ''}`} onClick={() => setReactOpen((o) => !o)}>
+                        {reactOpen && (
+                            <Pop onClose={() => setReactOpen(false)}>
+                                <div className="oc-reactbar oc-reactpop" role="menu" aria-label="واکنش‌ها">
+                                    {REACTIONS.map((e) => <button key={e} type="button" onClick={() => { react(e); setReactOpen(false); }} aria-label={`واکنش ${e}`}>{e}</button>)}
+                                </div>
+                            </Pop>
+                        )}
+                        <button type="button" className={`oc-cb oc-only-n ${reactOpen ? 'on' : ''}`} onClick={() => { const o = !reactOpen; closeMenus(); setReactOpen(o); }}>
                             <span>😀</span><small>واکنش</small>
                         </button>
                     </>
@@ -1784,16 +1866,17 @@ export default function Room({ room, me, config, back }) {
                     </button>
                 )}
                 {isMod && (
-                    <button type="button" className="oc-cb" onClick={() => setMore((m) => !m)}>
+                    <button type="button" className={`oc-cb ${more ? 'on' : ''}`} onClick={() => { const o = !more; closeMenus(); setMore(o); }}>
                         <span>⚙️</span><small>ابزارها</small>
                     </button>
                 )}
                 {isHost && (
-                    <button type="button" className={`oc-cb oc-cb-layout ${layoutOpen ? 'on' : ''}`} onClick={() => setLayoutOpen((o) => !o)} title="بچه‌ها چه چیزی را ببینند">
+                    <button type="button" className={`oc-cb oc-cb-layout ${layoutOpen ? 'on' : ''}`} onClick={() => { const o = !layoutOpen; closeMenus(); setLayoutOpen(o); }} title="بچه‌ها چه چیزی را ببینند">
                         <span>{LAYOUTS.find((l) => l[0] === layout)?.[1]}</span><small>چیدمان</small>
                     </button>
                 )}
                 {isHost && layoutOpen && (
+                    <Pop onClose={() => setLayoutOpen(false)}>
                     <div className="oc-layouts" role="menu" aria-label="چیدمانِ صفحه">
                         <b>بچه‌ها چه ببینند؟</b>
                         {LAYOUTS.filter(([k]) => k !== 'screen' || CAN.share || layout === 'screen').map(([k, ic, t, d]) => (
@@ -1802,6 +1885,7 @@ export default function Room({ room, me, config, back }) {
                             </button>
                         ))}
                     </div>
+                    </Pop>
                 )}
                 <button type="button" className="oc-cb oc-only-m oc-only-land" onClick={() => setSheet(true)}>
                     <span>💬</span><small>گفت‌وگو{unread > 0 ? ` (${fa(unread)})` : ''}</small>
@@ -1809,6 +1893,7 @@ export default function Room({ room, me, config, back }) {
             </nav>
 
             {more && isMod && (
+                <Pop onClose={() => setMore(false)}>
                 <div className="oc-more" role="dialog" aria-label="ابزارهای معلم">
                     <div className="oc-more-h"><b>⚙️ ابزارهای کلاس</b><button type="button" onClick={() => setMore(false)} aria-label="بستن">×</button></div>
                     <div className="oc-more-g">
@@ -1863,6 +1948,7 @@ export default function Room({ room, me, config, back }) {
                     {isHost && !(CAN.share && CAN.film && CAN.rec) && <small className="oc-note">📱 روی این دستگاه {[!CAN.share && 'اشتراکِ صفحه', !CAN.film && 'پخشِ فیلم', !CAN.rec && 'ضبط'].filter(Boolean).join('، ')} پشتیبانی نمی‌شود؛ برای این‌ها از کروم یا اج روی رایانه واردِ کلاس شوید.</small>}
                     <small className="oc-note">{media === 'livekit' ? 'حالتِ سرورِ رسانه: مناسبِ کلاس‌های بزرگ.' : `حالتِ داخلی: صدای شما برای ${fa(link.connected)} نفر فرستاده می‌شود؛ کیفیتِ تصویر خودکار با تعدادِ نفرات تنظیم می‌شود.`}</small>
                 </div>
+                </Pop>
             )}
 
             {endOpen && (
