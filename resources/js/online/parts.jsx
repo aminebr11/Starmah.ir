@@ -227,7 +227,7 @@ const clock = (ms) => { try { return ms ? new Date(ms).toLocaleTimeString('fa-IR
  * فهرستِ نفرات: جستجو؛ «دسترسی‌دارها» بالای فهرست (تا برای قطعِ دسترسی دنبالِ اسم نگردی)؛
  * بقیه به ترتیبِ زمانِ ورود. کارتِ «دستِ بالا» همان‌جا دکمه‌ی صحبت/دوربین/تخته دارد.
  */
-export function People({ people, me, isMod, isHost, tiles, onPerm, onStar, onKick, onSpot, spotlight, onAll, speaking = [], msOf = () => '', openMics = false, onCam, onLower }) {
+export function People({ people, me, isMod, isHost, tiles, onPerm, onStar, onKick, onSpot, spotlight, onAll, speaking = [], msOf = () => '', openMics = false, onCam, onLower, handsOn = true }) {
     const [q, setQ] = useState('');
     const [newest, setNewest] = useState(false);
     const online = people.filter((p) => p.online);
@@ -295,6 +295,7 @@ export function People({ people, me, isMod, isHost, tiles, onPerm, onStar, onKic
             {isMod && (
                 <div className="oc-pp-acts">
                     <button type="button" onClick={() => onAll('lower_hands')}>✋ پایین آوردنِ دست‌ها</button>
+                    <button type="button" className={handsOn ? '' : 'off'} onClick={() => onAll('hands', !handsOn)}>{handsOn ? '🔒 قفلِ دست بالا' : '🔓 باز کردنِ دست بالا'}</button>
                     <button type="button" onClick={() => onAll('mute_all')}>🔇 بی‌صدا کردنِ همه</button>
                     <button type="button" onClick={() => onAll('open_mics', true)}>🎤 باز کردنِ میکِ همه</button>
                 </div>

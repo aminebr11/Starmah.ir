@@ -271,6 +271,66 @@ class OnlineExamTest extends TestCase
         $this->assertNotSame($one, $three);
     }
 
+    /** آزمونِ هم‌گام با ۵۰ دانش‌آموز و کش‌های روشن: نتیجه‌ها درست و بارِ سرور محدود. */
+    public function test_fifty_students_sync_exam_with_caches(): void
+    {
+        [$teacher, $classroom, $student, $other, $room] = $this->live();
+        DB::table('online_schools')->update(['max_participants' => 80]);
+        OnlineAccess::forget();
+        $kids = collect([$student, $other]);
+        for ($i = 2; $i < 50; $i++) {
+            $u = $this->makeUser($teacher->school, Roles::STUDENT);
+            DB::table('classroom_student')->insert(['classroom_id' => $classroom->id, 'student_id' => $u->id]);
+            $this->actingAs($u)->postJson(route('online.join', $room))->assertOk();
+            $kids->push($u);
+        }
+        config(['cache.online_reuse' => 0.8, 'cache.stores.array.serialize' => true]);
+        \Illuminate\Support\Facades\Cache::forgetDriver('array');
+
+        $this->actingAs($teacher)->postJson(route('online.exam.start', $room), ['mode' => 'sync', 'questions' => $this->questions(), 'seconds' => 10])->assertOk();
+        $this->travelMs(3500);
+        foreach ($kids as $i => $k) {
+            $e = $this->exam($room, $k);
+            $this->assertSame('question', $e['phase']);
+            $this->assertSame('۲+۳ چند می‌شود؟', $e['q']['prompt']);      // سؤال از کش (داده‌ی ساده) درست ساخته شده
+            $this->actingAs($k)->postJson(route('online.exam.answer', $room), ['k' => 0, 'value' => $i % 2 ? '۴' : '۵'])->assertOk();
+        }
+        // نمایشِ جواب: شمارش برای همه یک بار حساب می‌شود
+        $this->travelMs(10000);
+        $reads = 0;
+        DB::listen(function ($q) use (&$reads) {
+            if (preg_match('/select "progress" from "smart_exam_attempts" where "online_exam_id" = \?$/', $q->sql)) {
+                $reads++;
+            }
+        });
+        foreach ($kids as $k) {
+            $this->assertSame(['۵' => 25, '۴' => 25], $this->exam($room, $k)['reveal']['counts']);
+        }
+        $this->assertLessThanOrEqual(1, $reads);
+        $this->assertSame(50, $this->exam($room, $teacher)['q']['answered']);
+
+        // پایان: هر نفر نتیجه‌ی خودش، معلم خلاصه‌ی ۵۰ نفر
+        $this->actingAs($teacher)->postJson(route('online.exam.control', $room), ['action' => 'end'])->assertOk();
+        // اولین همگام‌سازی‌ها: نمره‌ی خودشان، بی‌رتبه‌ی ناقص (تصحیح پخش شده)
+        $first = $this->exam($room, $kids[0])['result'];
+        $this->assertSame(1, $first['score']);
+        $this->assertSame('pending', $first['ranking']);
+        $this->assertArrayNotHasKey('place', $first);
+        foreach ($kids as $k) {
+            $this->exam($room, $k);
+        }
+        foreach ($kids as $i => $k) {
+            $r = $this->exam($room, $k)['result'];
+            $this->assertSame($i % 2 ? 0 : 1, $r['score']);
+            $this->assertSame(50, $r['of']);
+        }
+        $m = $this->exam($room, $teacher);
+        $this->assertSame(50, $m['summary']['count']);
+        $this->assertSame(0, $m['summary']['wait']);
+        $this->actingAs($teacher)->postJson(route('online.exam.control', $room), ['action' => 'close'])->assertOk();
+        $this->assertNull($this->exam($room, $student));
+    }
+
     /** تصحیحِ نیمه‌کاره یا خراب کلاس را قفل نمی‌کند. */
     public function test_broken_or_interrupted_grading_never_locks_the_class(): void
     {

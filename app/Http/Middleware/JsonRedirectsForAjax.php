@@ -37,10 +37,16 @@ class JsonRedirectsForAjax
             default => null,
         } ?: session('toast');
 
-        return response()->json([
+        $json = response()->json([
             'ok' => false, 'mode' => 'redirect', 'questions' => [],
             'redirect' => $path,
             'message' => $flash ? $msg . ' (' . $flash . ')' : $msg,
         ], 200);
+        // کوکی‌های پاسخِ اصلی (نشستِ تازه بعد از ورود، توکنِ CSRF) نباید گم شوند
+        foreach ($response->headers->getCookies() as $cookie) {
+            $json->headers->setCookie($cookie);
+        }
+
+        return $json;
     }
 }

@@ -93,6 +93,7 @@ export function ExamStage({ ex, skew, onAnswer, onTick, onClose }) {
                         <div className="oc-ex-score"><b>{fa(r.score)}</b> از {fa(r.max)}</div>
                         <div className="oc-ex-msg">{pct >= 90 ? '🎉 عالی بود! آفرین!' : pct >= 60 ? '👏 خیلی خوب!' : pct >= 30 ? '💪 خوب بود؛ دفعه‌ی بعد بهتر!' : '🌱 تمرین کن، دفعه‌ی بعد بهتر می‌شود!'}</div>
                         {r.pending && <div className="oc-ex-note">✍️ سؤالِ تشریحی را معلم تصحیح می‌کند.</div>}
+                        {r.ranking === 'pending' && <div className="oc-ex-note">⏳ رتبه‌ها چند لحظه دیگر…</div>}
                         {r.of > 1 && <div className="oc-ex-place">رتبه‌ی تو: <b>{fa(r.place)}</b> از {fa(r.of)}</div>}
                         {r.top?.length > 0 && (
                             <ol className="oc-ex-top">

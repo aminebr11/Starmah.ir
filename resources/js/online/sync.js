@@ -37,8 +37,9 @@ export default class RoomSync {
         if (this.running && !this.busy) { clearTimeout(this.timer); this.timer = setTimeout(() => this.tick(), 120); }
     }
 
-    /** همین حالا همگام شو. */
+    /** همین حالا همگام شو (بعد از کارِ خودِ کاربر: آخرین وضعیت را بخواه، نه نسخه‌ی کمی قدیمی‌ترِ مشترک). */
     now() {
+        this.fresh = true;
         if (this.running && !this.busy) { clearTimeout(this.timer); this.tick(); }
     }
 
@@ -46,7 +47,8 @@ export default class RoomSync {
         if (!this.running) return;
         this.busy = true;
         try {
-            const { data } = await axios.post(this.url, { v: this.v, msg: this.msg, ms: this.ms }, { timeout: 15000 });
+            const f = this.fresh; this.fresh = false;
+            const { data } = await axios.post(this.url, { v: this.v, msg: this.msg, ms: this.ms, ...(f ? { f: 1 } : {}) }, { timeout: 15000 });
             this.fails = 0;
             if (data.v) this.v = data.v;
             const msgs = data.state?.messages;

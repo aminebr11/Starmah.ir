@@ -105,6 +105,10 @@ class OnlineClassService
      */
     public function sync(OnlineRoom $room, OnlineParticipant $p, array $in): array
     {
+        // کاربرِ همین درخواست (برای آزمون) دوباره از پایگاه‌داده خوانده نشود
+        if (! $p->relationLoaded('user') && auth()->id() === (int) $p->user_id) {
+            $p->setRelation('user', auth()->user());
+        }
         $this->touch($p);
         if ($p->role === 'host') {
             if (! $room->host_seen_at || $room->host_seen_at->lt(now()->subSeconds(15))) {
@@ -119,7 +123,9 @@ class OnlineClassService
         }
 
         // پیام‌های اتصالِ WebRTC برای من — تحویل و پاک
-        $sig = DB::table('online_signals')->where('room_id', $room->id)->where('to_id', $p->user_id)->orderBy('id')->limit(60)->get();
+        // پیام‌های اتصالِ مستقیم فقط در حالتِ داخلی (mesh)؛ با LiveKit این جدول خالی است
+        $sig = $room->media === 'livekit' ? collect()
+            : DB::table('online_signals')->where('room_id', $room->id)->where('to_id', $p->user_id)->orderBy('id')->limit(60)->get();
         if ($sig->isNotEmpty()) {
             DB::table('online_signals')->whereIn('id', $sig->pluck('id'))->delete();
         }
@@ -133,11 +139,75 @@ class OnlineClassService
             // آزمونِ کلاسی: در هر دور (زمان‌بندیِ سؤال‌ها به زمان بستگی دارد، نه به نسخه‌ی کلاس)
             'exam' => $room->opt('exam') ? rescue(fn () => app(OnlineExamService::class)->payload($room, $p), null, true) : null,
         ];
-        if ((int) ($in['v'] ?? 0) !== (int) $room->version) {
-            $out['state'] = $this->state($room, $p, (int) ($in['msg'] ?? 0));
+        $cv = (int) ($in['v'] ?? 0);
+        if ($cv !== (int) $room->version) {
+            // f: همگام‌سازیِ فوری بعد از کارِ خودِ کاربر — همان لحظه آخرین وضعیت را می‌خواهد
+            [$ver, $shared] = $this->sharedFor($room, in_array($p->role, ['host', 'observer'], true), $cv, ! empty($in['f']));
+            $out['v'] = $ver;
+            if ($shared !== null) {
+                $out['state'] = $this->personal($shared, $p, (int) ($in['msg'] ?? 0));
+            }
         }
 
         return $out;
+    }
+
+    /**
+     * بخشِ مشترکِ وضعیتِ کلاس، یک بار برای همه (نه یک بار برای هر نفر).
+     *
+     * در کلاسِ ۵۰ نفره هر دست بالا/پیام/پاسخ نسخه‌ی کلاس را عوض می‌کند و قبلاً هر نفر در همگام‌سازیِ
+     * بعدی کلِ وضعیت را خودش از پایگاه‌داده می‌ساخت (۵۰ × ۷ کوئری). حالا:
+     * - همان نسخه‌ای که ساخته شده به همه داده می‌شود؛
+     * - اگر نسخه پشتِ سرِ هم عوض می‌شود، کسی که عقب‌تر است تا cache.online_reuse ثانیه همان آخرین ساخته‌شده را
+     *   (که از داده‌ی خودش تازه‌تر است) می‌گیرد و در دورِ بعد به آخرین نسخه می‌رسد.
+     *
+     * @return array{0:int,1:?array}  [نسخه‌ای که به کاربر گفته می‌شود، وضعیت (یا null یعنی فعلاً چیزِ تازه‌تری نیست)]
+     */
+    private function sharedFor(OnlineRoom $room, bool $mod, int $clientV, bool $fresh = false): array
+    {
+        $cur = (int) $room->version;
+        $key = 'oc:st:' . $room->id . ':' . ($mod ? 'm' : 'k');
+        $store = self::cache();
+        $c = $store ? rescue(fn () => $store->get($key), null, false) : null;
+        if (is_array($c) && isset($c['v'], $c['s'], $c['at'])) {
+            if ((int) $c['v'] >= $cur) {
+                return [(int) $c['v'], $c['s']];
+            }
+            if (! $fresh && (int) $c['v'] > $clientV && microtime(true) - (float) $c['at'] < (float) config('cache.online_reuse', 0.8)) {
+                return [(int) $c['v'], $c['s']];
+            }
+        }
+        $shared = $this->sharedState($room, $mod);
+        if ($store) {
+            rescue(function () use ($store, $key, $cur, $shared) {
+                $now = $store->get($key);
+                if (! is_array($now) || (int) ($now['v'] ?? 0) <= $cur) {
+                    $store->put($key, ['v' => $cur, 'at' => microtime(true), 's' => $shared], 120);
+                }
+            }, null, false);
+        }
+
+        return [$cur, $shared];
+    }
+
+    /** کشِ سبکِ کلاسِ آنلاین (فایل، یا همان کشِ اصلی اگر redis/array است). */
+    public static function cache(): ?\Illuminate\Contracts\Cache\Repository
+    {
+        return rescue(fn () => \Illuminate\Support\Facades\Cache::store(config('cache.online') ?: null), null, false);
+    }
+
+    /** وضعیتِ مشترک + آنچه فقط مالِ همین نفر است (پیام‌های تازه برای او، پاسخِ خودش به سؤال). */
+    private function personal(array $s, OnlineParticipant $me, int $sinceMsg): array
+    {
+        if ($sinceMsg > 0) {
+            $s['messages'] = array_values(array_filter($s['messages'], fn ($m) => $m['id'] > $sinceMsg));
+        }
+        if (! empty($s['poll'])) {
+            $c = DB::table('online_poll_answers')->where('poll_id', $s['poll']['id'])->where('user_id', $me->user_id)->value('choice');
+            $s['poll']['mine'] = $c === null ? null : (int) $c;
+        }
+
+        return $s;
     }
 
     public function me(OnlineParticipant $p): array
@@ -149,10 +219,15 @@ class OnlineClassService
     /** وضعیتِ کاملِ کلاس برای یک نفر. */
     public function state(OnlineRoom $room, OnlineParticipant $me, int $sinceMsg = 0): array
     {
-        $people = OnlineParticipant::with('user:id,name')->where('room_id', $room->id)->where('kicked', false)->get();
-        $host = in_array($me->role, ['host', 'observer'], true);
+        return $this->personal($this->sharedState($room, in_array($me->role, ['host', 'observer'], true)), $me, $sinceMsg);
+    }
 
-        $msgs = OnlineMessage::with('user:id,name')->where('room_id', $room->id)->where('id', '>', $sinceMsg)->where('hidden', false)
+    /** وضعیتِ کلاس بدونِ بخش‌های شخصی (برای همه‌ی دانش‌آموزان یکی؛ برای معلم/ناظر یکی). */
+    public function sharedState(OnlineRoom $room, bool $host): array
+    {
+        $people = OnlineParticipant::with('user:id,name')->where('room_id', $room->id)->where('kicked', false)->get();
+
+        $msgs = OnlineMessage::with('user:id,name')->where('room_id', $room->id)->where('hidden', false)
             ->orderByDesc('id')->limit(80)->get()->reverse()->values();
         $hidden = OnlineMessage::where('room_id', $room->id)->where('hidden', true)->orderByDesc('id')->limit(100)->pluck('id');
 
@@ -178,6 +253,7 @@ class OnlineClassService
                 'recording' => (bool) $room->opt('recording', false),
                 'book' => $room->opt('book'),
                 'reactions' => (bool) $room->opt('reactions', true),
+                'hands' => $room->opt('hands', true) !== false,
                 'playing' => $room->opt('playing'),
                 'view' => $room->opt('view'),
             ],
@@ -186,13 +262,13 @@ class OnlineClassService
                 'hand' => $x->hand_at?->getTimestampMs(), 'can_speak' => (bool) $x->can_speak, 'can_video' => (bool) $x->can_video,
                 'can_draw' => (bool) $x->can_draw, 'stars' => (int) $x->stars, 'ms' => $x->media_state,
                 'joined' => $x->joined_at?->getTimestampMs(),
-            ])->sortBy([['online', 'desc'], ['role', 'asc'], ['name', 'asc']])->values(),
-            'messages' => $msgs->map(fn ($m) => ['id' => $m->id, 'uid' => (int) $m->user_id, 'name' => $m->user?->name ?? '—',
-                'kind' => $m->kind, 'body' => $m->body, 'at' => $m->created_at?->getTimestampMs()]),
-            'hidden' => $hidden,
-            'poll' => $poll ? $this->pollData($poll, $me, $host) : null,
+            ])->sortBy([['online', 'desc'], ['role', 'asc'], ['name', 'asc']])->values()->all(),
+            'messages' => $msgs->map(fn ($m) => ['id' => (int) $m->id, 'uid' => (int) $m->user_id, 'name' => $m->user?->name ?? '—',
+                'kind' => $m->kind, 'body' => $m->body, 'at' => $m->created_at?->getTimestampMs()])->all(),
+            'hidden' => $hidden->all(),
+            'poll' => $poll ? $this->pollData($poll, null, $host) : null,
             'pages' => $pages->map(fn ($pg) => ['page' => (int) $pg->page, 'bg' => $pg->bg, 'version' => (int) $pg->version])
-                ->concat($this->bookPages($room))->values(),
+                ->concat($this->bookPages($room))->values()->all(),
         ];
     }
 
@@ -214,12 +290,12 @@ class OnlineClassService
         })->all();
     }
 
-    public function pollData(OnlinePoll $poll, OnlineParticipant $me, bool $host): array
+    public function pollData(OnlinePoll $poll, ?OnlineParticipant $me, bool $host): array
     {
         $reveal = $host || $poll->status === 'shown';
 
         return ['id' => $poll->id, 'question' => $poll->question, 'options' => $poll->options, 'status' => $poll->status,
-            'xp' => (int) $poll->xp, 'mine' => $poll->choiceOf((int) $me->user_id),
+            'xp' => (int) $poll->xp, 'mine' => $me ? $poll->choiceOf((int) $me->user_id) : null,
             'counts' => $reveal ? $poll->counts() : null,
             'correct' => $reveal ? ($poll->correct === null ? null : (int) $poll->correct) : null,
             'answered' => (int) DB::table('online_poll_answers')->where('poll_id', $poll->id)->count(),

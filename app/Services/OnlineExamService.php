@@ -42,6 +42,12 @@ class OnlineExamService
         return ['tf' => 15, 'mc' => 20, 'blank' => 30, 'desc' => 90][$type] ?? 20;
     }
 
+    /** کشِ سبکِ کلاس (فایل)، فقط وقتی استفاده‌ی دوباره روشن است (در آزمون‌های خودکار خاموش). */
+    private static function fastCache(): ?\Illuminate\Contracts\Cache\Repository
+    {
+        return (float) config('cache.online_reuse', 0.8) > 0 ? OnlineClassService::cache() : null;
+    }
+
     public static function nowMs(): int
     {
         return (int) now()->getTimestampMs();
@@ -54,7 +60,24 @@ class OnlineExamService
         if (! $id || ! OnlineExam::ready()) {
             return null;
         }
-        $oe = OnlineExam::with('exam.questions')->where('room_id', $room->id)->find($id);
+        $oe = OnlineExam::where('room_id', $room->id)->find($id);
+        if ($oe) {
+            // سؤال‌های آزمونِ در جریان عوض نمی‌شوند: یک بار خوانده و برای همه‌ی همگام‌سازی‌ها نگه داشته می‌شوند
+            // (کش فقط داده‌ی ساده نگه می‌دارد، نه شیء — مدل‌ها از روی ردیف‌ها دوباره ساخته می‌شوند)
+            $store = self::fastCache();
+            $raw = $store ? rescue(fn () => $store->remember('oc:exq:' . $oe->id . ':' . $oe->smart_exam_id, 600, function () use ($oe) {
+                $e = SmartExam::with('questions')->find($oe->smart_exam_id);
+
+                return $e ? ['e' => $e->getAttributes(), 'q' => $e->questions->map(fn ($q) => $q->getAttributes())->all()] : null;
+            }), null, false) : null;
+            if (is_array($raw)) {
+                $exam = (new SmartExam)->newFromBuilder($raw['e']);
+                $exam->setRelation('questions', SmartExamQuestion::hydrate($raw['q']));
+            } else {
+                $exam = SmartExam::with('questions')->find($oe->smart_exam_id);
+            }
+            $oe->setRelation('exam', $exam);
+        }
         if (! $oe || ! $oe->exam) {
             // آزمون (یا آزمونِ هوشمندش) پاک شده: کلاس روی آن گیر نکند
             $room->setOpts(['exam' => null]);
@@ -556,6 +579,11 @@ class OnlineExamService
             return;
         }
         if ($oe->mode === 'free' && $oe->status === 'running' && $now > (int) $oe->started_ms) {
+            // «همه تمام کرده‌اند؟» — برای کلاسِ بزرگ، حداکثر یک بار در ثانیه (نه در همگام‌سازیِ هر نفر)
+            $store = self::fastCache();
+            if ($store && ! rescue(fn () => $store->add('oc:exs:' . $oe->id . ':' . intdiv($now, 1000), 1, 5), true, false)) {
+                return;
+            }
             $rows = SmartExamAttempt::where('online_exam_id', $oe->id)->get(['id', 'progress', 'status']);
             $left = $rows->contains(fn ($a) => $a->status === 'in_progress'
                 && ($this->advance($oe, $a->progress ?? [], $now)['cur'] ?? 0) < count($oe->plan));
@@ -580,7 +608,9 @@ class OnlineExamService
         $this->settle($oe, false);
         if ($oe->status === 'ended') {
             // تصحیحِ پخش‌شده: هر دانش‌آموز تلاشِ خودش را، معلم هر بار چند نفرِ باقی‌مانده را
-            rescue(fn () => $mod ? ($p->role === 'host' ? $this->gradePending($oe, 5) : 0) : $this->gradePending($oe, 1, $user->id), null, true);
+            // (دانش‌آموز: اول مالِ خودش، وگرنه یکی از جامانده‌ها — تا رتبه‌بندی زود کامل شود)
+            rescue(fn () => $mod ? ($p->role === 'host' ? $this->gradePending($oe, 5) : 0)
+                : ($this->gradePending($oe, 1, $user->id) ?: $this->gradePending($oe, 1)), null, true);
         }
         $this->rules = $oe->exam->rules ?? [];
         $now = self::nowMs();
@@ -652,6 +682,15 @@ class OnlineExamService
     /** چند نفر کدام گزینه را زده‌اند (برای نمایشِ نتیجه‌ی هر سؤال). */
     private function counts(OnlineExam $oe, int $i): array
     {
+        // در «نمایشِ جواب» همه‌ی بچه‌ها هم‌زمان می‌پرسند: یک بار در ثانیه حساب می‌شود
+        $store = self::fastCache();
+
+        return $store ? $store->remember('oc:exc:' . $oe->id . ':' . $i . ':' . intdiv(self::nowMs(), 1000), 5, fn () => $this->countsNow($oe, $i))
+            : $this->countsNow($oe, $i);
+    }
+
+    private function countsNow(OnlineExam $oe, int $i): array
+    {
         $out = [];
         foreach (SmartExamAttempt::where('online_exam_id', $oe->id)->pluck('progress') as $pr) {
             $v = $pr['ans'][$i]['v'] ?? ($pr['ans'][(string) $i]['v'] ?? null);
@@ -710,6 +749,11 @@ class OnlineExamService
             // هنوز تصحیح نشده؟ («⏳ در حالِ تصحیح…»)؛ اگر اصلاً شرکت نکرده null
             return SmartExamAttempt::where('online_exam_id', $oe->id)->where('student_id', $user->id)->whereIn('status', ['in_progress', 'grading'])->exists()
                 ? ['grading' => true] : null;
+        }
+
+        if ((int) ($f['wait'] ?? 0) > 0) {
+            // هنوز برگه‌ی چند نفر تصحیح نشده: نمره‌ی خودش آری، رتبه‌ی ناقص نه
+            return $rank[$at] + ['ranking' => 'pending'];
         }
 
         return $rank[$at] + ['place' => $at + 1, 'of' => $rank->count(),

@@ -593,7 +593,7 @@ export default function Room({ room, me, config, back }) {
             if (!isMod && !d.me.can_speak && localRef.current.mic && !closing.current.mic) {
                 closing.current.mic = true;
                 toggleMic(false).finally(() => { closing.current.mic = false; });
-                toast(prev?.can_speak ? '🎤 معلم میکروفونت را بست.' : '🎤 میکروفون بسته شد؛ برای صحبت دست بالا کن.', 'info');
+                toast(prev?.can_speak ? '🎤 معلم میکروفونت را بست.' : stRef.current?.settings?.hands === false ? '🎤 میکروفون بسته شد.' : '🎤 میکروفون بسته شد؛ برای صحبت دست بالا کن.', 'info');
             }
             if (!isMod && !d.me.can_video && localRef.current.cam && !closing.current.cam) {
                 closing.current.cam = true;
@@ -606,6 +606,10 @@ export default function Room({ room, me, config, back }) {
         for (const s of d.signals || []) tr.current?.handleSignal(s);
         if (d.state) {
             const s = d.state;
+            const prevS = stRef.current;
+            if (!isMod && prevS && (prevS.settings?.hands !== false) !== (s.settings?.hands !== false)) {
+                toast(s.settings?.hands === false ? '🔒 معلم فعلاً «دست بالا» را بسته است.' : '✋ حالا دوباره می‌توانی دست بالا کنی.', 'info');
+            }
             stRef.current = s;
             setSt(s);
             if (s.messages?.length) {
@@ -1227,9 +1231,18 @@ export default function Room({ room, me, config, back }) {
         send({ t: 'react', e, name: me.name });
     };
 
-    const chat = (body) => axios.post(R('chat'), { body }).then(() => sync.current?.now()).catch((e) => toast(e?.response?.data?.message || 'پیام فرستاده نشد.'));
+    const chat = (body) => axios.post(R('chat'), { body }).then(({ data }) => {
+        const m = data?.message;
+        if (m) setMsgs((old) => (old.some((x) => x.id === m.id) ? old : [...old, m].sort((a, b) => a.id - b.id).slice(-200)));
+        sync.current?.now();
+    }).catch((e) => toast(e?.response?.data?.message || 'پیام فرستاده نشد.'));
     const hideMsg = (id) => axios.delete(R('chat.hide', id)).then(() => { setMsgs((m) => m.filter((x) => x.id !== id)); sync.current?.now(); }).catch(() => {});
-    const hand = () => axios.post(R('hand'), { up: !mine?.hand }).then(() => { setMine((m) => ({ ...m, hand: !m?.hand })); sync.current?.now(); }).catch(() => {});
+    const handsOn = st?.settings?.hands !== false;
+    const hand = () => {
+        if (!handsOn && !mine?.hand) { toast('🔒 معلم فعلاً «دست بالا» را بسته است.', 'info'); return; }
+        axios.post(R('hand'), { up: !mine?.hand }).then(() => { setMine((m) => ({ ...m, hand: !m?.hand })); sync.current?.now(); })
+            .catch((e) => { if (e?.response?.data?.message) toast(e.response.data.message, 'info'); sync.current?.now(); });
+    };
     const answer = (pollId, choice) => axios.post(R('poll.answer', pollId), { choice }).then(() => sync.current?.now()).catch((e) => toast(e?.response?.data?.message || 'ثبت نشد.'));
     const newPoll = (d) => axios.post(R('poll'), d).then(() => { sync.current?.now(); send({ t: 'sync' }); }).catch(() => toast('سؤال فرستاده نشد.'));
     const closePoll = (id) => axios.post(R('poll.close', id)).then(() => { sync.current?.now(); send({ t: 'sync' }); }).catch(() => {});
@@ -1269,7 +1282,7 @@ export default function Room({ room, me, config, back }) {
     const lowerHand = (uid) => { patchPerson(uid, { hand: null }); return control('lower_hands', null, uid); };
     const allAct = (a, v) => {
         if (a === 'revoke_all') patchPerson(null, { can_speak: false, can_video: false, can_draw: false });
-        if (a === 'lower_hands') patchPerson(null, { hand: null });
+        if (a === 'lower_hands' || (a === 'hands' && !v)) patchPerson(null, { hand: null });
         return control(a, v);
     };
     const star = async (uid) => { const d = await control('star', null, uid); if (d) { showReact('⭐'); toast(d.xp ? `⭐ ستاره داده شد (+${fa(d.xp)} امتیاز)` : '⭐ ستاره داده شد', 'success'); } };
@@ -1531,7 +1544,7 @@ export default function Room({ room, me, config, back }) {
             <div className="oc-side-body">
                 {panel === 'chat' && <Chat msgs={msgs} me={me.id} chatOn={st?.settings?.chat !== false} isMod={isMod} onSend={chat} onHide={hideMsg} />}
                 {panel === 'people' && <People people={people} me={me.id} isMod={isMod} isHost={isHost} tiles={tiles} speaking={speaking} msOf={msOf} onPerm={perm} onStar={star} onKick={kick} onSpot={spot}
-                    spotlight={st?.settings?.spotlight} onAll={allAct} openMics={!!st?.settings?.open_mics} onLower={lowerHand} onCam={isMod ? setViewer : undefined} />}
+                    spotlight={st?.settings?.spotlight} onAll={allAct} openMics={!!st?.settings?.open_mics} handsOn={st?.settings?.hands !== false} onLower={lowerHand} onCam={isMod ? setViewer : undefined} />}
                 {panel === 'poll' && isMod && (
                     <Suspense fallback={<div className="oc-empty">…</div>}>
                         <ErrorBoundary name="exam-host" fallback={examOops}>
@@ -1747,8 +1760,9 @@ export default function Room({ room, me, config, back }) {
                         </label>
                     ))}
                 {!isMod && (
-                    <button type="button" className={`oc-cb hand ${mine?.hand ? 'on' : ''}`} onClick={hand}>
-                        <span>✋</span><small>{mine?.hand ? 'پایین بیاور' : 'دست بالا'}</small>
+                    <button type="button" className={`oc-cb hand ${mine?.hand ? 'on' : ''} ${!handsOn && !mine?.hand ? 'locked' : ''}`} onClick={hand}
+                        aria-disabled={!handsOn && !mine?.hand} title={handsOn ? 'دست بالا' : 'معلم «دست بالا» را بسته است'}>
+                        <span>{!handsOn && !mine?.hand ? '🔒' : '✋'}</span><small>{mine?.hand ? 'پایین بیاور' : handsOn ? 'دست بالا' : 'دست بسته'}</small>
                     </button>
                 )}
                 {reactOn && (
@@ -1824,7 +1838,9 @@ export default function Room({ room, me, config, back }) {
                             <button type="button" onClick={() => control('chat', !(st?.settings?.chat !== false))}>{st?.settings?.chat !== false ? '🔒 بستنِ گفت‌وگو' : '💬 باز کردنِ گفت‌وگو'}</button>
                             <button type="button" onClick={() => control('lock', !st?.settings?.locked)}>{st?.settings?.locked ? '🔓 باز کردنِ در' : '🔐 قفلِ ورودِ تازه'}</button>
                             <button type="button" onClick={() => control('mute_all')}>🔇 بی‌صدا کردنِ همه</button>
-                            <button type="button" onClick={() => control('lower_hands')}>✋ پایین آوردنِ دست‌ها</button>
+                            <button type="button" onClick={() => allAct('lower_hands')}>✋ پایین آوردنِ دست‌ها</button>
+                            <button type="button" className={st?.settings?.hands === false ? '' : 'on'} onClick={() => allAct('hands', st?.settings?.hands === false)}
+                                title="بچه‌ها بتوانند دست بالا کنند یا نه">{st?.settings?.hands === false ? '🔒 دست بالا: بسته' : '✋ دست بالا: باز'}</button>
                             <button type="button" className={st?.settings?.reactions === false ? '' : 'on'} onClick={() => control('reactions', st?.settings?.reactions === false)}
                                 title="شکلک‌های احساسیِ بچه‌ها (👏❤️😂…)">{st?.settings?.reactions === false ? '😶 شکلکِ بچه‌ها: خاموش' : '😀 شکلکِ بچه‌ها: روشن'}</button>
                             <button type="button" onClick={() => setReport(true)}>📋 گزارشِ حضور</button>

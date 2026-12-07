@@ -619,6 +619,89 @@ class OnlineClassTest extends TestCase
     }
 
     /** جلسه‌ی تازه‌ی همان کلاس با اجازه‌های جلسه‌ی قبل شروع نمی‌شود (میکروفونِ بچه‌ها بسته). */
+    /** «✋ دست بالا» را معلم قفل می‌کند: بالا بردن ۴۲۳، پایین آوردن آزاد، دست‌های بالا پایین می‌آیند. */
+    public function test_teacher_can_lock_hand_raising(): void
+    {
+        [, $teacher, $classroom, $student, , , $room] = $this->live();
+        $other = $this->makeUser($teacher->school, Roles::STUDENT);
+        DB::table('classroom_student')->insert(['classroom_id' => $classroom->id, 'student_id' => $other->id]);
+        $this->actingAs($student)->postJson(route('online.join', $room))->assertOk();
+        $this->actingAs($other)->postJson(route('online.join', $room))->assertOk();
+        $part = fn ($u) => OnlineParticipant::where('room_id', $room->id)->where('user_id', $u->id)->firstOrFail();
+        $state = fn ($u) => $this->actingAs($u)->postJson(route('online.sync', $room), ['v' => 0])->assertOk()->json('state');
+
+        $this->assertTrue($state($student)['settings']['hands']);
+        $this->actingAs($student)->postJson(route('online.hand', $room), ['up' => true])->assertOk();
+        $this->assertNotNull($part($student)->hand_at);
+
+        // دانش‌آموز نمی‌تواند قفل کند
+        $this->actingAs($student)->postJson(route('online.control', $room), ['action' => 'hands', 'value' => false])->assertForbidden();
+        // معلم قفل می‌کند → دستِ بالا پایین می‌آید و دیگر بالا نمی‌رود
+        $this->actingAs($teacher)->postJson(route('online.control', $room), ['action' => 'hands', 'value' => false])->assertOk();
+        $this->assertNull($part($student)->hand_at);
+        $this->assertFalse($state($other)['settings']['hands']);
+        $this->actingAs($other)->postJson(route('online.hand', $room), ['up' => true])->assertStatus(423);
+        $this->assertNull($part($other)->hand_at);
+        $this->actingAs($other)->postJson(route('online.hand', $room), ['up' => false])->assertOk();
+        $this->assertNull(collect($state($teacher)['people'])->firstWhere('id', $other->id)['hand']);
+
+        // باز کردن
+        $this->actingAs($teacher)->postJson(route('online.control', $room), ['action' => 'hands', 'value' => true])->assertOk();
+        $this->assertTrue($state($student)['settings']['hands']);
+        $this->actingAs($other)->postJson(route('online.hand', $room), ['up' => true])->assertOk();
+        $this->assertNotNull(collect($state($teacher)['people'])->firstWhere('id', $other->id)['hand']);
+    }
+
+    /** کلاسِ ۵۰ نفره: وضعیتِ مشترک یک بار ساخته می‌شود، ولی پیام‌ها و پاسخِ هر نفر مالِ خودش است. */
+    public function test_fifty_students_share_one_state_build(): void
+    {
+        [, $teacher, $classroom, $student, , , $room] = $this->live();
+        DB::table('online_schools')->update(['max_participants' => 80]);
+        OnlineAccess::forget();
+        $kids = collect([$student]);
+        for ($i = 1; $i < 50; $i++) {
+            $u = $this->makeUser($teacher->school, Roles::STUDENT);
+            DB::table('classroom_student')->insert(['classroom_id' => $classroom->id, 'student_id' => $u->id]);
+            $kids->push($u);
+        }
+        foreach ($kids as $k) {
+            $this->actingAs($k)->postJson(route('online.join', $room))->assertOk();
+        }
+        // کش روشن و «فقط داده‌ی ساده» (مثلِ کشِ فایل/پایگاه‌داده)
+        config(['cache.online_reuse' => 0.8, 'cache.stores.array.serialize' => true]);
+        \Illuminate\Support\Facades\Cache::forgetDriver('array');
+
+        $old = (int) $room->fresh()->version;
+        $this->actingAs($teacher)->postJson(route('online.chat', $room), ['body' => 'سلام بچه‌ها'])->assertOk()->assertJsonPath('message.body', 'سلام بچه‌ها');
+        $pid = $this->actingAs($teacher)->postJson(route('online.poll', $room), ['question' => '۲+۲؟', 'options' => ['۳', '۴'], 'correct' => 1])->assertOk()->json('id');
+        $this->actingAs($kids[0])->postJson(route('online.poll.answer', [$room, $pid]), ['choice' => 1])->assertOk();
+        $msgId = (int) \App\Models\OnlineMessage::max('id');
+
+        $builds = 0;
+        DB::listen(function ($q) use (&$builds) {
+            if (str_contains($q->sql, 'from "online_participants" where "room_id" = ? and "kicked" = ?')) {
+                $builds++;
+            }
+        });
+        foreach ($kids as $i => $k) {
+            $st = $this->actingAs($k)->postJson(route('online.sync', $room), ['v' => $old, 'msg' => $i === 2 ? $msgId : 0])->assertOk()->json('state');
+            $this->assertNotNull($st, "student $i got no state");
+            $this->assertSame($i === 0 ? 1 : null, $st['poll']['mine']);
+            $this->assertNull($st['poll']['counts']);                 // نتیجه پیش از بستن برای بچه‌ها پنهان
+            $this->assertCount(51, $st['people']);
+            $this->assertSame($i === 2 ? [] : ['سلام بچه‌ها'], collect($st['messages'])->pluck('body')->all());
+        }
+        $this->assertLessThanOrEqual(2, $builds, 'state rebuilt per student');
+        // معلم وضعیتِ جدای خودش را دارد (با شمارشِ پاسخ‌ها)
+        $t = $this->actingAs($teacher)->postJson(route('online.sync', $room), ['v' => $old])->assertOk()->json('state');
+        $this->assertSame([0, 1], $t['poll']['counts']);
+        // همگام‌سازیِ «فوری» بعد از کارِ خودِ کاربر آخرین نسخه را می‌گیرد
+        $this->actingAs($kids[5])->postJson(route('online.hand', $room), ['up' => true])->assertOk();
+        $d = $this->actingAs($kids[5])->postJson(route('online.sync', $room), ['v' => $old, 'f' => 1])->assertOk()->json();
+        $this->assertSame((int) $room->fresh()->version, $d['v']);
+        $this->assertNotNull(collect($d['state']['people'])->firstWhere('id', $kids[5]->id)['hand']);
+    }
+
     public function test_new_session_starts_with_no_student_permissions(): void
     {
         [, $teacher, , $student, , , $room] = $this->live();

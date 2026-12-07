@@ -37,7 +37,7 @@ class RoomController extends Controller
     private function ctx(Request $request, OnlineRoom $room, bool $needJoin = true): array
     {
         abort_unless(OnlineAccess::ready(), 503, 'جدول‌های کلاسِ آنلاین هنوز ساخته نشده‌اند.');
-        $role = OnlineAccess::roleIn($request->user(), $room);
+        $role = $this->roleOf($request->user(), $room);
         abort_unless($role, 403, 'این کلاس برای حسابِ شما نیست.');
         $p = OnlineParticipant::where('room_id', $room->id)->where('user_id', $request->user()->id)->first();
         if ($needJoin) {
@@ -45,6 +45,25 @@ class RoomController extends Controller
         }
 
         return [$role, $p];
+    }
+
+    /**
+     * نقشِ کاربر در کلاس. در کلاسِ بزرگ هر نفر هر ۲ ثانیه همگام می‌شود و این بررسی هر بار سه کوئری
+     * (نقش، دسترسیِ مدرسه، عضویت در کلاس) داشت؛ ۳۰ ثانیه نگه داشته می‌شود. بیرون گذاشتن از کلاس
+     * جداگانه (kicked) و فوری بررسی می‌شود.
+     */
+    private function roleOf(\App\Models\User $user, OnlineRoom $room): ?string
+    {
+        if ((int) $room->teacher_id === (int) $user->id) {
+            return 'host';
+        }
+        $store = (float) config('cache.online_reuse', 0.8) > 0 ? OnlineClassService::cache() : null;
+        if (! $store) {
+            return OnlineAccess::roleIn($user, $room);
+        }
+        $role = rescue(fn () => $store->remember('oc:role:' . $room->id . ':' . $user->id, 30, fn () => OnlineAccess::roleIn($user, $room) ?? ''), null, false);
+
+        return $role === null ? OnlineAccess::roleIn($user, $room) : ($role ?: null);
     }
 
     private function moderator(string $role): bool
@@ -117,7 +136,7 @@ class RoomController extends Controller
         if ($p->kicked) {
             return response()->json(['kicked' => true, 'status' => 'ended']);
         }
-        $in = $request->validate(['v' => 'nullable|integer', 'msg' => 'nullable|integer', 'ms' => 'nullable|string|max:40']);
+        $in = $request->validate(['v' => 'nullable|integer', 'msg' => 'nullable|integer', 'ms' => 'nullable|string|max:40', 'f' => 'nullable|boolean']);
 
         return response()->json($this->svc->sync($room, $p, $in));
     }
@@ -164,7 +183,9 @@ class RoomController extends Controller
         $m = OnlineMessage::create(['room_id' => $room->id, 'user_id' => $p->user_id, 'body' => $body]);
         $room->bump();
 
-        return response()->json(['id' => $m->id]);
+        // پیامِ خودِ فرستنده بی‌درنگ در صفحه‌اش (منتظرِ همگام‌سازیِ بعدی نمی‌ماند)
+        return response()->json(['id' => $m->id, 'message' => ['id' => (int) $m->id, 'uid' => (int) $p->user_id, 'name' => $request->user()->name,
+            'kind' => $m->kind, 'body' => $m->body, 'at' => $m->created_at?->getTimestampMs()]]);
     }
 
     public function hideMessage(Request $request, OnlineRoom $room, OnlineMessage $message): JsonResponse
@@ -180,8 +201,10 @@ class RoomController extends Controller
 
     public function hand(Request $request, OnlineRoom $room): JsonResponse
     {
-        [, $p] = $this->ctx($request, $room);
+        [$role, $p] = $this->ctx($request, $room);
         $up = $request->boolean('up');
+        // معلم «دست بالا» را بسته: بالا بردن نه، ولی پایین آوردن همیشه آزاد است
+        abort_if($up && $role === 'student' && $room->opt('hands', true) === false, 423, '✋ معلم فعلاً دست بالا بردن را بسته است.');
         $p->forceFill(['hand_at' => $up ? now() : null])->save();
         $room->bump();
 
@@ -196,7 +219,7 @@ class RoomController extends Controller
         [$role, $me] = $this->ctx($request, $room);
         abort_unless($this->moderator($role), 403);
         $data = $request->validate([
-            'action' => 'required|in:perm,mute_all,revoke_all,lower_hands,chat,lock,timer,star,stage,page,kick,spotlight,announce,recording,open_mics,kidview,layout,book_close,reactions,playing,view,end',
+            'action' => 'required|in:perm,mute_all,revoke_all,lower_hands,hands,chat,lock,timer,star,stage,page,kick,spotlight,announce,recording,open_mics,kidview,layout,book_close,reactions,playing,view,end',
             'user' => 'nullable|integer', 'perm' => 'nullable|in:can_speak,can_video,can_draw,all', 'value' => 'nullable', 'keep_hand' => 'nullable|boolean',
         ]);
         $target = isset($data['user']) ? OnlineParticipant::where('room_id', $room->id)->where('user_id', $data['user'])->first() : null;
@@ -234,6 +257,14 @@ class RoomController extends Controller
                 // همه، یا فقط یک نفر (دکمه‌ی ✓ روی کارتِ «دستِ بالا»)
                 OnlineParticipant::where('room_id', $room->id)->when($target, fn ($q) => $q->where('user_id', $target->user_id))->update(['hand_at' => null]);
                 $room->bump();
+                break;
+            case 'hands':
+                // قفل/بازِ «✋ دست بالا»؛ با قفل، دست‌های بالا هم پایین می‌آیند
+                $on = filter_var($value, FILTER_VALIDATE_BOOLEAN);
+                if (! $on) {
+                    OnlineParticipant::where('room_id', $room->id)->whereNotNull('hand_at')->update(['hand_at' => null]);
+                }
+                $room->setOpts(['hands' => $on]);
                 break;
             case 'chat':
                 $room->setOpts(['chat' => filter_var($value, FILTER_VALIDATE_BOOLEAN)]);

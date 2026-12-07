@@ -18,6 +18,18 @@ return [
     'default' => env('CACHE_STORE', 'database'),
 
     /*
+    | شمارنده‌های محدودیتِ درخواست و داده‌ی پرتکرارِ کلاسِ آنلاین روی فایل (نه پایگاه‌داده):
+    | با کشِ «database» هر درخواستِ کلاس چند کوئریِ اضافه فقط برای شمارش داشت و کلاسِ ۵۰ نفره
+    | روی هاستِ اشتراکی سنگین می‌شد. اگر کشِ اصلی redis/memcached/array است، همان استفاده می‌شود.
+    */
+    'limiter' => env('CACHE_LIMITER', env('CACHE_STORE', 'database') === 'database' ? 'file' : env('CACHE_STORE')),
+
+    'online' => env('ONLINE_CACHE_STORE', env('CACHE_STORE', 'database') === 'database' ? 'file' : env('CACHE_STORE')),
+
+    // چند ثانیه وضعیتِ ساخته‌شده‌ی کلاس برای بقیه دوباره استفاده شود (۰ = خاموش)
+    'online_reuse' => (float) env('ONLINE_STATE_REUSE', 0.8),
+
+    /*
     |--------------------------------------------------------------------------
     | Cache Stores
     |--------------------------------------------------------------------------
