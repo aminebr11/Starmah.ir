@@ -186,7 +186,7 @@ class OnlineExamService
         if ($exam) {
             $exam->update($data);
         } else {
-            $exam = SmartExam::create($data + ['school_id' => $room->school_id ?: $teacher->school_id, 'teacher_id' => $teacher->id,
+            $exam = SmartExam::create($data + ['school_id' => $room->school_id ?: (\App\Support\OnlineSpaces::examSchool($room) ?? $teacher->school_id), 'teacher_id' => $teacher->id,
                 'kind' => 'class', 'status' => 'draft']);
         }
         app(TeacherExams::class)->syncQuestions($exam, $qs);

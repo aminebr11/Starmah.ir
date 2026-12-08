@@ -35,7 +35,10 @@ class SchoolApprovalController extends Controller
                     'id' => $s->id, 'name' => $s->name, 'city' => $s->city,
                     'plan' => $s->planModel?->name ?? $s->plan, 'plan_id' => $s->plan_id, 'status' => $s->status,
                     'users' => $s->users_count, 'classrooms' => $s->classrooms_count,
-                    'expires' => $s->subscription_ends_at?->format('Y/m/d'),
+                    // شمسی و عددی (۱۴۰۵/۰۹/۱۷) تا مرتب‌سازیِ ستون هم درست بماند
+                    'expires' => $s->subscription_ends_at
+                        ? vsprintf('%04d/%02d/%02d', \App\Support\Jalali::fromGregorian((int) $s->subscription_ends_at->format('Y'), (int) $s->subscription_ends_at->format('n'), (int) $s->subscription_ends_at->format('j')))
+                        : null,
                 ]),
         ]);
     }

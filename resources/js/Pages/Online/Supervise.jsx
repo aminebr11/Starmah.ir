@@ -69,7 +69,7 @@ export default function Supervise({ school, classes = [], alerts = [], onlineOn 
                         </div>
                         <div className={`sv-today ${c.today.recorded ? '' : 'none'}`}>
                             {c.today.recorded
-                                ? <>✅ حضورِ امروز: {fa(c.today.present)} حاضر · {fa(c.today.absent)} غایب{c.today.late ? ` · ${fa(c.today.late)} تأخیر` : ''}</>
+                                ? <>✅ حضورِ امروز: {fa(c.today.present)} حاضر، {fa(c.today.absent)} غایب{c.today.late ? `، ${fa(c.today.late)} تأخیر` : ''}</>
                                 : <>⏳ حضور و غیابِ امروز هنوز ثبت نشده.</>}
                             {c.inactive_count > 0 && <div style={{ marginTop: 4 }}>😴 {fa(c.inactive_count)} نفر بیش از ۱۰ روز فعالیتی نداشته‌اند.</div>}
                         </div>

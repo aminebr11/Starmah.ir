@@ -31,6 +31,9 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('admin/online/spaces')->
     Route::post('/{space}/extend', [SpaceAdminController::class, 'extend'])->name('.extend');
     Route::post('/{space}/capacity', [SpaceAdminController::class, 'capacity'])->name('.capacity');
     Route::post('/{space}/password', [SpaceAdminController::class, 'password'])->name('.password');
+    Route::get('/{space}/report', [SpaceAdminController::class, 'report'])->name('.report');
+    Route::post('/{space}/start', [SpaceAdminController::class, 'start'])->name('.start');
+    Route::post('/{space}/exam', [SpaceAdminController::class, 'exam'])->name('.exam');
     Route::delete('/{space}', [SpaceAdminController::class, 'destroy'])->name('.destroy');
 });
 
@@ -45,6 +48,7 @@ Route::prefix('c/{code}')->where(['code' => '[A-Za-z0-9]{4,16}'])->name('space.'
     Route::post('/leave', [SpaceController::class, 'leave'])->name('leave');
     Route::middleware('auth')->group(function () {
         Route::post('/start', [SpaceController::class, 'start'])->name('start');
+        Route::get('/report', [SpaceController::class, 'report'])->name('report');
         Route::post('/password', [SpaceController::class, 'password'])->middleware('throttle:10,1')->name('password');
     });
 });
@@ -114,6 +118,8 @@ Route::middleware(['auth'])->prefix('online/{room}')->name('online.')->group(fun
     Route::get('/recording', [RoomController::class, 'recording'])->name('recording');
     Route::get('/token', [RoomController::class, 'token'])->name('token');
     Route::get('/report', [RoomController::class, 'report'])->name('report');
+    Route::get('/print', [RoomController::class, 'printReport'])->name('print');
+    Route::post('/takeover', [RoomController::class, 'takeover'])->middleware('throttle:online-act')->name('takeover');
     Route::get('/activity', [RoomController::class, 'activity'])->name('activity');
     Route::post('/nudge', [RoomController::class, 'nudge'])->middleware('throttle:online-act')->name('nudge');
     Route::post('/nudge/seen', [RoomController::class, 'nudgeSeen'])->name('nudge.seen');

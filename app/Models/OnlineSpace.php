@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Schema;
 class OnlineSpace extends Model
 {
     protected $fillable = ['code', 'track', 'title', 'name', 'phone', 'email', 'org', 'note', 'capacity_req', 'capacity', 'days_req',
-        'starts_on', 'expires_at', 'status', 'host_id', 'room_id', 'reviewed_by', 'admin_note', 'ip'];
+        'starts_on', 'expires_at', 'status', 'host_id', 'room_id', 'reviewed_by', 'admin_note', 'ip', 'exam_school_id'];
 
     protected $casts = ['starts_on' => 'date', 'expires_at' => 'datetime'];
 
@@ -27,6 +27,14 @@ class OnlineSpace extends Model
     public static function ready(): bool
     {
         return self::$ready ??= rescue(fn () => Schema::hasTable('online_spaces') && Schema::hasColumn('online_rooms', 'space_id'), false, false);
+    }
+
+    private static ?bool $examReady = null;
+
+    /** ستونِ «بانکِ سؤالات برای آزمونِ کلاسی» ساخته شده است؟ */
+    public static function examReady(): bool
+    {
+        return self::$examReady ??= rescue(fn () => Schema::hasColumn('online_spaces', 'exam_school_id'), false, false);
     }
 
     public function host(): BelongsTo { return $this->belongsTo(User::class, 'host_id'); }

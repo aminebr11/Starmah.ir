@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Online;
 use App\Http\Controllers\Controller;
 use App\Models\OnlineRoom;
 use App\Models\OnlineSpace;
+use App\Models\User;
 use App\Models\Setting;
 use App\Support\AdminAlert;
 use App\Support\Jalali;
@@ -88,8 +89,14 @@ class SpaceController extends Controller
             'capacity_req' => (int) $data['capacity'], 'capacity' => (int) $data['capacity'], 'days_req' => (int) $data['days'],
             'starts_on' => $data['starts_on'] ?? null, 'status' => 'pending', 'ip' => $request->ip(),
         ]);
-        AdminAlert::send('online_space', "🎥 درخواستِ کلاسِ آنلاینِ مستقل:\n«{$space->title}» — {$space->name} {$space->phone}\n"
-            . 'ظرفیت ' . $space->capacity_req . ' نفر، ' . (OnlineSpace::DURATIONS[$space->days_req] ?? $space->days_req . ' روز'));
+        // ۱) پیامک به ادمینِ کل  ۲) زنگوله‌ی ادمین (از روی همین ردیف ساخته می‌شود)  ۳) پیامکِ «ثبت شد» به درخواست‌دهنده
+        AdminAlert::send('online_space', "درخواستِ تازه‌ی کلاسِ آنلاینِ مستقل:\n«{$space->title}»\n{$space->name} - {$space->phone}\n"
+            . 'ظرفیت ' . Jalali::fa((string) $space->capacity_req) . ' نفر، ' . (OnlineSpace::DURATIONS[$space->days_req] ?? $space->days_req . ' روز')
+            . "\nبررسی: " . url('/admin/online/spaces'));
+        rescue(fn () => User::whereHas('roles', fn ($q) => $q->where('name', \App\Support\Roles::SUPER_ADMIN))->get()
+            ->each(fn ($u) => \App\Support\Notifications::forget($u)), null, false);
+        OnlineSpaces::sms($space, "{$space->name} عزیز، درخواستِ کلاسِ آنلاینِ «{$space->title}» ارسال شد.\n"
+            . "نتیجه‌ی بررسی از طریقِ پیامکِ کوتاه به شما اعلام خواهد شد.\nکدِ پیگیری: {$space->track}", 'request');
 
         return redirect()->route('space.landing', ['t' => $space->track]);
     }
@@ -161,6 +168,15 @@ class SpaceController extends Controller
         $request->session()->regenerate();
 
         return redirect()->route('space.show', $space->code);
+    }
+
+    /** برگزارکننده: «📊 گزارشِ کلاس» (همه‌ی جلسه‌ها، قابلِ چاپ). */
+    public function report(Request $request, string $code): Response
+    {
+        $space = $this->space($code);
+        abort_unless((int) $request->user()->id === (int) $space->host_id, 403);
+
+        return Inertia::render('Online/SpaceReport', ['r' => OnlineSpaces::report($space), 'back' => route('space.show', $space->code)]);
     }
 
     /** برگزارکننده: «▶ شروعِ کلاس» (یا ادامه‌ی کلاسِ زنده). */
@@ -263,7 +279,7 @@ class SpaceController extends Controller
             ->selectRaw('room_id, count(*) n')->groupBy('room_id')->pluck('n', 'room_id');
 
         return $rooms->map(fn ($r) => [
-            'id' => $r->id, 'live' => $r->live(), 'url' => route('online.room', $r),
+            'id' => $r->id, 'live' => $r->live(), 'url' => route('online.room', $r), 'print' => route('online.print', $r),
             'date' => Jalali::format($r->started_at) . ' ساعت ' . Jalali::fa($r->started_at->format('H:i')),
             'minutes' => (int) round(($r->ended_at ?? now())->diffInSeconds($r->started_at, true) / 60),
             'count' => (int) ($counts[$r->id] ?? 0),

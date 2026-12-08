@@ -122,6 +122,18 @@ class BankAccess
             return SmartQuestionBank::withoutGlobalScopes();
         }
 
+        // برگزارکننده‌ی «کلاسِ آنلاینِ مستقل»: فقط بانکِ مدرسه‌ای که ادمین برای کلاسش باز کرده (+ بانکِ سراسریِ همان مدرسه)
+        if (\App\Support\OnlineSpaces::of($user) !== null) {
+            $sid = \App\Support\OnlineSpaces::examSchoolOf($user);
+
+            return $sid
+                ? SmartQuestionBank::withoutGlobalScopes()->where(function (Builder $q) use ($sid) {
+                    $q->where('school_id', $sid)->whereIn('scope', ['school', 'shared', 'global']);
+                    self::applySharedGlobal($q, $sid);
+                })
+                : SmartQuestionBank::withoutGlobalScopes()->whereRaw('1 = 0');
+        }
+
         if ($user->hasRole(Roles::SCHOOL_ADMIN)) {
             return SmartQuestionBank::withoutGlobalScopes()->where(function (Builder $q) use ($user) {
                 $q->where('school_id', $user->school_id);

@@ -395,6 +395,28 @@ class Notifications
             }
         }
 
+        // ── ۸) ادمینِ کل: درخواستِ تازه‌ی «کلاسِ آنلاینِ مستقل» (تا وقتی بررسی نشده) ──
+        if ($user->hasRole(Roles::SUPER_ADMIN) && \App\Models\OnlineSpace::ready()) {
+            $reqs = \App\Models\OnlineSpace::where('status', 'pending')->where('created_at', '>=', now()->subDays(60))
+                ->latest('id')->limit(20)->get(['id', 'title', 'name', 'capacity_req', 'days_req', 'created_at']);
+            foreach ($reqs as $r) {
+                $items->push([
+                    'id'    => 'os'.$r->id,
+                    'kind'  => 'message',
+                    'group' => 'personal',
+                    'icon'  => '🎥',
+                    'color' => '#7c3aed',
+                    'title' => 'درخواستِ کلاسِ آنلاین: «'.$r->title.'»',
+                    'body'  => $r->name.' · ظرفیتِ '.Jalali::fa((string) $r->capacity_req).' نفر · '
+                        .(\App\Models\OnlineSpace::DURATIONS[$r->days_req] ?? Jalali::fa((string) $r->days_req).' روز').' — برای بررسی کلیک کنید.',
+                    'date'  => Jalali::format($r->created_at, true),
+                    'href'  => '/admin/online/spaces',
+                    'read'  => $isRead('os'.$r->id),
+                    'ts'    => $r->created_at->timestamp,
+                ]);
+            }
+        }
+
         // ردیف‌هایی که کاربر از کارتابلش حذف کرده (هر نوعی: اطلاعیه، انضباطی، پیام، …)
         if (\App\Support\DbSchema::hasTable('notification_hides')) {
             $hidden = DB::table('notification_hides')->where('user_id', $user->id)->pluck('key')->flip();

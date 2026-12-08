@@ -1,13 +1,14 @@
 import { Head, Link, usePage, router } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 import UiSwitch from '@/Components/UiSwitch';
+import '@/../css/space.css';
 
 /** ناوبری عمومی محصول (صفحه‌ی فرود). لینک‌ها به بخش‌های همان صفحه + ورود/ثبت‌نام. */
 export const NAV = [
     { key: 'features', label: 'امکانات', href: '/#features' },
     { key: 'worlds', label: 'دنیاها', href: '/#worlds' },
     { key: 'how', label: 'چطور کار می‌کند', href: '/#how' },
-    { key: 'online', label: 'کلاسِ آنلاین', href: '/online-class' },
+    { key: 'online', label: 'کلاسِ آنلاین', href: '/online-class', badge: 'جدید', icon: '🎥' },
     { key: 'pricing', label: 'قیمت‌ها', href: '/pricing' },
     { key: 'about', label: 'درباره من', href: '/about' },
     { key: 'schools', label: 'برای مدارس', href: '/register/school' },
@@ -42,7 +43,7 @@ export default function WebLayout({ title, active = '', variant = '', children }
                     <nav className={`nav-menu ${open ? 'open' : ''}`}>
                         {NAV.map((m) => (
                             <Link key={m.key} href={m.href} className={active === m.key ? 'active' : ''} onClick={() => setOpen(false)}>
-                                {m.label}
+                                {m.badge ? <span className="nav-new">{m.icon} {m.label}<em>{m.badge}</em></span> : m.label}
                             </Link>
                         ))}
                         {/* روی موبایل دکمه‌های پروفایل و خروج در همین منو هستند تا نوارِ بالا جا شود */}

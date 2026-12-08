@@ -349,7 +349,7 @@ export function People({ people, me, isMod, isHost, tiles, onPerm, onStar, onKic
                     <button type="button" onClick={() => onReadmit?.(p)}>🚪 اجازه‌ی برگشت</button>
                 </div>
             ))}
-            <div className="oc-pp-count">{fa(online.length)} نفر آنلاین · {fa(students.length)} دانش‌آموز</div>
+            <div className="oc-pp-count">{fa(online.length)} نفر آنلاین، {fa(students.length)} دانش‌آموز</div>
             {staff.map((p) => row(p))}
             {access.length > 0 && (
                 <div className="oc-pp-sec access">
@@ -663,6 +663,7 @@ export function ReportModal({ url, onClose, tab: tab0 = 'att' }) {
                             <span>🎓 حاضر: <b>{fa(data.present)}</b> از {fa(data.total)}</span>
                             <span>⏱️ مدت: <b>{fa(data.length)}</b> دقیقه</span>
                             <span>💬 پیام: <b>{fa(data.messages)}</b></span>
+                            {data.print && <a className="oc-rep-print" href={data.print} target="_blank" rel="noreferrer">🖨️ نسخه‌ی چاپی</a>}
                         </div>
                         <div className="oc-rep-tabs" role="tablist">
                             <button type="button" role="tab" aria-selected={tab === 'att'} className={tab === 'att' ? 'on' : ''} onClick={() => setTab('att')}>📋 حضور</button>

@@ -134,6 +134,7 @@ export default function Room({ room, me, config, back }) {
     const [rec, setRec] = useState(null);
     const [skew, setSkew] = useState(0);
     const [exam, setExam] = useState(null);         // آزمونِ کلاسیِ در جریان (از همگام‌سازی)
+    const [examOk, setExamOk] = useState(config.exam ?? !config.space);   // آزمونِ کلاسی (کلاسِ مستقل: فقط با اجازه‌ی ادمین)
     const [examHidden, setExamHidden] = useState(null);
     const [endOpen, setEndOpen] = useState(false);
     const [leaveOpen, setLeaveOpen] = useState(false);
@@ -604,13 +605,39 @@ export default function Room({ room, me, config, back }) {
         setTimeout(() => setReacts((r) => r.filter((x) => x.id !== id)), 2600);
     };
 
+    // ── ادمینِ کل در کلاسِ مستقل: معلم شدن / بازگرداندن ──
+    const takeover = async (back) => {
+        if (!window.confirm(back ? 'کلاس به معلمِ خودش برگردانده شود؟' : 'کلاس را در دست بگیرید؟ شما معلمِ کلاس می‌شوید و معلمِ فعلی کنترل‌های ناظر را خواهد داشت.')) return;
+        try {
+            await axios.post(R('takeover'), { back });
+            try { sessionStorage.setItem('oc-host-changed', String(room.id)); } catch { /* */ }
+            window.location.reload();
+        } catch (e) { toast(e?.response?.data?.message || 'انجام نشد.', 'error'); }
+    };
+    useEffect(() => {
+        try {
+            if (sessionStorage.getItem('oc-host-changed') === String(room.id)) {
+                sessionStorage.removeItem('oc-host-changed');
+                toast(me.role === 'host' ? '👩‍🏫 حالا شما معلمِ کلاس هستید؛ «ورود به کلاس» را بزنید.' : '🔄 معلمِ کلاس عوض شد؛ دوباره «ورود به کلاس» را بزنید.', 'info');
+            }
+        } catch { /* */ }
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
     // ── داده‌ی همگام‌سازی ────────────────────────────────────────────
     const onSync = useCallback((d) => {
         if (d.now) setSkew(d.now - Date.now());
         if (d.kicked) { setPhase('kicked'); cleanup(); return; }
         if (d.status === 'ended') { setPhase('ended'); cleanup(); return; }
         if (d.rejoin || (d.status === 'live' && !mineRef.current && phaseRef.current === 'waiting')) { join(true); return; }
+        // کلاسِ مستقل: معلمِ کلاس عوض شد (ادمین در دست گرفت/برگرداند) → صفحه یک بار تازه شود تا نقش‌ها و اتصال‌ها
+        // (دوربینِ معلم، همگام‌سازیِ تخته) با معلمِ تازه درست شوند
+        if (config.space && d.tid && d.tid !== room.teacher_id) {
+            try { sessionStorage.setItem('oc-host-changed', String(room.id)); } catch { /* */ }
+            window.location.reload();
+            return;
+        }
         if (d.status !== 'live') { setWait(d.starts_ms || null); return; }
+        if ('exok' in d) setExamOk(!!d.exok);
         if ('exam' in d) {
             setExam(d.exam || null);
             // معلم: در طولِ آزمون نظارت تندتر به‌روز شود
@@ -1749,14 +1776,14 @@ export default function Room({ room, me, config, back }) {
             <div className="oc-tabs" role="tablist">
                 <button type="button" className={panel === 'chat' ? 'on' : ''} onClick={() => setPanel('chat')}>💬 گفت‌وگو{unread > 0 && panel !== 'chat' && <i>{fa(unread)}</i>}</button>
                 <button type="button" className={panel === 'people' ? 'on' : ''} onClick={() => setPanel('people')}>👥 نفرات{hands > 0 && <i>✋{fa(hands)}</i>}{knocks > 0 && <i className="knock">🙋{fa(knocks)}</i>}</button>
-                <button type="button" className={panel === 'poll' ? 'on' : ''} onClick={() => setPanel('poll')}>{isMod && !config.space ? '📝 سؤال و آزمون' : '📊 سؤال'}{isMod && exam && exam.phase !== 'end' && <i>●</i>}</button>
+                <button type="button" className={panel === 'poll' ? 'on' : ''} onClick={() => setPanel('poll')}>{isMod && examOk ? '📝 سؤال و آزمون' : '📊 سؤال'}{isMod && exam && exam.phase !== 'end' && <i>●</i>}</button>
                 <button type="button" className="oc-side-x" onClick={() => setSheet(false)} aria-label="بستن">×</button>
             </div>
             <div className="oc-side-body">
                 {panel === 'chat' && <Chat msgs={msgs} me={me.id} chatOn={st?.settings?.chat !== false} isMod={isMod} onSend={chat} onHide={hideMsg} toggle={SW?.chat(true)} />}
                 {panel === 'people' && <People people={people} me={me.id} isMod={isMod} isHost={isHost} tiles={tiles} speaking={speaking} msOf={msOf} onPerm={perm} onStar={star} onKick={kick} onSpot={spot}
                     spotlight={st?.settings?.spotlight} onAll={allAct} openMics={!!st?.settings?.open_mics} toggles={SW && <>{SW.hands(true)}{SW.mics(true)}</>} removed={st?.removed || []} onReadmit={readmit} onLower={lowerHand} onCam={isMod ? setViewer : undefined} onActivity={isMod ? () => setActOpen(true) : undefined} />}
-                {panel === 'poll' && isMod && !config.space && (
+                {panel === 'poll' && isMod && examOk && (
                     <Suspense fallback={<div className="oc-empty">…</div>}>
                         <ErrorBoundary name="exam-host" fallback={examOops}>
                             <ExamHost ex={exam} skew={skew} R={R} isHost={isHost} smartlab={!!config.smartlab} ready={!!config.exam_ready} onChanged={examChanged} />
@@ -1792,6 +1819,9 @@ export default function Room({ room, me, config, back }) {
                     helloAt.current = Date.now(); joinedAt.current = Date.now(); setLink((l) => ({ ...l, state: 'connecting' })); tr.current?.hello();
                 }} title="تلاشِ دوباره">↻</button>}
                 <span className="oc-count">👥 {fa(people.filter((p) => p.online).length)}</span>
+                {config.takeover && (me.role === 'host'
+                    ? (config.takeover.host !== me.id && <button type="button" className="oc-end oc-take" onClick={() => takeover(true)}>↩️ بازگرداندن به معلم</button>)
+                    : <button type="button" className="oc-end oc-take" onClick={() => takeover(false)}>👩‍🏫 در دست گرفتنِ کلاس</button>)}
                 {isMod && <button type="button" className="oc-end" onClick={() => setEndOpen(true)}>⏹ پایانِ کلاس</button>}
             </header>
 

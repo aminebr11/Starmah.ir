@@ -36,7 +36,28 @@ class SpaceAdminController extends Controller
         $sessions = $ready ? OnlineRoom::whereIn('space_id', $spaces->pluck('id'))->whereNotNull('started_at')
             ->selectRaw('space_id, count(*) n')->groupBy('space_id')->pluck('n', 'space_id') : collect();
 
+        // آخرین پیامکِ هر درخواست (موفق/ناموفق + علت) تا اگر نرسید، ادمین ببیند چرا
+        $smsLast = $ready ? \App\Models\SmsMessage::where('kind', 'like', 'space_%')->whereIn('phone', $spaces->pluck('phone')->unique()->values())
+            ->latest('id')->limit(1000)->get(['phone', 'kind', 'status', 'error', 'created_at'])->groupBy('phone')->map->first() : collect();
+        $kinds = ['space_request' => 'ثبتِ درخواست', 'space_credentials' => 'نام کاربری و رمز', 'space_reject' => 'رد'];
+
+        // «بانکِ سؤالات برای آزمونِ کلاسی»: مدرسه‌هایی که بانکِ سؤال دارند (بیشترین سؤال اول)
+        $examReady = $ready && OnlineSpace::examReady();
+        $bank = $examReady ? rescue(fn () => \App\Models\SmartQuestionBank::withoutGlobalScopes()->whereNotNull('school_id')
+            ->selectRaw('school_id, count(*) n')->groupBy('school_id')->pluck('n', 'school_id'), collect(), false) : collect();
+        $schools = $examReady ? \App\Models\School::whereIn('id', $bank->keys()->merge($spaces->pluck('exam_school_id')->filter())->unique()->values())
+            ->get(['id', 'name'])->map(fn ($x) => ['id' => $x->id, 'name' => $x->name, 'n' => (int) ($bank[$x->id] ?? 0)])
+            ->sortByDesc('n')->values() : collect();
+        $schoolName = $schools->pluck('name', 'id');
+
         return Inertia::render('Admin/OnlineSpaces', [
+            'examSchools' => $examReady ? $schools : null,
+            'smsInfo' => [
+                'enabled' => app(SmsService::class)->enabled(),
+                'alert' => (bool) (\App\Support\AdminAlert::settings()['online_space'] ?? true),
+                'adminPhones' => User::whereHas('roles', fn ($q) => $q->where('name', \App\Support\Roles::SUPER_ADMIN))
+                    ->whereNotNull('phone')->where('phone', '!=', '')->count(),
+            ],
             'ready' => $ready,
             // نام کاربری و رمزِ تازه فقط همین یک بار (پس از تأیید یا «رمزِ تازه») نشان داده می‌شود
             'cred' => session('space_cred'),
@@ -53,6 +74,10 @@ class SpaceAdminController extends Controller
                 'link' => $s->link(), 'admin_note' => $s->admin_note,
                 'live' => $s->room_id && isset($live[$s->room_id]) ? (int) $s->room_id : null,
                 'present' => (int) ($present[$s->room_id] ?? 0), 'sessions' => (int) ($sessions[$s->id] ?? 0),
+                'exam_school_id' => $s->exam_school_id ? (int) $s->exam_school_id : null,
+                'exam_school' => $s->exam_school_id ? ($schoolName[$s->exam_school_id] ?? ('#' . $s->exam_school_id)) : null,
+                'sms_last' => ($m = $smsLast[$s->phone] ?? null) ? ['ok' => $m->status === 'sent', 'kind' => $kinds[$m->kind] ?? $m->kind,
+                    'error' => $m->error, 'at' => Jalali::format($m->created_at) . ' ' . Jalali::fa($m->created_at->format('H:i'))] : null,
                 'at' => $s->created_at ? Jalali::format($s->created_at) . ' ' . Jalali::fa($s->created_at->format('H:i')) : '',
             ])->values(),
         ]);
@@ -81,12 +106,14 @@ class SpaceAdminController extends Controller
         $d = $request->validate(['admin_note' => 'nullable|string|max:500', 'sms' => 'nullable|boolean']);
         abort_unless($space->status === 'pending', 422);
         $space->forceFill(['status' => 'rejected', 'reviewed_by' => $request->user()->id, 'admin_note' => $d['admin_note'] ?? null])->save();
-        if ($request->boolean('sms') && app(SmsService::class)->enabled()) {
-            rescue(fn () => app(SmsService::class)->send($space->phone, "درخواستِ کلاسِ آنلاینِ «{$space->title}» فعلاً پذیرفته نشد."
-                . (! empty($d['admin_note']) ? "\n" . $d['admin_note'] : '') . "\nستاره ماه"), null, true);
+        $msg = 'درخواست رد شد.';
+        if ($request->boolean('sms')) {
+            $r = OnlineSpaces::sms($space, "{$space->name} عزیز، درخواستِ کلاسِ آنلاینِ «{$space->title}» فعلاً پذیرفته نشد."
+                . (! empty($d['admin_note']) ? "\n" . $d['admin_note'] : ''), 'reject');
+            $msg .= $r['ok'] ? ' پیامک فرستاده شد.' : ' پیامک فرستاده نشد: ' . $r['message'];
         }
 
-        return back()->with('toast', 'درخواست رد شد.');
+        return back()->with('toast', $msg);
     }
 
     /** فعال ⇄ غیرفعال. غیرفعال شدن کلاسِ زنده را می‌بندد. */
@@ -116,6 +143,22 @@ class SpaceAdminController extends Controller
         $space->forceFill(['capacity' => $c])->save();
 
         return back()->with('toast', '👥 ظرفیت: ' . Jalali::fa($c) . ' نفر');
+    }
+
+    /** «📝 آزمونِ کلاسی با بانکِ سؤالات»: باز کردن (با انتخابِ بانکِ یک مدرسه) یا بستن برای این کلاس. */
+    public function exam(Request $request, OnlineSpace $space): RedirectResponse
+    {
+        abort_unless(OnlineSpace::examReady(), 503, 'ستونِ بانکِ سؤالات هنوز ساخته نشده است (php artisan migrate).');
+        $d = $request->validate(['school_id' => 'nullable|integer|exists:schools,id']);
+        $sid = ($d['school_id'] ?? null) ? (int) $d['school_id'] : null;
+        $space->forceFill(['exam_school_id' => $sid])->save();
+        if ($space->room_id) {
+            OnlineRoom::whereKey($space->room_id)->first()?->bump();   // دکمه‌ی آزمون در کلاسِ باز هم به‌روز شود
+        }
+
+        return back()->with('toast', $sid
+            ? '📝 آزمونِ کلاسی با بانکِ سؤالاتِ «' . \App\Models\School::whereKey($sid)->value('name') . '» برای این کلاس باز شد.'
+            : '📝 آزمونِ کلاسی برای این کلاس بسته شد.');
     }
 
     /** رمزِ تازه برای برگزارکننده (رمزِ قبلی دیگر کار نمی‌کند). */
@@ -157,6 +200,43 @@ class SpaceAdminController extends Controller
         return back()->with('toast', '🗑️ کلاس و همه‌ی داده‌هایش حذف شد.');
     }
 
+    /**
+     * ادمینِ کل: «▶ ورود به‌عنوانِ معلم» — اگر جلسه‌ای زنده است، آن را در دست می‌گیرد؛ وگرنه خودش جلسه‌ی تازه شروع می‌کند.
+     * (برای وقتی که معلم نیامده، یا ادمین می‌خواهد کلاس را خودش برگزار کند.)
+     */
+    public function start(Request $request, OnlineSpace $space): RedirectResponse
+    {
+        abort_unless($space->usable(), 422, 'این کلاس الان فعال نیست (منقضی، غیرفعال یا هنوز شروع نشده).');
+        $user = $request->user();
+        $room = DB::transaction(function () use ($space, $user) {
+            $s = OnlineSpace::whereKey($space->id)->lockForUpdate()->first();
+            $cur = $s->room_id ? OnlineRoom::find($s->room_id) : null;
+            if ($cur && ! $cur->ended()) {
+                if ((int) $cur->teacher_id !== (int) $user->id) {
+                    $cur->forceFill(['teacher_id' => $user->id])->save();
+                    $cur->increment('version');
+                    \App\Models\OnlineMessage::create(['room_id' => $cur->id, 'user_id' => $user->id, 'kind' => 'system', 'body' => '👩‍🏫 ادمینِ سایت کلاس را در دست گرفت.']);
+                }
+
+                return $cur;
+            }
+            $room = OnlineRoom::create(['school_id' => 0, 'space_id' => $s->id, 'teacher_id' => $user->id, 'classroom_id' => null,
+                'title' => $s->title, 'status' => 'scheduled', 'settings' => ['chat' => true, 'page' => 0, 'stage' => 'board']]);
+            $s->forceFill(['room_id' => $room->id])->save();
+
+            return $room;
+        });
+        rescue(fn () => OnlineClassService::cache()?->forget('oc:role:' . $room->id . ':' . $user->id), null, false);
+
+        return redirect()->route('online.room', $room);
+    }
+
+    /** گزارشِ کلِ یک کلاس (همان صفحه‌ی برگزارکننده). */
+    public function report(OnlineSpace $space): Response
+    {
+        return Inertia::render('Online/SpaceReport', ['r' => OnlineSpaces::report($space), 'back' => route('admin.spaces')]);
+    }
+
     /** سقفِ ظرفیتِ فرمِ عمومی. */
     public function settings(Request $request): RedirectResponse
     {
@@ -170,14 +250,12 @@ class SpaceAdminController extends Controller
     private function withCredentials(OnlineSpace $space, string $pass, string $msg): RedirectResponse
     {
         $text = OnlineSpaces::credentialsText($space, $pass);
-        $sms = null;
-        if (app(SmsService::class)->enabled()) {
-            $sms = rescue(fn () => app(SmsService::class)->send($space->phone, $text . "\nستاره ماه"), ['ok' => false], true);
-        }
+        // همیشه تلاش می‌شود (حتی اگر سامانه خاموش باشد، علتش در گزارشِ پیامک و همین‌جا دیده می‌شود)
+        $sms = OnlineSpaces::sms($space, $text, 'credentials');
 
         return back()->with('toast', $msg)->with('space_cred', [
             'id' => $space->id, 'text' => $text, 'username' => OnlineSpaces::username($space), 'password' => $pass, 'link' => $space->link(),
-            'sms' => $sms === null ? null : (bool) ($sms['ok'] ?? false),
+            'sms' => $sms['ok'], 'sms_error' => $sms['ok'] ? null : $sms['message'],
         ]);
     }
 }

@@ -39,6 +39,7 @@
 .oc-link.bad{background:#fecaca;color:#7f1d1d}
 .oc-rec{background:#e11d48;animation:oc-blink 1s infinite alternate}
 .oc-end{flex:none;border:0;border-radius:13px;padding:9px 13px;font:inherit;font-weight:900;font-size:13px;color:#fff;background:#e11d48;cursor:pointer;box-shadow:0 3px 0 #9f1239}
+.oc-end.oc-take{background:#7c3aed;box-shadow:0 3px 0 #5b21b6}
 .oc-timer{flex:none;font-weight:900;font-size:13.5px;background:#fde68a;color:#78350f;border-radius:99px;padding:5px 12px}
 .oc-timer.soon{background:#fca5a5;color:#7f1d1d;animation:oc-blink .5s infinite alternate}
 .oc-timer.done{background:#f43f5e;color:#fff}
@@ -232,6 +233,7 @@ nav.oc-bar::before,nav.oc-bar::after{content:'';margin:auto}
 .oc-row{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
 .oc-rep-sum{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 .oc-rep-sum span{background:#f5f2fd;border-radius:12px;padding:6px 10px;font-size:13px}
+.oc-rep-print{background:#7c3aed;color:#fff;border-radius:12px;padding:6px 12px;font-size:13px;font-weight:800;text-decoration:none;margin-inline-start:auto}
 .oc-rep{width:100%;border-collapse:collapse;font-size:13px}
 .oc-rep th{background:#f5f2fd;padding:8px;text-align:start;font-weight:900;white-space:nowrap}
 .oc-rep td{padding:8px;border-bottom:1px solid var(--oc-line)}
@@ -262,11 +264,24 @@ nav.oc-bar::before,nav.oc-bar::after{content:'';margin:auto}
 }
 /* گوشیِ عمودی: پنلِ گفت‌وگو/نفرات/سؤال زیرِ تخته می‌نشیند (فضای خالی نمی‌ماند) */
 @media (max-width:900px) and (orientation:portrait){
-  .oc-main{flex-direction:column}
+  .oc-main{flex-direction:column;overflow:hidden}
   .oc-stage-wrap{flex:none}
   .oc-stage{flex:0 0 auto}
-  .oc-side{position:relative;inset:auto;transform:none;height:auto;flex:1;min-height:220px;border-radius:20px;box-shadow:0 0 0 1px var(--oc-line),0 5px 0 #e3dbfa;z-index:1;padding-bottom:0}
+  .oc-side{position:relative;inset:auto;transform:none;height:auto;flex:1 1 0;min-height:150px;border-radius:20px;box-shadow:0 0 0 1px var(--oc-line),0 5px 0 #e3dbfa;z-index:1;padding-bottom:0}
   .oc-side-x,.oc-only-land{display:none!important}
+}
+/* گوشیِ کوتاه (یا مرورگرِ درونِ پیام‌رسان): تخته کمی کوچک‌تر تا گفت‌وگو و نوارِ دکمه‌ها هر دو جا شوند و روی هم نیفتند */
+@media (max-width:900px) and (orientation:portrait) and (max-height:700px){
+  .ob-stage{max-width:calc((100dvh - 300px) * 16 / 9)}
+  .oc-stage{justify-content:center}
+}
+@media (max-width:900px) and (orientation:portrait) and (max-height:620px){
+  .oc-side .oc-quick{display:none}
+}
+/* صفحه‌ی خیلی کوتاه (مثلاً با صفحه‌کلیدِ باز): پنلِ گفت‌وگو جمع‌تر و تخته کوچک‌تر تا فرمِ پیام زیرِ نوارِ پایین نرود */
+@media (max-width:900px) and (orientation:portrait) and (max-height:540px){
+  .oc-side{min-height:110px}
+  .ob-stage{max-width:calc((100dvh - 270px) * 16 / 9)}
 }
 /* صفحه‌های باریک: شکلک‌ها در یک دکمه جمع می‌شوند */
 @media (max-width:560px){
@@ -323,14 +338,14 @@ nav.oc-bar::before,nav.oc-bar::after{content:'';margin:auto}
 .oc-trow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 12px;border-radius:14px;background:#f8fafc}
 .oc-trow b{flex:1;min-width:140px}
 .oc-trow small{color:#64748b}
-.oc-sw{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer;user-select:none}
-.oc-sw input{position:absolute;opacity:0;pointer-events:none}
-.oc-sw i{width:40px;height:23px;border-radius:99px;background:#cbd5e1;position:relative;transition:background .15s;flex:none}
-.oc-sw i::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:17px;height:17px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
-.oc-sw input:checked+i{background:#22c55e}
-.oc-sw input:checked+i::after{transform:translateX(-17px)}
-[dir=ltr] .oc-sw input:checked+i::after{transform:translateX(17px)}
-.oc-sw input:focus-visible+i{outline:2px solid #7c3aed;outline-offset:2px}
+label.oc-sw{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer;user-select:none}
+label.oc-sw input{position:absolute;opacity:0;pointer-events:none}
+label.oc-sw i{width:40px;height:23px;border-radius:99px;background:#cbd5e1;position:relative;transition:background .15s;flex:none}
+label.oc-sw i::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:17px;height:17px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+label.oc-sw input:checked+i{background:#22c55e}
+label.oc-sw input:checked+i::after{transform:translateX(-17px)}
+[dir=ltr] label.oc-sw input:checked+i::after{transform:translateX(17px)}
+label.oc-sw input:focus-visible+i{outline:2px solid #7c3aed;outline-offset:2px}
 .oc-max{font-size:13px;display:inline-flex;align-items:center;gap:4px}
 .oc-max input{width:70px;border:1.5px solid #e2e8f0;border-radius:10px;padding:5px 8px;font:inherit}
 .oc-table-wrap{background:#fff;border-radius:18px;overflow-x:auto;box-shadow:0 0 0 1px #edf0f7}
@@ -1114,7 +1129,7 @@ html.oc-kb nav.oc-bar,html.oc-kb .oc-pages,html.oc-kb .oc-announce{display:none}
 .oc-cb.rec .oc-ic{color:#fff;animation:oc-blink .8s ease-in-out infinite alternate}
 .oc-cb.hand.locked .oc-ic{color:#9a8fb8}
 .oc-sws{display:grid;gap:6px}
-.oc-sw{--sw:#16a34a;--sw-bg:#ecfdf3;--sw-line:#bbf7d0;display:flex;align-items:center;gap:10px;width:100%;border:1.5px solid var(--sw-line);
+button.oc-sw{--sw:#16a34a;--sw-bg:#ecfdf3;--sw-line:#bbf7d0;display:flex;align-items:center;gap:10px;width:100%;border:1.5px solid var(--sw-line);
   background:var(--sw-bg);border-radius:14px;padding:8px 10px;font:inherit;color:var(--oc-ink);cursor:pointer;text-align:right;transition:background .15s,border-color .15s,transform .1s}
 .oc-sw:active{transform:scale(.985)}
 .oc-sw.off{--sw:#e11d48;--sw-bg:#fff1f3;--sw-line:#fecdd3}

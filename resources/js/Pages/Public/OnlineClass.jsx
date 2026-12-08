@@ -1,5 +1,6 @@
 import { useForm, Link, usePage } from '@inertiajs/react';
 import WebLayout from '@/Layouts/WebLayout';
+import JalaliDatePicker from '@/Components/JalaliDatePicker';
 import '@/../css/space.css';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
@@ -82,7 +83,7 @@ export default function OnlineClass() {
                         </Field>
                         <div className="grid grid-2-form">
                             <Field label="تاریخِ شروعِ دلخواه (اختیاری)" error={errors.starts_on}>
-                                <input className="input" type="date" value={data.starts_on} onChange={(e) => setData('starts_on', e.target.value)} />
+                                <JalaliDatePicker value={data.starts_on} onChange={(v) => setData('starts_on', v)} placeholder="مثلاً از امروز" minDate={new Date()} />
                             </Field>
                             <Field label="ایمیل (اختیاری)" error={errors.email}>
                                 <input className="input" value={data.email} onChange={(e) => setData('email', e.target.value)} dir="ltr" />

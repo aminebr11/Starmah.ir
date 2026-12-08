@@ -83,8 +83,10 @@ class SmartExamGrader
         // زمان‌بندیِ مرورِ فاصله‌دار — هر پاسخ به فصلِ خودِ سؤال می‌رود
         // (تسلط را موتورِ تسلط از خودِ پاسخ‌های آزمون می‌خواند). کارِ جانبی است: ثبتِ آزمون نباید بشکند.
         $objOf = [];
-        rescue(function () use ($questions, $graded, $exam, $user, $attempt, &$objOf) {
-            if (! LearningService::bankReady()) {
+        // مهمانِ کلاسِ آنلاینِ مستقل: فقط نمره؛ بی‌امتیاز، بی‌مرور و بی‌یادآوری (عضوِ مدرسه نیست)
+        $guest = \App\Support\OnlineSpaces::of($user) !== null;
+        rescue(function () use ($questions, $graded, $exam, $user, $attempt, &$objOf, $guest) {
+            if ($guest || ! LearningService::bankReady()) {
                 return;
             }
             $objectiveOf = \App\Models\SmartQuestionBank::withoutGlobalScopes()
@@ -113,7 +115,7 @@ class SmartExamGrader
             SmartExamAttempt::where('smart_exam_id', $exam->id)->where('student_id', $user->id)->pluck('id'))->exists();
 
         $xp = $autoMax ? (int) round($auto / $autoMax * 100) : 0;
-        if (! $alreadyRewarded && ! $hasDesc && $xp > 0) {
+        if (! $guest && ! $alreadyRewarded && ! $hasDesc && $xp > 0) {
             // قاعده‌ی امتیازِ مدرسه (ضریب یا خاموش)؛ ردیفِ پاداش در هر حال ثبت می‌شود تا یک‌بار بودن حفظ شود
             $xp = \App\Support\XpRules::apply($user, 'smart_exam', $xp);
             SmartExamReward::create(['attempt_id' => $attempt->id, 'student_id' => $user->id, 'xp' => $xp]);
@@ -125,7 +127,7 @@ class SmartExamGrader
 
         // یادآوریِ جبرانی برای سؤال‌هایی که اشتباه زده (فقط تلاشی که امتیازش حساب می‌شود)
         $remedial = 0;
-        if (! $alreadyRewarded && $autoMax > 0) {
+        if (! $guest && ! $alreadyRewarded && $autoMax > 0) {
             $remedial = (int) rescue(function () use ($questions, $graded, $objOf, $autoMax, $exam, $user, $attempt) {
                 $rules = $exam->rules ?? [];
                 $stillOpen = $exam->closes_at && $exam->closes_at->isFuture();

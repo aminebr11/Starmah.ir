@@ -63,6 +63,9 @@ class OnlineRoom extends Model
     /** شناسه‌ی دانش‌آموزانی که حقِ ورود دارند (کلاسِ انتخاب‌شده، یا همه‌ی کلاس‌های معلم). */
     public function audienceIds(): array
     {
+        if ($this->space_id ?? null) {
+            return [];   // کلاسِ مستقل فهرستِ کلاسی ندارد
+        }
         $rooms = $this->classroom_id ? [$this->classroom_id] : Classroom::where('teacher_id', $this->teacher_id)->pluck('id')->all();
 
         return DB::table('classroom_student')->whereIn('classroom_id', $rooms)->distinct()->pluck('student_id')->map(fn ($v) => (int) $v)->all();

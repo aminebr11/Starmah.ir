@@ -71,7 +71,7 @@ export default function Space({ space, me, sessions = [], username }) {
                         )}
             </div>
 
-            {isHost && <Sessions sessions={sessions} />}
+            {isHost && <Sessions sessions={sessions} code={space.code} />}
             {isHost && <PasswordCard space={space} />}
         </div>
     );
@@ -151,16 +151,17 @@ function HostPanel({ space, live, username }) {
     );
 }
 
-function Sessions({ sessions }) {
+function Sessions({ sessions, code }) {
     return (
         <div className="sp-card">
-            <b>🗂️ جلسه‌های کلاس</b>
+            <div className="sp-row"><b>🗂️ جلسه‌های کلاس</b>{sessions.length > 0 && <a className="sp-mini" href={route('space.report', code)}>📊 گزارشِ کلِ کلاس و چاپ</a>}</div>
             {sessions.length ? (
                 <ul className="sp-list" style={{ marginTop: 10 }}>
                     {sessions.map((s) => (
                         <li key={s.id}>
-                            <span>{s.live ? '🟢 ' : ''}{s.date}<br /><small>{fa(s.minutes)} دقیقه · {fa(s.count)} دانش‌آموز</small></span>
-                            <a href={s.url}>{s.live ? 'ورود' : '📋 گزارش'}</a>
+                            <span>{s.live ? '🟢 ' : ''}{s.date}<br /><small>{fa(s.minutes)} دقیقه، {fa(s.count)} دانش‌آموز</small></span>
+                            {s.live && <a href={s.url}>ورود</a>}
+                            <a href={s.print}>📋 گزارش</a>
                         </li>
                     ))}
                 </ul>
