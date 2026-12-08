@@ -2,6 +2,7 @@ import { Children, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import '@/../css/online.css';
+import { Ic } from '@/online/icons';
 
 export const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const initials = (name) => String(name || '؟').trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('‌');
@@ -146,7 +147,36 @@ export function Countdown({ end, skew = 0 }) {
 
 const QUICK = ['👋', '👍', '😀', '❤️', '🙏', '❓', '✅', '🌟'];
 
-export function Chat({ msgs, me, chatOn, isMod, onSend, onHide }) {
+/**
+ * کلیدِ «وضعیت‌نما»: همیشه حالِ «الان» را می‌گوید («گفت‌وگو باز است»)، نه کاری که کلیک انجام می‌دهد.
+ * on: true (سبز) | false (قرمز) | 'mid' (کهربایی، مثلاً «میکِ ۲ نفر باز است»). کلیک حالت را عوض می‌کند.
+ * icon: نامِ آیکون (همان آیکون با خطِ مورب برای بسته) یا [آیکونِ باز، آیکونِ بسته].
+ */
+export function StateToggle({ on, icon, text, hint, onToggle, compact = false, disabled = false }) {
+    const [ion, ioff] = Array.isArray(icon) ? icon : [icon, icon];
+    const lit = on === true || on === 'mid';
+    const tone = on === 'mid' ? 'mid' : on ? 'on' : 'off';
+    return (
+        <button type="button" role="switch" aria-checked={lit} disabled={disabled}
+            className={`oc-sw ${tone} ${compact ? 'compact' : ''}`} onClick={onToggle}
+            title={`${text}${hint ? ` — ${hint}` : ''} (برای ${lit ? 'بستن' : 'باز کردن'} بزنید)`}>
+            <span className="oc-sw-ic"><Ic n={lit ? ion : ioff} off={!lit && ion === ioff} size={compact ? 18 : 20} /></span>
+            <span className="oc-sw-t"><b>{text}</b>{hint && !compact && <small>{hint}</small>}</span>
+            <span className="oc-sw-k" aria-hidden="true"><i /></span>
+        </button>
+    );
+}
+
+/** دکمه‌ی «کار»ِ یک‌باره (وضعیت ندارد): پایین آوردنِ دست‌ها، قطعِ همه، گزارش… */
+export function ActBtn({ icon, children, onClick, disabled = false, danger = false, title }) {
+    return (
+        <button type="button" className={`oc-actb ${danger ? 'danger' : ''}`} onClick={onClick} disabled={disabled} title={title}>
+            {icon && <Ic n={icon} size={17} />}<span>{children}</span>
+        </button>
+    );
+}
+
+export function Chat({ msgs, me, chatOn, isMod, onSend, onHide, toggle = null }) {
     const [text, setText] = useState('');
     const box = useRef(null);
     // آیا کاربر پایینِ گفت‌وگو است؟ (اگر بالا رفته تا پیامِ قدیمی بخواند، صفحه را از زیرِ دستش نمی‌کشیم)
@@ -195,6 +225,7 @@ export function Chat({ msgs, me, chatOn, isMod, onSend, onHide }) {
     const can = chatOn || isMod;
     return (
         <div className="oc-chat">
+            {toggle && <div className="oc-chat-sw">{toggle}</div>}
             <div className="oc-msgs" ref={box} onScroll={onScroll} role="log" aria-live="polite" aria-relevant="additions">
                 {!msgs.length && <div className="oc-empty">💬 هنوز پیامی نیامده. سلام کن!</div>}
                 {msgs.map((m) => (
@@ -227,7 +258,7 @@ const clock = (ms) => { try { return ms ? new Date(ms).toLocaleTimeString('fa-IR
  * فهرستِ نفرات: جستجو؛ «دسترسی‌دارها» بالای فهرست (تا برای قطعِ دسترسی دنبالِ اسم نگردی)؛
  * بقیه به ترتیبِ زمانِ ورود. کارتِ «دستِ بالا» همان‌جا دکمه‌ی صحبت/دوربین/تخته دارد.
  */
-export function People({ people, me, isMod, isHost, tiles, onPerm, onStar, onKick, onSpot, spotlight, onAll, speaking = [], msOf = () => '', openMics = false, onCam, onLower, handsOn = true, removed = [], onReadmit, now = Date.now(), onActivity }) {
+export function People({ people, me, isMod, isHost, tiles, onPerm, onStar, onKick, onSpot, spotlight, onAll, speaking = [], msOf = () => '', openMics = false, onCam, onLower, removed = [], onReadmit, now = Date.now(), onActivity, toggles = null }) {
     const [q, setQ] = useState('');
     const [newest, setNewest] = useState(false);
     const online = people.filter((p) => p.online);
@@ -295,10 +326,10 @@ export function People({ people, me, isMod, isHost, tiles, onPerm, onStar, onKic
             </div>
             {isMod && (
                 <div className="oc-pp-acts">
-                    <button type="button" onClick={() => onAll('lower_hands')}>✋ پایین آوردنِ دست‌ها</button>
-                    <button type="button" className={handsOn ? '' : 'off'} onClick={() => onAll('hands', !handsOn)}>{handsOn ? '🔒 قفلِ دست بالا' : '🔓 باز کردنِ دست بالا'}</button>
-                    <button type="button" onClick={() => onAll('mute_all')}><i className="oc-mic-off">🎤</i> بی‌صدا کردنِ همه</button>
-                    <button type="button" onClick={() => onAll('open_mics', true)}>🎤 باز کردنِ میکِ همه</button>
+                    {toggles}
+                    <ActBtn icon="down" onClick={() => onAll('lower_hands')} disabled={!hands.length} title="دستِ بالای همه پایین بیاید">
+                        پایین آوردنِ دست‌ها{hands.length ? ` (${fa(hands.length)})` : ''}
+                    </ActBtn>
                 </div>
             )}
             {hands.length > 0 && !nq && (
@@ -323,7 +354,7 @@ export function People({ people, me, isMod, isHost, tiles, onPerm, onStar, onKic
             {access.length > 0 && (
                 <div className="oc-pp-sec access">
                     <b>🔓 دسترسی دارند ({fa(access.length)})</b>
-                    <button type="button" onClick={() => { if (window.confirm('دسترسیِ صحبت، دوربین و تخته‌ی همه‌ی دانش‌آموزان قطع شود؟')) onAll('revoke_all'); }}>🚫 قطعِ همه</button>
+                    <button type="button" onClick={() => { if (window.confirm('دسترسیِ صحبت، دوربین و تخته‌ی همه‌ی دانش‌آموزان قطع شود؟')) onAll('revoke_all'); }}>🚫 قطعِ دسترسیِ همه</button>
                 </div>
             )}
             {access.map((p) => row(p, true))}

@@ -10,7 +10,8 @@ import ClassRecorder from '@/online/recorder';
 import { importSlides, openPdf, renderPdfPage } from '@/online/slides';
 import BookPanel from '@/online/books';
 import { createPortal } from 'react-dom';
-import { fa, Avatar, Vid, DragBox, AudioSink, Clock, Countdown, Chat, People, PollPanel, PollCard, ReportModal, HandCards, CamViewer, CoverEditor, KNOCK_MS } from '@/online/parts';
+import { fa, Avatar, Vid, DragBox, AudioSink, Clock, Countdown, Chat, People, PollPanel, PollCard, ReportModal, HandCards, CamViewer, CoverEditor, KNOCK_MS, StateToggle, ActBtn } from '@/online/parts';
+import { Ic } from '@/online/icons';
 import { ExamStage, ExamChip } from '@/online/exam';
 import ErrorBoundary from '@/Components/ErrorBoundary';
 import '@/../css/online.css';
@@ -1409,8 +1410,17 @@ export default function Room({ room, me, config, back }) {
     // فقط یک منوی پایین در هر لحظه باز است
     const closeMenus = () => { setReactOpen(false); setLayoutOpen(false); setDevOpen(false); setMore(false); };
     const lowerHand = (uid) => { patchPerson(uid, { hand: null }); return control('lower_hands', null, uid); };
+    /** کلیدِ وضعیت: صفحه همان لحظه حالِ تازه را نشان دهد (همگام‌سازیِ بعدی تأییدش می‌کند یا برش می‌گرداند). */
+    const patchOpts = (patch) => {
+        const upd = (st0) => (st0 ? { ...st0, settings: { ...(st0.settings || {}), ...patch } } : st0);
+        stRef.current = upd(stRef.current);
+        setSt(upd);
+    };
+    const setOpt = (action, key, v) => { patchOpts({ [key]: v }); return control(action, v); };
     const allAct = (a, v) => {
-        if (a === 'revoke_all') patchPerson(null, { can_speak: false, can_video: false, can_draw: false });
+        if (a === 'revoke_all') { patchPerson(null, { can_speak: false, can_video: false, can_draw: false }); patchOpts({ open_mics: false }); }
+        if (a === 'open_mics') { patchPerson(null, { can_speak: !!v }); patchOpts({ open_mics: !!v }); }
+        if (a === 'hands') patchOpts({ hands: !!v });
         if (a === 'lower_hands' || (a === 'hands' && !v)) patchPerson(null, { hand: null });
         return control(a, v);
     };
@@ -1631,6 +1641,25 @@ export default function Room({ room, me, config, back }) {
     const showPollCard = !isMod && poll && pollHidden !== `${poll.id}:${poll.status}` && (poll.status === 'open' || (poll.status === 'shown' && poll.mine !== null));
     const hands = people.filter((p) => p.online && p.hand).length;
     const knocks = isMod ? (st?.removed || []).filter((r) => r.knock && Date.now() - r.knock < KNOCK_MS).length : 0;
+    // ── کلیدهای «وضعیت‌نما»ی معلم: متن همیشه حالِ الان را می‌گوید، کلیک آن را برعکس می‌کند
+    const S = st?.settings || {};
+    const chatOpen = S.chat !== false;
+    const micsOpen = people.filter((p) => p.role === 'student' && p.online && p.can_speak).length;
+    const SW = isMod ? {
+        chat: (c) => <StateToggle compact={c} on={chatOpen} icon={['chat', 'chat']} text={chatOpen ? 'گفت‌وگو باز است' : 'گفت‌وگو بسته است'}
+            hint={chatOpen ? 'بچه‌ها می‌توانند پیام بفرستند' : 'فقط شما و ناظر پیام می‌فرستید'} onToggle={() => setOpt('chat', 'chat', !chatOpen)} />,
+        lock: (c) => <StateToggle compact={c} on={!S.locked} icon={['door', 'lock']} text={S.locked ? 'کلاس بسته است' : 'کلاس باز است'}
+            hint={S.locked ? 'کسی تازه وارد نمی‌شود؛ کسی که قبلاً آمده می‌تواند برگردد' : 'همه‌ی بچه‌ها می‌توانند وارد شوند'} onToggle={() => setOpt('lock', 'locked', !S.locked)} />,
+        hands: (c) => <StateToggle compact={c} on={handsOn} icon={['hand', 'lock']} text={handsOn ? 'دست بالا باز است' : 'دست بالا بسته است'}
+            hint={handsOn ? 'بچه‌ها می‌توانند دست بالا کنند' : 'کسی نمی‌تواند دست بالا کند'} onToggle={() => allAct('hands', !handsOn)} />,
+        mics: (c) => (S.open_mics
+            ? <StateToggle compact={c} on icon="mic" text="میکِ همه باز است" hint="همه‌ی بچه‌ها بدونِ دست بالا صحبت می‌کنند" onToggle={() => allAct('open_mics', false)} />
+            : micsOpen
+                ? <StateToggle compact={c} on="mid" icon="mic" text={`میکِ ${fa(micsOpen)} نفر باز است`} hint="بقیه فقط با اجازه‌ی شما صحبت می‌کنند؛ بزنید تا همه بسته شود" onToggle={() => allAct('open_mics', false)} />
+                : <StateToggle compact={c} on={false} icon="mic" text="میکِ همه بسته است" hint="هر کس بخواهد دست بالا می‌کند" onToggle={() => allAct('open_mics', true)} />),
+        reactions: (c) => <StateToggle compact={c} on={S.reactions !== false} icon="smile" text={S.reactions !== false ? 'شکلکِ بچه‌ها روشن است' : 'شکلکِ بچه‌ها خاموش است'}
+            hint={S.reactions !== false ? 'بچه‌ها می‌توانند 👏❤️😂 بفرستند' : 'شکلکِ بچه‌ها نه دیده می‌شود نه پخش'} onToggle={() => setOpt('reactions', 'reactions', S.reactions === false)} />,
+    } : null;
     // فهرستِ نفرات جلوی چشمِ معلم است؟ (آن‌وقت کارتِ شناورِ «دستِ بالا» تکراری است و جلوی فهرست را می‌گیرد)
     const peopleShown = panel === 'people' && (sheet || (typeof window !== 'undefined' && (window.innerWidth > 900 || window.matchMedia('(orientation: portrait)').matches)));
 
@@ -1724,9 +1753,9 @@ export default function Room({ room, me, config, back }) {
                 <button type="button" className="oc-side-x" onClick={() => setSheet(false)} aria-label="بستن">×</button>
             </div>
             <div className="oc-side-body">
-                {panel === 'chat' && <Chat msgs={msgs} me={me.id} chatOn={st?.settings?.chat !== false} isMod={isMod} onSend={chat} onHide={hideMsg} />}
+                {panel === 'chat' && <Chat msgs={msgs} me={me.id} chatOn={st?.settings?.chat !== false} isMod={isMod} onSend={chat} onHide={hideMsg} toggle={SW?.chat(true)} />}
                 {panel === 'people' && <People people={people} me={me.id} isMod={isMod} isHost={isHost} tiles={tiles} speaking={speaking} msOf={msOf} onPerm={perm} onStar={star} onKick={kick} onSpot={spot}
-                    spotlight={st?.settings?.spotlight} onAll={allAct} openMics={!!st?.settings?.open_mics} handsOn={st?.settings?.hands !== false} removed={st?.removed || []} onReadmit={readmit} onLower={lowerHand} onCam={isMod ? setViewer : undefined} onActivity={isMod ? () => setActOpen(true) : undefined} />}
+                    spotlight={st?.settings?.spotlight} onAll={allAct} openMics={!!st?.settings?.open_mics} toggles={SW && <>{SW.hands(true)}{SW.mics(true)}</>} removed={st?.removed || []} onReadmit={readmit} onLower={lowerHand} onCam={isMod ? setViewer : undefined} onActivity={isMod ? () => setActOpen(true) : undefined} />}
                 {panel === 'poll' && isMod && (
                     <Suspense fallback={<div className="oc-empty">…</div>}>
                         <ErrorBoundary name="exam-host" fallback={examOops}>
@@ -1892,13 +1921,13 @@ export default function Room({ room, me, config, back }) {
 
             <nav className="oc-bar">
                 {(isMod || mine?.can_speak) && (
-                    <button type="button" className={`oc-cb ${local.mic ? 'on' : 'off'}`} onClick={() => toggleMic()}>
-                        {local.mic ? <span>🎤</span> : <span className="oc-mic-off" aria-hidden="true">🎤</span>}<small>{local.mic ? 'میکروفون' : 'میک خاموش'}</small>
+                    <button type="button" className={`oc-cb ${local.mic ? 'on' : 'off'}`} onClick={() => toggleMic()} role="switch" aria-checked={!!local.mic}>
+                        <span><Ic n="mic" off={!local.mic} /></span><small>{local.mic ? 'میک روشن' : 'میک خاموش'}</small>
                     </button>
                 )}
                 {(isMod || mine?.can_video) && (
-                    <button type="button" className={`oc-cb ${local.cam ? 'on' : 'off'}`} onClick={() => toggleCam()}>
-                        <span>{local.cam ? '🎥' : '📷'}</span><small>دوربین</small>
+                    <button type="button" className={`oc-cb ${local.cam ? 'on' : 'off'}`} onClick={() => toggleCam()} role="switch" aria-checked={!!local.cam}>
+                        <span><Ic n="cam" off={!local.cam} /></span><small>{local.cam ? 'دوربین روشن' : 'دوربین خاموش'}</small>
                     </button>
                 )}
                 {((local.cam && devs.cams.length > 1) || (local.mic && devs.mics.length > 1)) && (
@@ -1939,25 +1968,25 @@ export default function Room({ room, me, config, back }) {
                     </Pop>
                 )}
                 {isHost && (CAN.share || (local.screen && !play)) && (
-                    <button type="button" className={`oc-cb ${local.screen && !play ? 'on' : ''}`} onClick={toggleScreen}>
-                        <span>🖥️</span><small>{local.screen && !play ? 'توقفِ اشتراک' : 'اشتراکِ صفحه'}</small>
+                    <button type="button" className={`oc-cb ${local.screen && !play ? 'on' : ''}`} onClick={toggleScreen} role="switch" aria-checked={!!(local.screen && !play)}>
+                        <span><Ic n="screen" /></span><small>{local.screen && !play ? 'در حالِ اشتراک' : 'اشتراک خاموش'}</small>
                     </button>
                 )}
                 {isHost && (play
                     ? (
-                        <button type="button" className="oc-cb rec" onClick={() => stopPlay()}>
-                            <span>⏹</span><small>پایانِ پخش</small>
+                        <button type="button" className="oc-cb on" onClick={() => stopPlay()} title="در حالِ پخش؛ برای پایانِ پخش بزنید">
+                            <span><Ic n="film" /></span><small>در حالِ پخش</small>
                         </button>
                     ) : CAN.film && (
                         <label className="oc-cb oc-cb-file" title="پخشِ فیلم یا آهنگ از رایانه‌ی شما برای همه">
-                            <span>🎬</span><small>فیلم/آهنگ</small>
+                            <span><Ic n="film" /></span><small>فیلم/آهنگ</small>
                             <input type="file" accept="video/*,audio/*,.mkv,.mp3,.m4a,.wav,.ogg" onChange={(e) => { startPlay(e.target.files?.[0]); e.target.value = ''; }} />
                         </label>
                     ))}
                 {!isMod && (
                     <button type="button" className={`oc-cb hand ${mine?.hand ? 'on' : ''} ${!handsOn && !mine?.hand ? 'locked' : ''}`} onClick={hand}
                         aria-disabled={!handsOn && !mine?.hand} title={handsOn ? 'دست بالا' : 'معلم «دست بالا» را بسته است'}>
-                        <span>{!handsOn && !mine?.hand ? '🔒' : '✋'}</span><small>{mine?.hand ? 'پایین بیاور' : handsOn ? 'دست بالا' : 'دست بسته'}</small>
+                        <span>{!handsOn && !mine?.hand ? <Ic n="lock" /> : <Ic n="hand" />}</span><small>{mine?.hand ? 'دستم بالاست' : handsOn ? 'دست بالا' : 'دست بسته است'}</small>
                     </button>
                 )}
                 {reactOn && (
@@ -1977,12 +2006,12 @@ export default function Room({ room, me, config, back }) {
                         </button>
                     </>
                 )}
-                <button type="button" className={`oc-cb ${mute ? 'off' : ''}`} onClick={() => setMute((m) => !m)}>
-                    <span>{mute ? '🔇' : '🔊'}</span><small>{mute ? 'صدا بسته' : 'صدا'}</small>
+                <button type="button" className={`oc-cb ${mute ? 'off' : ''}`} onClick={() => setMute((m) => !m)} role="switch" aria-checked={!mute} title={mute ? 'صدای کلاس را نمی‌شنوید' : 'صدای کلاس را می‌شنوید'}>
+                    <span><Ic n="speaker" off={mute} /></span><small>{mute ? 'صدا بسته است' : 'صدا باز است'}</small>
                 </button>
                 {isHost && config.recording && (CAN.rec || rec) && (
-                    <button type="button" className={`oc-cb ${rec ? 'rec' : ''}`} onClick={toggleRec}>
-                        <span>{rec ? '⏹' : '⏺'}</span><small>{rec ? 'توقفِ ضبط' : 'ضبط'}</small>
+                    <button type="button" className={`oc-cb ${rec ? 'rec' : ''}`} onClick={toggleRec} role="switch" aria-checked={!!rec} title={rec ? 'در حالِ ضبط؛ برای پایانِ ضبط بزنید' : 'ضبط خاموش است؛ برای شروعِ ضبط بزنید'}>
+                        <span><Ic n="rec" /></span><small>{rec ? 'در حالِ ضبط' : 'ضبط خاموش'}</small>
                     </button>
                 )}
                 {isMod && (
@@ -2020,7 +2049,7 @@ export default function Room({ room, me, config, back }) {
                         <b>⏱️ تایمر</b>
                         <div className="oc-chips">
                             {[1, 2, 3, 5, 10].map((m) => <button key={m} type="button" onClick={() => control('timer', m * 60)}>{fa(m)} دقیقه</button>)}
-                            <button type="button" onClick={() => control('timer', 0)}>✕ خاموش</button>
+                            <button type="button" onClick={() => control('timer', 0)} disabled={!S.timer_end}>✕ برداشتنِ تایمر</button>
                         </div>
                         <form className="oc-timer-f" onSubmit={(e) => {
                             e.preventDefault();
@@ -2038,17 +2067,14 @@ export default function Room({ room, me, config, back }) {
                         </form>
                     </div>
                     <div className="oc-more-g">
-                        <b>🎛️ کنترلِ کلاس</b>
-                        <div className="oc-chips">
-                            <button type="button" onClick={() => control('chat', !(st?.settings?.chat !== false))}>{st?.settings?.chat !== false ? '🔒 بستنِ گفت‌وگو' : '💬 باز کردنِ گفت‌وگو'}</button>
-                            <button type="button" onClick={() => control('lock', !st?.settings?.locked)}>{st?.settings?.locked ? '🔓 باز کردنِ در' : '🔐 قفلِ ورودِ تازه'}</button>
-                            <button type="button" onClick={() => control('mute_all')}><i className="oc-mic-off">🎤</i> بی‌صدا کردنِ همه</button>
-                            <button type="button" onClick={() => allAct('lower_hands')}>✋ پایین آوردنِ دست‌ها</button>
-                            <button type="button" className={st?.settings?.hands === false ? '' : 'on'} onClick={() => allAct('hands', st?.settings?.hands === false)}
-                                title="بچه‌ها بتوانند دست بالا کنند یا نه">{st?.settings?.hands === false ? '🔒 دست بالا: بسته' : '✋ دست بالا: باز'}</button>
-                            <button type="button" className={st?.settings?.reactions === false ? '' : 'on'} onClick={() => control('reactions', st?.settings?.reactions === false)}
-                                title="شکلک‌های احساسیِ بچه‌ها (👏❤️😂…)">{st?.settings?.reactions === false ? '😶 شکلکِ بچه‌ها: خاموش' : '😀 شکلکِ بچه‌ها: روشن'}</button>
-                            <button type="button" onClick={() => setReport(true)}>📋 گزارشِ حضور</button>
+                        <b>🎛️ وضعیتِ کلاس</b>
+                        <div className="oc-sws">
+                            {SW.lock()}{SW.chat()}{SW.hands()}{SW.mics()}{SW.reactions()}
+                        </div>
+                        <div className="oc-acts">
+                            <ActBtn icon="down" onClick={() => allAct('lower_hands')} disabled={!hands}>پایین آوردنِ دست‌ها{hands ? ` (${fa(hands)})` : ''}</ActBtn>
+                            <ActBtn icon="ban" danger onClick={() => { if (window.confirm('دسترسیِ صحبت، دوربین و تخته‌ی همه‌ی دانش‌آموزان قطع شود؟')) allAct('revoke_all'); }}>قطعِ دسترسیِ همه</ActBtn>
+                            <ActBtn icon="users" onClick={() => setReport(true)}>گزارشِ حضور</ActBtn>
                         </div>
                     </div>
                     <div className="oc-more-g">

@@ -191,7 +191,7 @@ class OnlineClassTest extends TestCase
         $this->actingAs($student)->postJson(route('online.join', $room))->assertOk();
 
         $this->actingAs($teacher)->postJson(route('online.control', $room), ['action' => 'lock', 'value' => true])->assertOk();
-        $this->actingAs($late)->postJson(route('online.join', $room))->assertStatus(423);
+        $this->actingAs($late)->postJson(route('online.join', $room))->assertStatus(423)->assertJsonPath('error', 'کلاس بسته است؛ از معلم بخواه بازش کند.');
         $this->actingAs($teacher)->postJson(route('online.control', $room), ['action' => 'lock', 'value' => false]);
 
         DB::table('online_schools')->where('school_id', $school->id)->update(['max_participants' => 1]);

@@ -46,7 +46,7 @@ class OnlineClassService
         }
         if ($role === 'student') {
             if (! $p->exists && $room->opt('locked')) {
-                return [$p, 'در کلاس بسته شده است؛ از معلم بخواه بازش کند.'];
+                return [$p, 'کلاس بسته است؛ از معلم بخواه بازش کند.'];
             }
             $online = OnlineParticipant::where('room_id', $room->id)->where('role', 'student')->where('user_id', '!=', $user->id)
                 ->whereNull('left_at')->where('last_seen_at', '>=', now()->subSeconds(OnlineParticipant::ONLINE_SEC))->count();
