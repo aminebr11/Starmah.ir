@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import WebLayout from '@/Layouts/WebLayout';
+import OnlineClassPromo from '@/Components/OnlineClassPromo';
 import CosmicScene from '@/Components/CosmicScene';
 import Icon from '@/Components/Icon';
 
@@ -336,6 +337,8 @@ function WelcomeClay() {
                     </ol>
                 </section>
 
+                <OnlineClassPromo className="cw-sec cw-wrap" />
+
                 <section className="cw-sec cw-wrap" id="mobile-app">
                     <div className="cw-appband sm-reveal">
                         <img src="/brand/icon-192.png" alt="" width="96" height="96" />
@@ -534,6 +537,9 @@ function WelcomeClassic() {
                         <div className="sm-reveal"><ClassicBoard rows={yearTop} gold /></div>
                     </div>
                 </section>
+
+                {/* ===== کلاسِ آنلاینِ مستقل ===== */}
+                <div className="sm-section" style={{ paddingTop: 0 }}><div className="sm-wrap"><OnlineClassPromo /></div></div>
 
                 {/* ===== HOW IT WORKS ===== */}
                 <section className="sm-section" id="how">

@@ -13,6 +13,7 @@ use App\Services\OnlineClassService;
 use App\Services\OnlineExamService;
 use App\Support\Jalali;
 use App\Support\OnlineAccess;
+use App\Support\OnlineSpaces;
 use App\Support\OnlineBoard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -84,14 +85,14 @@ class RoomController extends Controller
                 'starts_ms' => $room->starts_at?->getTimestampMs(), 'duration' => $room->duration_min,
                 'cover' => ManageController::coverUrl($room), 'welcome' => $room->opt('welcome')],
             'me' => ['id' => $user->id, 'name' => $user->name, 'role' => $role],
-            'config' => ['ice' => OnlineAccess::iceServers(), 'budget' => OnlineAccess::budgetKbps(), 'recording' => OnlineAccess::recordingAllowed(),
-                'max' => OnlineAccess::maxParticipants($room->school_id), 'livekit' => (bool) OnlineAccess::livekit(),
+            'config' => ['ice' => OnlineAccess::iceServers(), 'budget' => OnlineAccess::budgetKbps(), 'recording' => OnlineAccess::recordingAllowed() && ! $room->space_id,
+                'max' => OnlineAccess::roomMax($room), 'space' => (bool) $room->space_id, 'livekit' => (bool) OnlineAccess::livekit(),
                 // برای «پیش‌اتصال» به سرورِ رسانه در لابی (فقط نشانیِ عمومی؛ کلید و رمز هرگز به مرورگر نمی‌رود)
                 'lk_origin' => ($lk = OnlineAccess::livekit()) ? preg_replace('#^ws#i', 'http', rtrim((string) ($lk['url'] ?? ''), '/')) ?: null : null,
                 // آزمونِ کلاسی: پیوند به گزارشِ کاملِ آزمونِ هوشمند فقط وقتی آزمایشگاه برای معلم روشن است
                 'smartlab' => $role === 'host' && \App\Support\SmartLab::enabledFor($user),
                 'exam_ready' => \App\Models\OnlineExam::ready()],
-            'back' => match ($role) {
+            'back' => $room->space_id ? route('space.show', \App\Models\OnlineSpace::whereKey($room->space_id)->value('code') ?? '-') : match ($role) {
                 'host' => route('teacher.online'),
                 'student' => route('online.list'),
                 // ناظر (حسابِ معلم) به صفحه‌ی نظارتِ خودش برمی‌گردد؛ قبلاً به صفحه‌ی مدیرِ مدرسه می‌رفت و «اجازه ندارید» می‌دید
@@ -109,7 +110,11 @@ class RoomController extends Controller
     {
         [$role] = $this->ctx($request, $room, false);
         if ($role === 'host' && ! $room->live()) {
-            abort_unless(OnlineAccess::canHost($request->user()), 403, 'مدیرِ مدرسه هنوز اجازه‌ی برگزاریِ کلاسِ آنلاین را به شما نداده است.');
+            if ($room->space_id) {
+                abort_unless(\App\Models\OnlineSpace::find($room->space_id)?->usable(), 403, 'مهلتِ این کلاس تمام شده یا غیرفعال است.');
+            } else {
+                abort_unless(OnlineAccess::canHost($request->user()), 403, 'مدیرِ مدرسه هنوز اجازه‌ی برگزاریِ کلاسِ آنلاین را به شما نداده است.');
+            }
             $this->svc->start($room);
         }
         if (! $room->live()) {
@@ -126,6 +131,9 @@ class RoomController extends Controller
     public function sync(Request $request, OnlineRoom $room): JsonResponse
     {
         [$role, $p] = $this->ctx($request, $room, false);
+        if ($room->space_id && $role === 'host') {
+            OnlineSpaces::enforce($room);   // مهلتِ کلاسِ مستقل تمام شد/غیرفعال شد → کلاس بسته شود
+        }
         if (! $room->live()) {
             return response()->json(['status' => $room->status, 'v' => (int) $room->version, 'signals' => [],
                 'starts_ms' => $room->starts_at?->getTimestampMs()]);
@@ -597,7 +605,7 @@ class RoomController extends Controller
     public function examSources(Request $request, OnlineRoom $room, ClassQuestionSources $src): JsonResponse
     {
         [$role] = $this->ctx($request, $room, false);
-        abort_unless($role === 'host', 403);
+        abort_unless($role === 'host' && ! $room->space_id, 403);
         $d = $request->validate(['kind' => 'required|in:lists,exam,game,contest,mistakes', 'id' => 'nullable|integer',
             'days' => 'nullable|integer|min:1|max:365', 'kinds' => 'nullable|array', 'kinds.*' => 'in:exam,game,contest,poll']);
         $teacher = $request->user();
@@ -622,7 +630,7 @@ class RoomController extends Controller
     public function examSave(Request $request, OnlineRoom $room, OnlineExamService $exams): JsonResponse
     {
         [$role] = $this->ctx($request, $room, false);
-        abort_unless($role === 'host', 403);
+        abort_unless($role === 'host' && ! $room->space_id, 403);
         abort_unless(\App\Models\OnlineExam::ready(), 503, 'جدولِ آزمونِ کلاسی هنوز ساخته نشده است (php artisan migrate).');
         $d = $request->validate([
             'exam_id' => 'nullable|integer', 'title' => 'nullable|string|max:150', 'questions' => 'required|array|min:1|max:60',
@@ -650,7 +658,7 @@ class RoomController extends Controller
     public function examBank(Request $request, OnlineRoom $room): JsonResponse
     {
         [$role] = $this->ctx($request, $room, false);
-        abort_unless($role === 'host', 403);
+        abort_unless($role === 'host' && ! $room->space_id, 403);
         $teacher = $request->user();
         $filters = $request->only('grade', 'subject', 'chapter_id', 'chapter', 'uncategorized', 'lesson_no', 'topic', 'difficulty', 'source', 'search', 'exclude');
         $filters['types'] = (array) ($request->types ?: ['mc', 'tf', 'blank', 'desc']);
@@ -667,7 +675,7 @@ class RoomController extends Controller
     public function examAi(Request $request, OnlineRoom $room, \App\Services\SmartExamAiService $ai): JsonResponse
     {
         [$role] = $this->ctx($request, $room, false);
-        abort_unless($role === 'host', 403);
+        abort_unless($role === 'host' && ! $room->space_id, 403);
         if (! \App\Support\SmartLab::flag('smart_ai_enabled')) {
             return response()->json(['ok' => false, 'mode' => 'unavailable', 'questions' => [],
                 'message' => 'طراحیِ سؤال با هوش مصنوعی توسطِ ادمینِ کل خاموش است.']);
@@ -679,7 +687,7 @@ class RoomController extends Controller
     public function examStart(Request $request, OnlineRoom $room, OnlineExamService $exams): JsonResponse
     {
         [$role] = $this->ctx($request, $room);
-        abort_unless($role === 'host' && $room->live(), 403);
+        abort_unless($role === 'host' && ! $room->space_id && $room->live(), 403);
         $d = $request->validate([
             'exam_id' => 'nullable|integer', 'questions' => 'nullable|array|max:60', 'questions.*' => 'array',
             'title' => 'nullable|string|max:150', 'mode' => 'required|in:sync,free', 'seconds' => 'nullable|integer|min:0|max:600',
@@ -733,7 +741,7 @@ class RoomController extends Controller
     public function recordChunk(Request $request, OnlineRoom $room): JsonResponse
     {
         [$role] = $this->ctx($request, $room);
-        abort_unless($role === 'host' && OnlineAccess::recordingAllowed(), 403);
+        abort_unless($role === 'host' && OnlineAccess::recordingAllowed() && ! $room->space_id, 403);
         $request->validate(['seq' => 'required|integer|min:0', 'rec' => 'nullable|integer', 'key' => 'nullable|alpha_num|max:40',
             'chunk' => 'required|file|max:51200']);
         $seq = (int) $request->input('seq');
@@ -836,11 +844,11 @@ class RoomController extends Controller
         abort_unless($this->moderator($role), 403);
         $rule = \App\Models\User::find($room->teacher_id);
 
-        return response()->json([
+        return response()->json(($room->space_id ? ['noxp' => true] : []) + [
             'rows' => $this->svc->activity($room),
             'weights' => OnlineClassService::ACTIVITY_WEIGHTS,
             // پیش‌فرضِ «نمره‌ی منفی» = قاعده‌ی مدرسه (۰ یعنی مدیر خاموشش کرده)
-            'penalty' => -OnlineClassService::xp($rule ?? $request->user(), 'online_low', -5),
+            'penalty' => $room->space_id ? 0 : -OnlineClassService::xp($rule ?? $request->user(), 'online_low', -5),
             'at' => now()->getTimestampMs(),
         ]);
     }
@@ -874,8 +882,9 @@ class RoomController extends Controller
     {
         [$role] = $this->ctx($request, $room, false);
         abort_unless($this->moderator($role), 403);
-        $audience = $room->audienceIds();
         $rows = OnlineParticipant::with('user:id,name')->where('room_id', $room->id)->where('role', 'student')->get()->keyBy('user_id');
+        // کلاسِ مستقل فهرستِ کلاسی ندارد: حاضران همان کسانی‌اند که آمده‌اند
+        $audience = $room->space_id ? $rows->keys()->map(fn ($v) => (int) $v)->all() : $room->audienceIds();
         $names = \App\Models\User::whereIn('id', $audience)->pluck('name', 'id');
         $list = collect($audience)->map(fn ($id) => [
             'id' => $id, 'name' => $names[$id] ?? ($rows[$id]->user->name ?? '—'),

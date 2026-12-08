@@ -55,6 +55,16 @@ class OnlineAccess
         return (int) (self::school($schoolId)['max'] ?? self::defaultMax());
     }
 
+    /** سقفِ دانش‌آموزانِ هم‌زمانِ یک کلاس: کلاسِ مستقل ظرفیتِ تأییدشده‌ی خودش را دارد. */
+    public static function roomMax(OnlineRoom $room): int
+    {
+        if ($room->space_id ?? null) {
+            return max(1, (int) (\App\Models\OnlineSpace::whereKey($room->space_id)->value('capacity') ?? 1));
+        }
+
+        return self::maxParticipants($room->school_id);
+    }
+
     private static function hostRow(User $user): ?object
     {
         return self::ready() ? DB::table('online_hosts')->where('user_id', $user->id)->first() : null;
@@ -82,6 +92,10 @@ class OnlineAccess
         if ($user->hasRole(Roles::SUPER_ADMIN)) {
             return true;
         }
+        // کلاسِ مستقل و حساب‌های آن هیچ ناظرِ مدرسه‌ای ندارند
+        if (($room?->space_id ?? null) || OnlineSpaces::of($user) !== null) {
+            return false;
+        }
         $school = $room?->school_id ?? $user->school_id;
         if ((int) $user->school_id !== (int) $school || ! self::schoolEnabled($school)) {
             return false;
@@ -100,6 +114,14 @@ class OnlineAccess
     {
         if ((int) $room->teacher_id === (int) $user->id) {
             return 'host';
+        }
+        // «کلاسِ آنلاینِ مستقل» قاعده‌ی خودش را دارد؛ حسابِ کلاسِ مستقل هم هرگز به کلاسِ مدرسه راه ندارد
+        // (school_id مهمان null است و (int) null همان صفر است؛ پس این بررسی باید پیش از بقیه باشد)
+        if ($room->space_id ?? null) {
+            return OnlineSpaces::roleIn($user, $room);
+        }
+        if (OnlineSpaces::of($user) !== null) {
+            return null;
         }
         if (self::canSupervise($user, $room)) {
             return 'observer';

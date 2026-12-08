@@ -20,7 +20,7 @@ class OnlineRoom extends Model
     public const HOST_GONE_MIN = 30;
 
     protected $fillable = ['school_id', 'teacher_id', 'classroom_id', 'title', 'status', 'starts_at', 'duration_min', 'started_at',
-        'ended_at', 'host_seen_at', 'media', 'settings', 'version', 'recording_path', 'recording_size', 'recording_shared', 'xp_done'];
+        'ended_at', 'host_seen_at', 'media', 'settings', 'version', 'recording_path', 'recording_size', 'recording_shared', 'xp_done', 'space_id'];
 
     protected $casts = ['starts_at' => 'datetime', 'started_at' => 'datetime', 'ended_at' => 'datetime', 'host_seen_at' => 'datetime',
         'settings' => 'array', 'recording_shared' => 'boolean', 'xp_done' => 'boolean'];

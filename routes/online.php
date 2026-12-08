@@ -4,6 +4,8 @@ use App\Http\Controllers\Online\BookController;
 use App\Http\Controllers\Online\CheckController;
 use App\Http\Controllers\Online\ManageController;
 use App\Http\Controllers\Online\RoomController;
+use App\Http\Controllers\Online\SpaceAdminController;
+use App\Http\Controllers\Online\SpaceController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -17,6 +19,34 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('admin/online')->name('a
     Route::put('/settings', [ManageController::class, 'adminSettings'])->name('online.settings');
     Route::post('/test-convert', [ManageController::class, 'adminTestConvert'])->name('online.test-convert');
     Route::put('/schools/{school}', [ManageController::class, 'adminSchool'])->name('online.school');
+});
+
+// 🎥 «کلاسِ آنلاینِ مستقل» (بدونِ عضویت در مدرسه): درخواست‌ها در پنلِ ادمینِ کل
+Route::middleware(['auth', 'role:super_admin'])->prefix('admin/online/spaces')->name('admin.spaces')->group(function () {
+    Route::get('/', [SpaceAdminController::class, 'index']);
+    Route::put('/settings', [SpaceAdminController::class, 'settings'])->name('.settings');
+    Route::post('/{space}/approve', [SpaceAdminController::class, 'approve'])->name('.approve');
+    Route::post('/{space}/reject', [SpaceAdminController::class, 'reject'])->name('.reject');
+    Route::post('/{space}/toggle', [SpaceAdminController::class, 'toggle'])->name('.toggle');
+    Route::post('/{space}/extend', [SpaceAdminController::class, 'extend'])->name('.extend');
+    Route::post('/{space}/capacity', [SpaceAdminController::class, 'capacity'])->name('.capacity');
+    Route::post('/{space}/password', [SpaceAdminController::class, 'password'])->name('.password');
+    Route::delete('/{space}', [SpaceAdminController::class, 'destroy'])->name('.destroy');
+});
+
+// صفحه‌ی عمومیِ درخواست و لینکِ ثابتِ هر کلاس (/c/{code}): بدونِ نیاز به عضویت
+Route::get('/online-class', [SpaceController::class, 'landing'])->name('space.landing');
+Route::post('/online-class', [SpaceController::class, 'store'])->middleware('throttle:30,60')->name('space.request');
+Route::prefix('c/{code}')->where(['code' => '[A-Za-z0-9]{4,16}'])->name('space.')->group(function () {
+    Route::get('/', [SpaceController::class, 'show'])->name('show');
+    Route::get('/status', [SpaceController::class, 'status'])->middleware('throttle:60,1')->name('status');
+    Route::post('/guest', [SpaceController::class, 'guest'])->middleware('throttle:20,1')->name('guest');
+    Route::post('/host', [SpaceController::class, 'host'])->middleware('throttle:20,1')->name('host');
+    Route::post('/leave', [SpaceController::class, 'leave'])->name('leave');
+    Route::middleware('auth')->group(function () {
+        Route::post('/start', [SpaceController::class, 'start'])->name('start');
+        Route::post('/password', [SpaceController::class, 'password'])->middleware('throttle:10,1')->name('password');
+    });
 });
 
 Route::middleware(['auth', 'role:school_admin'])->prefix('school/online')->name('school.')->group(function () {

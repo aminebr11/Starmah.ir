@@ -264,6 +264,7 @@ export const adminMenu = [
     { divider: 'گزارش و تنظیمات' },
     { key: 'reports', label: 'گزارش‌ها', icon: '📈', href: '/admin/reports' },
     { key: 'online', label: 'کلاسِ آنلاین', icon: '🎥', href: '/admin/online' },
+    { key: 'spaces', label: 'کلاس‌های آنلاینِ مستقل', icon: '🔗', href: '/admin/online/spaces' },
     { key: 'visits', label: 'گزارشِ بازدیدها', icon: '👁️', href: '/admin/visits' },
     { key: 'ai', label: 'مرکزِ هوش مصنوعی', icon: '🤖', href: '/admin/ai' },
     { key: 'mahoo', label: 'ماهو (دستیار)', icon: '🌙', href: '/admin/mahoo' },

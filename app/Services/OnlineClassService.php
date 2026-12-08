@@ -50,7 +50,7 @@ class OnlineClassService
             }
             $online = OnlineParticipant::where('room_id', $room->id)->where('role', 'student')->where('user_id', '!=', $user->id)
                 ->whereNull('left_at')->where('last_seen_at', '>=', now()->subSeconds(OnlineParticipant::ONLINE_SEC))->count();
-            if ($online >= OnlineAccess::maxParticipants($room->school_id)) {
+            if ($online >= OnlineAccess::roomMax($room)) {
                 return [$p, 'ظرفیتِ کلاس پر است. کمی بعد دوباره امتحان کن.'];
             }
         }
@@ -363,7 +363,7 @@ class OnlineClassService
     public function nudge(OnlineRoom $room, OnlineParticipant $p, string $body, int $xp, ?User $by): int
     {
         $cut = 0;
-        if ($xp > 0 && $p->user) {
+        if ($xp > 0 && $p->user && ! $room->space_id) {   // کلاسِ مستقل: مهمان امتیاز ندارد
             $amount = self::xp($p->user, 'online_low', -$xp);
             if ($amount < 0) {
                 rescue(fn () => $this->game->award($p->user, $amount, '📉 فعالیتِ کم در کلاسِ آنلاین — ' . $room->title, $by, OnlineRoom::class, $room->id, true), null, true);
@@ -545,7 +545,7 @@ class OnlineClassService
     /** امتیازِ حضور: کسی که دستِ‌کم نیمی از کلاس (حداکثر ۱۰ دقیقه) حاضر بوده. */
     public function rewardAttendance(OnlineRoom $room): void
     {
-        if ($room->xp_done || ! $room->started_at) {
+        if ($room->xp_done || ! $room->started_at || $room->space_id) {   // کلاسِ مستقل: بدونِ امتیاز
             return;
         }
         // یک بار و فقط یک بار (حتی با دو درخواستِ هم‌زمان)
@@ -572,7 +572,7 @@ class OnlineClassService
     public function star(OnlineRoom $room, OnlineParticipant $p, ?User $by): int
     {
         $p->increment('stars');
-        $xp = $p->user ? self::xp($p->user, 'online_star', self::STAR_XP) : 0;
+        $xp = $p->user && ! $room->space_id ? self::xp($p->user, 'online_star', self::STAR_XP) : 0;
         if ($xp > 0) {
             rescue(fn () => $this->game->award($p->user, $xp, '⭐ ستاره‌ی کلاسِ آنلاین — ' . $room->title, $by, OnlineRoom::class, $room->id), null, true);
             $p->increment('xp', $xp);
@@ -587,7 +587,7 @@ class OnlineClassService
     {
         // دو بار زدنِ «پایان» یا ساختنِ سؤالِ تازه هم‌زمان: امتیاز فقط یک بار
         $first = $poll->status === 'open' && OnlinePoll::whereKey($poll->id)->where('status', 'open')->update(['status' => 'shown']) > 0;
-        if ($first && $poll->correct !== null && $poll->xp > 0) {
+        if ($first && $poll->correct !== null && $poll->xp > 0 && ! $room->space_id) {
             $ids = DB::table('online_poll_answers')->where('poll_id', $poll->id)->where('choice', $poll->correct)->pluck('user_id');
             foreach (User::whereIn('id', $ids)->get() as $u) {
                 $xp = self::xp($u, 'online_poll', (int) $poll->xp);
@@ -619,7 +619,7 @@ class OnlineClassService
     public function announce(OnlineRoom $room): void
     {
         rescue(function () use ($room) {
-            $ids = $room->audienceIds();
+            $ids = $room->space_id ? [] : $room->audienceIds();
             if (! $ids) {
                 return;
             }
@@ -637,7 +637,7 @@ class OnlineClassService
     public function notifyScheduled(OnlineRoom $room): void
     {
         rescue(function () use ($room) {
-            $ids = $room->audienceIds();
+            $ids = $room->space_id ? [] : $room->audienceIds();
             if (! $ids || ! $room->starts_at) {
                 return;
             }

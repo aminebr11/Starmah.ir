@@ -1692,7 +1692,7 @@ export default function Room({ room, me, config, back }) {
                             </button>
                         </>
                     )}
-                    {isHost && <button type="button" className="oc-back" onClick={() => setCover((c) => ({ ...c, edit: true }))}>🖼️ {cover.url || cover.welcome ? 'تغییرِ تصویرِ خوش‌آمد' : 'گذاشتنِ تصویرِ خوش‌آمد برای بچه‌ها'}</button>}
+                    {isHost && !config.space && <button type="button" className="oc-back" onClick={() => setCover((c) => ({ ...c, edit: true }))}>🖼️ {cover.url || cover.welcome ? 'تغییرِ تصویرِ خوش‌آمد' : 'گذاشتنِ تصویرِ خوش‌آمد برای بچه‌ها'}</button>}
                     <a href={back} className="oc-back">بازگشت</a>
                 </div>
                 {cover.edit && <CoverEditor url={route('teacher.online.cover', room.id)} cover={cover.url} welcome={cover.welcome}
@@ -1749,14 +1749,14 @@ export default function Room({ room, me, config, back }) {
             <div className="oc-tabs" role="tablist">
                 <button type="button" className={panel === 'chat' ? 'on' : ''} onClick={() => setPanel('chat')}>💬 گفت‌وگو{unread > 0 && panel !== 'chat' && <i>{fa(unread)}</i>}</button>
                 <button type="button" className={panel === 'people' ? 'on' : ''} onClick={() => setPanel('people')}>👥 نفرات{hands > 0 && <i>✋{fa(hands)}</i>}{knocks > 0 && <i className="knock">🙋{fa(knocks)}</i>}</button>
-                <button type="button" className={panel === 'poll' ? 'on' : ''} onClick={() => setPanel('poll')}>{isMod ? '📝 سؤال و آزمون' : '📊 سؤال'}{isMod && exam && exam.phase !== 'end' && <i>●</i>}</button>
+                <button type="button" className={panel === 'poll' ? 'on' : ''} onClick={() => setPanel('poll')}>{isMod && !config.space ? '📝 سؤال و آزمون' : '📊 سؤال'}{isMod && exam && exam.phase !== 'end' && <i>●</i>}</button>
                 <button type="button" className="oc-side-x" onClick={() => setSheet(false)} aria-label="بستن">×</button>
             </div>
             <div className="oc-side-body">
                 {panel === 'chat' && <Chat msgs={msgs} me={me.id} chatOn={st?.settings?.chat !== false} isMod={isMod} onSend={chat} onHide={hideMsg} toggle={SW?.chat(true)} />}
                 {panel === 'people' && <People people={people} me={me.id} isMod={isMod} isHost={isHost} tiles={tiles} speaking={speaking} msOf={msOf} onPerm={perm} onStar={star} onKick={kick} onSpot={spot}
                     spotlight={st?.settings?.spotlight} onAll={allAct} openMics={!!st?.settings?.open_mics} toggles={SW && <>{SW.hands(true)}{SW.mics(true)}</>} removed={st?.removed || []} onReadmit={readmit} onLower={lowerHand} onCam={isMod ? setViewer : undefined} onActivity={isMod ? () => setActOpen(true) : undefined} />}
-                {panel === 'poll' && isMod && (
+                {panel === 'poll' && isMod && !config.space && (
                     <Suspense fallback={<div className="oc-empty">…</div>}>
                         <ErrorBoundary name="exam-host" fallback={examOops}>
                             <ExamHost ex={exam} skew={skew} R={R} isHost={isHost} smartlab={!!config.smartlab} ready={!!config.exam_ready} onChanged={examChanged} />

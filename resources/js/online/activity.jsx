@@ -109,12 +109,12 @@ export default function ActivityModal({ url, nudgeUrl, onClose }) {
                     <small className="oc-note">امتیازِ فعالیت از حضور، صحبت، پیام، جوابِ سؤال، دوربین، دست بالا و ستاره ساخته می‌شود و نسبت به بقیه‌ی همین کلاس است. هر ۱۰ ثانیه تازه می‌شود.</small>
                 </>
             )}
-            {to && <NudgeBox who={to} url={nudgeUrl} penalty={data?.penalty ?? 5} onClose={() => setTo(null)} onSent={() => { setTo(null); load(); }} />}
+            {to && <NudgeBox who={to} url={nudgeUrl} penalty={data?.penalty ?? 5} noxp={!!data?.noxp} onClose={() => setTo(null)} onSent={() => { setTo(null); load(); }} />}
         </Modal>
     );
 }
 
-function NudgeBox({ who, url, penalty, onClose, onSent }) {
+function NudgeBox({ who, url, penalty, noxp = false, onClose, onSent }) {
     const first = who.name.split(' ')[0];
     const [body, setBody] = useState(`${first} جان، فعالیتت در کلاس کم بوده. لطفاً بیشتر شرکت کن 🙂`);
     const [xp, setXp] = useState(PENALTIES.includes(penalty) ? penalty : 5);
@@ -135,15 +135,15 @@ function NudgeBox({ who, url, penalty, onClose, onSent }) {
         <div className="oc-nudge-box" role="dialog" aria-label={`پیام به ${who.name}`}>
             <b>📣 پیام به {who.name}</b>
             <textarea value={body} onChange={(e) => setBody(e.target.value.slice(0, 300))} rows={3} />
-            <div className="oc-nudge-xp" role="radiogroup" aria-label="نمره‌ی منفی">
+            {!noxp && <div className="oc-nudge-xp" role="radiogroup" aria-label="نمره‌ی منفی">
                 <span>نمره‌ی منفی:</span>
                 {PENALTIES.map((n) => (
                     <button key={n} type="button" role="radio" aria-checked={xp === n} className={xp === n ? 'on' : ''} onClick={() => setXp(n)}>
                         {n ? `${fa(n)}−` : 'بدونِ کسر'}
                     </button>
                 ))}
-            </div>
-            {penalty === 0 && <small className="oc-note">کسرِ امتیاز برای «فعالیتِ کم» در تنظیماتِ امتیازِ مدرسه خاموش است؛ فقط پیام می‌رود.</small>}
+            </div>}
+            {penalty === 0 && !noxp && <small className="oc-note">کسرِ امتیاز برای «فعالیتِ کم» در تنظیماتِ امتیازِ مدرسه خاموش است؛ فقط پیام می‌رود.</small>}
             <div className="oc-row">
                 <button type="button" className="oc-go" onClick={send} disabled={busy || !body.trim()}>{busy ? '…' : 'بفرست'}</button>
                 <button type="button" className="oc-back" onClick={onClose}>انصراف</button>

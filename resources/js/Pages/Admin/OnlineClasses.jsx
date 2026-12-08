@@ -19,6 +19,7 @@ export default function OnlineClasses({ ready, settings, active, schools }) {
 
     return (
         <DashLayout title="کلاسِ آنلاین" roleLabel="مدیر کل" menu={adminMenu} active="online">
+            <a className="panel" href="/admin/online/spaces" style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 800 }}>🔗 کلاس‌های آنلاینِ مستقل (درخواست‌های بیرون از مدرسه‌ها) ←</a>
             {!ready && <div className="panel oc-warn">جدول‌های کلاسِ آنلاین هنوز ساخته نشده‌اند.</div>}
             <form className="panel oc-admin" onSubmit={save}>
                 <h3>🛰️ حالتِ رسانه <span className="oc-st">{active === 'livekit' ? 'فعال: سرورِ LiveKit' : 'فعال: داخلی'}</span></h3>

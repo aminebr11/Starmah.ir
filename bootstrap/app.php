@@ -23,6 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // در به‌روزرسانی نباید کلِ سایت را با «خطای ۵۰۰» از کار بیندازد.
         $middleware->web(append: array_values(array_filter([
             \App\Http\Middleware\HandleInertiaRequests::class,
+            // 🎥 حساب‌های «کلاسِ آنلاینِ مستقل» جز کلاسِ خودشان جایی را نمی‌بینند
+            \App\Http\Middleware\SpaceSandbox::class,
             \App\Http\Middleware\EnsurePasswordChanged::class,
             \App\Http\Middleware\EnforceScreenTime::class,
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
