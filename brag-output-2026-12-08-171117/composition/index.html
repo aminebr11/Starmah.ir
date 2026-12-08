@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="assets/vendor/gsap.min.js"></script>
+    <style>
+@font-face{font-family:'Vazirmatn';src:url('assets/fonts/Vazirmatn-Medium.woff2') format('woff2');font-weight:500}
+@font-face{font-family:'Vazirmatn';src:url('assets/fonts/Vazirmatn-Bold.woff2') format('woff2');font-weight:700}
+@font-face{font-family:'Vazirmatn';src:url('assets/fonts/Vazirmatn-ExtraBold.woff2') format('woff2');font-weight:800}
+@font-face{font-family:'Vazirmatn';src:url('assets/fonts/Vazirmatn-Black.woff2') format('woff2');font-weight:900}
+:root{--ink:#231a45;--mut:#6b6290;--pri:#7c3aed;--bg:#f4f1ff;--yel:#ffd84d;--grn:#16a34a;--grn2:#22c55e;--line:#e7e0fb}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#170b3d}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:'Vazirmatn',sans-serif;color:var(--ink);direction:rtl}
+.ground{position:absolute;inset:0;background:radial-gradient(130% 75% at 50% 0%,#5b2bb8 0%,#331778 42%,#170b3d 100%)}
+.stars{position:absolute;left:0;top:-200px;width:1080px;height:2400px;opacity:.7;
+  background-image:radial-gradient(circle at 20px 30px,#fff 2.2px,transparent 3px),radial-gradient(circle at 140px 110px,#ffe9a8 1.6px,transparent 2.4px),
+  radial-gradient(circle at 70px 170px,#fff 1.2px,transparent 2px);background-size:180px 200px,260px 230px,150px 190px}
+.glow{position:absolute;left:40px;top:270px;width:1000px;height:1100px;border-radius:50%;background:radial-gradient(closest-side,rgba(167,139,250,.75),rgba(124,58,237,.35) 55%,transparent 100%);opacity:0}
+.w{display:inline-block}
+em{font-style:normal}
+
+/* ── هوک ── */
+.hook{position:absolute;left:60px;right:60px;top:640px;text-align:center;color:#fff}
+.hook .l1{font-weight:900;font-size:118px;line-height:1.25;letter-spacing:-1px}
+.hook .l1 em{color:var(--yel)}
+.hook .l2{position:relative;display:inline-block;margin-top:40px;font-weight:900;font-size:86px;line-height:1.3}
+.hook .l2 .hl{position:absolute;left:-14px;right:-14px;bottom:8px;height:30px;border-radius:14px;background:rgba(255,216,77,.55)}
+.hook .l2 span{position:relative}
+
+/* ── «بساز» ── */
+.relief{position:absolute;left:60px;right:60px;top:620px;text-align:center;color:#fff}
+.relief .t{font-weight:900;font-size:104px;line-height:1.3}
+.relief .t em{color:#231a45;background:var(--yel);border-radius:26px;padding:0 22px;box-shadow:0 10px 0 #d99a00}
+.relief .ps{margin-top:70px;display:flex;flex-direction:column;align-items:center;gap:26px}
+.pill{display:inline-flex;align-items:center;gap:14px;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.28);border-radius:99px;padding:14px 40px 18px;font-weight:800;font-size:50px;color:#fff}
+.pill b{color:#86efac}
+
+/* ── عنوانِ مرحله‌ها ── */
+.cap{position:absolute;left:40px;right:40px;top:284px;display:flex;align-items:center;justify-content:center;gap:22px;color:#fff;font-weight:900;font-size:62px;line-height:1.3;text-align:center;opacity:0}
+.cap .n{flex:none;width:86px;height:86px;border-radius:50%;background:var(--yel);color:#231a45;display:flex;align-items:center;justify-content:center;font-size:56px;box-shadow:0 8px 0 #d99a00}
+.cap.sm{font-size:54px}
+
+/* ── گوشی ── */
+.dev{position:absolute;left:170px;top:396px;width:740px;height:1090px}
+.scr{position:absolute;inset:0;border-radius:64px;overflow:hidden;background:var(--bg);box-shadow:0 0 0 16px #0e0730,0 0 0 18px #3d2a86,0 50px 90px rgba(5,0,30,.6)}
+.L{position:absolute;inset:0;opacity:0}
+.lbl{position:absolute;right:44px;font-weight:800;font-size:28px;color:var(--mut)}
+.inp{position:absolute;left:44px;right:44px;height:92px;border-radius:26px;background:#fff;box-shadow:0 0 0 3px var(--line);display:flex;align-items:center;padding:0 30px;font-weight:800;font-size:38px;color:var(--ink)}
+.typed{clip-path:inset(0% 0% 0% 100%)}
+.chipb{position:absolute;height:84px;border-radius:24px;background:#fff;box-shadow:0 0 0 3px var(--line),0 6px 0 #ddd3f7;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:34px;color:var(--ink)}
+.cta{position:absolute;left:44px;right:44px;border-radius:34px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:42px}
+.cta.y{background:linear-gradient(180deg,#ffd45e,#ffbb1f);color:#3b2400;box-shadow:0 10px 0 #d99a00}
+.cta.g{background:linear-gradient(180deg,#34d399,#16a34a);color:#fff;box-shadow:0 10px 0 #0f7a37}
+.cta.p{background:linear-gradient(135deg,#a78bfa,#7c3aed);color:#fff;box-shadow:0 10px 0 #5b21b6}
+.toast{position:absolute;left:44px;right:44px;border-radius:28px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:36px;opacity:0}
+.toast.ok{background:#dcfce7;color:#14532d;box-shadow:0 0 0 3px #86efac}
+.toast.hand{background:#fff7d1;color:#6b4a00;box-shadow:0 0 0 3px #fcd34d}
+.finger{position:absolute;left:0;top:0;font-size:136px;line-height:1;z-index:40;filter:drop-shadow(0 14px 14px rgba(20,10,60,.45))}
+
+/* فرم */
+.fh{position:absolute;right:44px;top:56px;font-weight:900;font-size:44px}
+.fs{position:absolute;right:44px;top:118px;font-weight:700;font-size:28px;color:var(--mut)}
+
+/* پیامک */
+.L-sms{background:linear-gradient(160deg,rgba(46,20,120,.93),rgba(109,40,217,.9) 60%,rgba(168,85,247,.88))}
+.clock{position:absolute;left:0;right:0;top:110px;text-align:center;color:#fff;font-weight:800;font-size:132px;line-height:1}
+.date{position:absolute;left:0;right:0;top:262px;text-align:center;color:#e9ddff;font-weight:700;font-size:34px}
+.sms{position:absolute;left:30px;right:30px;top:350px;background:rgba(255,255,255,.96);border-radius:40px;padding:30px 34px 36px;box-shadow:0 20px 50px rgba(10,0,40,.45)}
+.sms .hd{display:flex;align-items:center;gap:14px;font-weight:800;font-size:28px;color:var(--mut)}
+.sms .hd i{font-style:normal;width:56px;height:56px;border-radius:16px;background:#22c55e;display:flex;align-items:center;justify-content:center;font-size:32px}
+.sms .hd span{margin-right:auto}
+.sms .bd{margin-top:22px;font-weight:800;font-size:36px;line-height:1.6;color:var(--ink)}
+.sms .lk{display:inline-block;direction:ltr;margin-top:12px;border-radius:18px;padding:8px 22px;background:#ede9fe;color:#5b21b6;font-weight:900;font-size:36px}
+.sms .row{margin-top:16px;display:flex;justify-content:space-between;align-items:center;background:#f6f3ff;border-radius:20px;padding:14px 24px;font-weight:800;font-size:32px;opacity:0}
+.sms .row b{direction:ltr;font-weight:900;color:#231a45;letter-spacing:1px}
+
+/* صفحه‌ی لینک */
+.jh{position:absolute;left:30px;right:30px;top:40px;height:270px;border-radius:40px;background:linear-gradient(135deg,#2e1a7a,#6d28d9);color:#fff;padding:36px 40px}
+.jh b{display:block;font-weight:900;font-size:52px}
+.jh small{display:block;font-weight:700;font-size:30px;color:#e4dcff;margin-top:8px}
+.jh .st{display:inline-block;margin-top:20px;background:rgba(255,255,255,.18);border-radius:99px;padding:8px 24px;font-weight:800;font-size:28px}
+.tabs{position:absolute;left:44px;right:44px;top:350px;height:96px;border-radius:30px;background:#e9e3fb;display:flex;padding:8px;gap:8px}
+.tabs div{flex:1;border-radius:24px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:32px;color:var(--mut)}
+.tabs .on{background:#fff;color:var(--ink);box-shadow:0 4px 0 #d6ccf6}
+.avs{position:absolute;left:0;right:0;top:930px;display:flex;justify-content:center;gap:16px}
+.av{width:96px;height:96px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:32px;color:#fff;box-shadow:0 0 0 5px #fff;opacity:0}
+
+/* کلاس */
+.tb{position:absolute;left:0;right:0;top:0;height:150px;background:linear-gradient(120deg,#2e1a7a,#6d28d9);color:#fff;padding:50px 36px 0;display:flex;align-items:flex-start;gap:16px}
+.tb .tt{flex:1}
+.tb b{display:block;font-weight:900;font-size:38px;line-height:1.2}
+.tb small{display:block;font-weight:700;font-size:28px;color:#e4dcff;margin-top:2px}
+.tb small i{display:inline-block;width:14px;height:14px;border-radius:50%;background:#ff4d6d;margin-left:8px;vertical-align:middle}
+.tb .cnt{background:rgba(255,255,255,.18);border-radius:22px;padding:8px 18px;font-weight:800;font-size:28px}
+.board{position:absolute;left:28px;right:28px;top:176px;height:560px;border-radius:34px;background:#fff;box-shadow:0 0 0 3px var(--line);overflow:hidden;
+  background-image:linear-gradient(#efeafd 2px,transparent 2px),linear-gradient(90deg,#efeafd 2px,transparent 2px);background-size:46px 46px}
+.eq{position:absolute;left:0;right:0;top:70px;text-align:center;direction:ltr;font-weight:900;font-size:120px;color:#1d4ed8;clip-path:inset(0% 100% 0% 0%)}
+.ink{position:absolute;left:120px;top:240px;width:470px;height:150px}
+.ink path{fill:none;stroke:#e11d48;stroke-width:12;stroke-linecap:round;stroke-linejoin:round}
+.bstar{position:absolute;right:60px;top:40px;font-size:96px;opacity:0}
+.cam{position:absolute;left:52px;top:560px;width:190px;height:190px;border-radius:50%;background:linear-gradient(160deg,#fde68a,#f59e0b);display:flex;align-items:center;justify-content:center;font-size:112px;box-shadow:0 0 0 7px #fff,0 14px 30px rgba(40,10,90,.3)}
+.cam .rg{position:absolute;inset:-14px;border-radius:50%;box-shadow:0 0 0 8px var(--grn2);opacity:0}
+.poll{position:absolute;left:280px;right:30px;top:752px;border-radius:30px;background:#fff;box-shadow:0 0 0 3px var(--line),0 10px 0 #e3dbfa;padding:14px 24px;opacity:0}
+.poll .q{font-weight:900;font-size:32px}
+.poll .o{position:relative;margin-top:8px;height:46px;border-radius:16px;background:#f1edfb;overflow:hidden;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font-weight:900;font-size:28px}
+.poll .o i{position:absolute;right:0;top:0;bottom:0;width:0;background:#c4b5fd;border-radius:16px}
+.poll .o.ok i{background:#86efac}
+.poll .o span,.poll .o b{position:relative}
+.bar{position:absolute;left:0;right:0;bottom:0;height:142px;background:#fff;display:flex;justify-content:center;gap:10px;padding-top:14px;box-shadow:0 -2px 0 var(--line)}
+.cb{position:relative;width:128px;height:112px;border-radius:28px;background:#f1edfb;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:800;font-size:28px;color:var(--ink)}
+.cb span{font-size:44px;line-height:1}
+.cb.on{background:#dcfce7}
+
+/* گزارش */
+.L-rep{background:#fff}
+.rh{position:absolute;right:44px;top:50px;font-weight:900;font-size:48px}
+.rs{position:absolute;right:44px;top:116px;font-weight:700;font-size:28px;color:var(--mut)}
+.rcs{position:absolute;left:44px;right:44px;top:180px;display:flex;gap:18px}
+.rc{flex:1;height:160px;border-radius:30px;background:#f6f3ff;box-shadow:0 0 0 3px var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.rc b{font-weight:900;font-size:64px;color:#6d28d9;line-height:1.1}
+.rc span{font-weight:800;font-size:28px;color:var(--mut)}
+.rt{position:absolute;left:44px;right:44px;top:380px}
+.rr{display:flex;align-items:center;height:96px;border-bottom:2px solid #f0ebfd;font-weight:800;font-size:32px}
+.rr.h{height:70px;font-size:28px;color:var(--mut)}
+.rr .nm{flex:1}
+.rr .ss{width:170px;text-align:center}
+.rr .lv{width:190px;text-align:center}
+.lvb{display:inline-block;border-radius:99px;padding:4px 18px;font-size:28px;font-weight:900}
+.lvb.hi{background:#dcfce7;color:#166534}.lvb.mid{background:#fef3c7;color:#92400e}.lvb.lo{background:#fee2e2;color:#991b1b}
+
+/* پایان */
+.out{position:absolute;left:40px;right:40px;top:330px;text-align:center;color:#fff}
+.emb{width:200px;height:200px;border-radius:50%;box-shadow:0 0 0 10px rgba(255,255,255,.18),0 24px 60px rgba(10,0,40,.55);opacity:0}
+.wm{margin-top:20px;font-weight:900;font-size:76px;opacity:0}
+.wm em{color:var(--yel)}
+.ot{margin-top:40px;font-weight:900;font-size:112px;line-height:1.25;letter-spacing:-1px}
+.os{margin-top:26px;font-weight:800;font-size:46px;color:#e4dcff;opacity:0}
+.oc{display:inline-flex;flex-direction:column;align-items:center;margin-top:48px;border-radius:44px;padding:26px 64px 30px;background:linear-gradient(180deg,#ffd45e,#ffbb1f);color:#3b2400;box-shadow:0 14px 0 #d99a00,0 30px 60px rgba(10,0,40,.45);opacity:0}
+.oc b{font-weight:900;font-size:58px}
+.oc span{direction:ltr;font-weight:900;font-size:44px;color:#6b3f00;margin-top:4px}
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="25" data-width="1080" data-height="1920">
+      <div class="ground"><div class="stars" id="stars"></div></div>
+      <div class="glow" id="glow"></div>
+
+      <!-- ۱) هوک -->
+      <div class="hook" id="hook">
+        <div class="l1"><span class="w">معلمِ</span> <em class="w">خصوصی</em> <span class="w">هستی؟</span></div>
+        <div class="l2" id="l2"><i class="hl" id="hl"></i><span>یا آموزشگاه داری؟</span></div>
+      </div>
+
+      <!-- ۲) «بساز» -->
+      <div class="relief" id="relief">
+        <div class="t"><span class="w">کلاسِ</span> <span class="w">آنلاینِ</span> <em class="w">خودت</em><br /><span class="w">را</span> <span class="w">بساز</span></div>
+        <div class="ps"><div class="pill" id="p1"><b>✓</b> بدونِ عضویت در مدرسه</div><div class="pill" id="p2"><b>✓</b> بدونِ نصبِ برنامه</div></div>
+      </div>
+
+      <!-- عنوانِ مرحله‌ها -->
+      <div class="cap" id="c1"><span class="n">۱</span><span>درخواست بده</span></div>
+      <div class="cap" id="c2"><span class="n">۲</span><span>لینک و رمز با پیامک</span></div>
+      <div class="cap sm" id="c3"><span class="n">۳</span><span>شاگردها فقط با نام وارد می‌شوند</span></div>
+      <div class="cap" id="c4"><span>یک کلاسِ واقعی، روی هر گوشی</span></div>
+      <div class="cap sm" id="c5"><span>گزارشِ حضور و فعالیت، آماده‌ی چاپ</span></div>
+
+      <!-- گوشی -->
+      <div class="dev" id="dev">
+        <div class="scr">
+          <!-- فرمِ درخواست (/online-class) -->
+          <div class="L L-form" id="Lform" data-layout-allow-occlusion data-layout-allow-overlap>
+            <div class="fh">🎥 درخواستِ کلاسِ آنلاین</div>
+            <div class="fs">بدونِ عضویت در مدرسه</div>
+            <div class="lbl" style="top:190px">نام و نام خانوادگی</div>
+            <div class="inp" style="top:232px">مریم احمدی</div>
+            <div class="lbl" style="top:350px">عنوانِ کلاس یا درس</div>
+            <div class="inp" id="in2" style="top:392px"><span class="typed" id="t1">ریاضیِ خصوصی</span></div>
+            <div class="lbl" style="top:510px">ظرفیت</div>
+            <div class="chipb" style="top:552px;right:44px;width:146px">۵ نفر</div>
+            <div class="chipb" style="top:552px;right:204px;width:146px">۱۰ نفر</div>
+            <div class="chipb" id="k20" style="top:552px;right:364px;width:146px">۲۰ نفر</div>
+            <div class="chipb" style="top:552px;right:524px;width:146px">۳۰ نفر</div>
+            <div class="lbl" style="top:660px">مدت</div>
+            <div class="chipb" style="top:702px;right:44px;width:200px">یک هفته</div>
+            <div class="chipb" id="k1m" style="top:702px;right:258px;width:200px">یک ماه</div>
+            <div class="chipb" style="top:702px;right:472px;width:200px">سه ماه</div>
+            <div class="cta y" id="send" style="top:830px;height:110px">ارسالِ درخواست 🎥</div>
+            <div class="toast ok" id="ok1" style="top:968px;height:88px">✅ درخواستِ شما ثبت شد</div>
+          </div>
+
+          <!-- پیامک -->
+          <div class="L L-sms" id="Lsms" data-layout-allow-occlusion data-layout-allow-overlap>
+            <div class="clock">۱۰:۲۴</div>
+            <div class="date">سه‌شنبه، ۱۸ آذر</div>
+            <div class="sms" id="sms">
+              <div class="hd"><i>💬</i>پیامک · ستاره ماه<span>الان</span></div>
+              <div class="bd">کلاسِ آنلاینِ «ریاضیِ خصوصی» فعال شد.<br />لینکِ کلاس:<br /><span class="lk" id="lk">starmah.ir/c/8kq2m7xa</span></div>
+              <div class="row" id="r1">نام کاربری<b>09121112233</b></div>
+              <div class="row" id="r2">رمز<b>48291736</b></div>
+            </div>
+          </div>
+
+          <!-- صفحه‌ی لینکِ کلاس (/c/…) -->
+          <div class="L L-join" id="Ljoin">
+            <div class="jh"><b>ریاضیِ خصوصی</b><small>👩‍🏫 مریم احمدی</small><span class="st">🟢 کلاس در حالِ برگزاری است</span></div>
+            <div class="tabs"><div class="on">🎒 دانش‌آموزم</div><div>👩‍🏫 معلمِ کلاسم</div></div>
+            <div class="lbl" style="top:480px">نام و نام خانوادگی</div>
+            <div class="inp" id="in3" style="top:522px"><span class="typed" id="t2">سارا محمدی</span></div>
+            <div class="cta g" id="enter" style="top:660px;height:112px">ورود به کلاس 🚀</div>
+            <div class="toast ok" id="ok2" style="top:812px;height:88px">👋 سارا وارد شد</div>
+            <div class="avs">
+              <div class="av" style="background:#f43f5e">س‌م</div><div class="av" style="background:#0ea5e9">ع‌ر</div>
+              <div class="av" style="background:#f59e0b">ن‌ص</div><div class="av" style="background:#22c55e">ه‌ن</div><div class="av" style="background:#8b5cf6">+۸</div>
+            </div>
+          </div>
+
+          <!-- کلاس -->
+          <div class="L L-room" id="Lroom">
+            <div class="tb"><div class="tt"><b>ریاضیِ خصوصی</b><small><i></i>زنده · ۱۲:۴۰</small></div><div class="cnt">👥 ۱۲</div></div>
+            <div class="board">
+              <div class="eq" id="eq">2 + 3 = 5</div>
+              <svg class="ink" viewBox="0 0 470 150"><path id="ink" d="M20 60 C 90 140, 150 140, 200 80 S 330 10, 450 70" /></svg>
+              <div class="bstar" id="bstar">⭐</div>
+            </div>
+            <div class="cam" id="cam">👩‍🏫<i class="rg" id="rg"></i></div>
+            <div class="toast hand" id="hand" style="left:270px;right:44px;top:620px;height:96px;font-size:32px">✋ سارا دستش را بالا برد</div>
+            <div class="poll" id="poll">
+              <div class="q">📊 ۳ × ۴ = ؟</div>
+              <div class="o ok"><i id="b1"></i><span>۱۲</span><b id="v1">۰٪</b></div>
+              <div class="o"><i id="b2"></i><span>۷</span><b id="v2">۰٪</b></div>
+            </div>
+            <div class="bar"><div class="cb on"><span>🎤</span>میک</div><div class="cb"><span>📷</span>دوربین</div><div class="cb" id="bh"><span>✋</span>دست بالا</div><div class="cb"><span>😀</span>واکنش</div><div class="cb"><span>📊</span>سؤال</div></div>
+          </div>
+
+          <!-- گزارش -->
+          <div class="L L-rep" id="Lrep">
+            <div class="rh">📋 گزارشِ کلاس</div>
+            <div class="rs">ریاضیِ خصوصی · ۱۸ آذر ۱۴۰۵</div>
+            <div class="rcs"><div class="rc"><b id="n1">۰</b><span>حاضر</span></div><div class="rc"><b id="n2">۰</b><span>دقیقه</span></div><div class="rc"><b id="n3">۰</b><span>پیام</span></div></div>
+            <div class="rt">
+              <div class="rr h"><span class="nm">نام</span><span class="ss">جلسه‌ها</span><span class="lv">فعالیت</span></div>
+              <div class="rr rw"><span class="nm">سارا محمدی</span><span class="ss">۵ از ۵</span><span class="lv"><i class="lvb hi">فعال</i></span></div>
+              <div class="rr rw"><span class="nm">علی رضایی</span><span class="ss">۵ از ۵</span><span class="lv"><i class="lvb hi">فعال</i></span></div>
+              <div class="rr rw"><span class="nm">نیما صالحی</span><span class="ss">۴ از ۵</span><span class="lv"><i class="lvb mid">متوسط</i></span></div>
+              <div class="rr rw"><span class="nm">هستی نادری</span><span class="ss">۳ از ۵</span><span class="lv"><i class="lvb lo">کم‌فعالیت</i></span></div>
+            </div>
+            <div class="cta p" id="print" style="top:900px;height:110px">🖨️ چاپ / ذخیره‌ی PDF</div>
+          </div>
+        </div>
+        <div class="finger" id="finger" data-layout-ignore>👆</div>
+      </div>
+
+      <!-- برچسب‌های امکانات (دورِ گوشی) -->
+      <div class="pill" id="f1" data-layout-allow-overlap style="position:absolute;right:62px;top:520px;background:#ffffff;color:#231a45;border:0;box-shadow:0 12px 30px rgba(10,0,40,.4);font-size:40px;padding:14px 32px 18px;opacity:0">🖍️ تخته‌ی هوشمند</div>
+      <div class="pill" id="f2" data-layout-allow-overlap style="position:absolute;right:62px;top:690px;background:#ffffff;color:#231a45;border:0;box-shadow:0 12px 30px rgba(10,0,40,.4);font-size:40px;padding:14px 32px 18px;opacity:0">🎥 صدا و تصویر</div>
+      <div class="pill" id="f3" data-layout-allow-overlap style="position:absolute;right:62px;top:860px;background:#ffffff;color:#231a45;border:0;box-shadow:0 12px 30px rgba(10,0,40,.4);font-size:40px;padding:14px 32px 18px;opacity:0">✋ دستِ بالا</div>
+      <div class="pill" id="f4" data-layout-allow-overlap style="position:absolute;right:62px;top:1030px;background:#ffffff;color:#231a45;border:0;box-shadow:0 12px 30px rgba(10,0,40,.4);font-size:40px;padding:14px 32px 18px;opacity:0">📊 سؤالِ سریع</div>
+
+      <!-- پایان -->
+      <div class="out" id="out">
+        <img class="emb" id="emb" src="assets/img/hero-emblem-560.webp" alt="" />
+        <div class="wm" id="wm">ستاره <em>ماه</em></div>
+        <div class="ot"><span class="w">کلاسِ</span> <span class="w">آنلاینِ</span> <span class="w">مستقل</span></div>
+        <div class="os" id="os">بدونِ نصب · روی گوشی و لپ‌تاپ</div>
+        <div class="oc" id="oc"><b>درخواستِ کلاس 👈</b><span>starmah.ir/online-class</span></div>
+      </div>
+
+      <audio id="music" data-start="0" data-duration="25" data-track-index="20" data-volume="0.55" data-fade-out="1.0" src="assets/music/bed.mp3"></audio>
+      <audio id="fx-00" data-start="0.15" data-duration="0.183" data-track-index="30" data-volume="0.8" src="assets/sfx/impactSoft_medium_001.ogg"></audio>
+      <audio id="fx-01" data-start="1.60" data-duration="0.191" data-track-index="30" data-volume="0.6" src="assets/sfx/drop_002.ogg"></audio>
+      <audio id="fx-02" data-start="3.70" data-duration="0.147" data-track-index="30" data-volume="0.75" src="assets/sfx/impactSoft_medium_004.ogg"></audio>
+      <audio id="fx-03" data-start="4.23" data-duration="0.11" data-track-index="30" data-volume="0.55" src="assets/sfx/drop_001.ogg"></audio>
+      <audio id="fx-04" data-start="4.75" data-duration="0.11" data-track-index="30" data-volume="0.55" src="assets/sfx/drop_001.ogg"></audio>
+      <audio id="fx-05" data-start="6.30" data-duration="0.601" data-track-index="30" data-volume="0.6" src="assets/sfx/card-slide-1.ogg"></audio>
+      <audio id="fx-06" data-start="6.74" data-duration="0.25" data-track-index="31" data-volume="0.45" src="assets/sfx/keypress-003.wav"></audio>
+      <audio id="fx-07" data-start="6.83" data-duration="0.25" data-track-index="32" data-volume="0.45" src="assets/sfx/keypress-011.wav"></audio>
+      <audio id="fx-08" data-start="6.92" data-duration="0.25" data-track-index="30" data-volume="0.45" src="assets/sfx/keypress-019.wav"></audio>
+      <audio id="fx-09" data-start="7.01" data-duration="0.25" data-track-index="31" data-volume="0.45" src="assets/sfx/keypress-007.wav"></audio>
+      <audio id="fx-10" data-start="7.10" data-duration="0.25" data-track-index="32" data-volume="0.45" src="assets/sfx/keypress-023.wav"></audio>
+      <audio id="fx-11" data-start="7.19" data-duration="0.25" data-track-index="30" data-volume="0.45" src="assets/sfx/keypress-015.wav"></audio>
+      <audio id="fx-12" data-start="7.38" data-duration="0.056" data-track-index="31" data-volume="0.7" src="assets/sfx/click2.ogg"></audio>
+      <audio id="fx-13" data-start="7.91" data-duration="0.056" data-track-index="30" data-volume="0.7" src="assets/sfx/click2.ogg"></audio>
+      <audio id="fx-14" data-start="8.44" data-duration="0.01" data-track-index="30" data-volume="0.8" src="assets/sfx/click_003.ogg"></audio>
+      <audio id="fx-15" data-start="8.52" data-duration="0.614" data-track-index="30" data-volume="0.55" src="assets/sfx/switch_007.ogg"></audio>
+      <audio id="fx-16" data-start="9.55" data-duration="0.655" data-track-index="30" data-volume="0.55" src="assets/sfx/impactPlate_light_001.ogg"></audio>
+      <audio id="fx-17" data-start="9.80" data-duration="0.655" data-track-index="31" data-volume="0.45" src="assets/sfx/impactPlate_light_001.ogg"></audio>
+      <audio id="fx-18" data-start="10.54" data-duration="0.21" data-track-index="30" data-volume="0.35" src="assets/sfx/impactGlass_light_001.ogg"></audio>
+      <audio id="fx-19" data-start="12.62" data-duration="0.601" data-track-index="30" data-volume="0.5" src="assets/sfx/card-slide-1.ogg"></audio>
+      <audio id="fx-20" data-start="13.02" data-duration="0.25" data-track-index="31" data-volume="0.45" src="assets/sfx/keypress-007.wav"></audio>
+      <audio id="fx-21" data-start="13.10" data-duration="0.25" data-track-index="32" data-volume="0.45" src="assets/sfx/keypress-023.wav"></audio>
+      <audio id="fx-22" data-start="13.18" data-duration="0.25" data-track-index="33" data-volume="0.45" src="assets/sfx/keypress-015.wav"></audio>
+      <audio id="fx-23" data-start="13.26" data-duration="0.25" data-track-index="30" data-volume="0.45" src="assets/sfx/keypress-027.wav"></audio>
+      <audio id="fx-24" data-start="13.34" data-duration="0.25" data-track-index="31" data-volume="0.45" src="assets/sfx/keypress-003.wav"></audio>
+      <audio id="fx-25" data-start="13.42" data-duration="0.25" data-track-index="32" data-volume="0.45" src="assets/sfx/keypress-011.wav"></audio>
+      <audio id="fx-26" data-start="13.70" data-duration="0.056" data-track-index="30" data-volume="0.7" src="assets/sfx/click2.ogg"></audio>
+      <audio id="fx-27" data-start="13.95" data-duration="0.191" data-track-index="30" data-volume="0.55" src="assets/sfx/drop_002.ogg"></audio>
+      <audio id="fx-28" data-start="15.26" data-duration="0.601" data-track-index="30" data-volume="0.45" src="assets/sfx/card-slide-1.ogg"></audio>
+      <audio id="fx-29" data-start="15.81" data-duration="0.11" data-track-index="31" data-volume="0.5" src="assets/sfx/drop_001.ogg"></audio>
+      <audio id="fx-30" data-start="16.86" data-duration="0.11" data-track-index="30" data-volume="0.5" src="assets/sfx/drop_001.ogg"></audio>
+      <audio id="fx-31" data-start="17.39" data-duration="0.11" data-track-index="30" data-volume="0.5" src="assets/sfx/drop_001.ogg"></audio>
+      <audio id="fx-32" data-start="17.91" data-duration="0.147" data-track-index="30" data-volume="0.5" src="assets/sfx/impactSoft_medium_004.ogg"></audio>
+      <audio id="fx-33" data-start="18.96" data-duration="0.21" data-track-index="30" data-volume="0.5" src="assets/sfx/impactGlass_light_001.ogg"></audio>
+      <audio id="fx-34" data-start="19.47" data-duration="0.601" data-track-index="30" data-volume="0.45" src="assets/sfx/card-slide-1.ogg"></audio>
+      <audio id="fx-35" data-start="19.72" data-duration="0.287" data-track-index="31" data-volume="0.5" src="assets/sfx/chips-stack-1.ogg"></audio>
+      <audio id="fx-36" data-start="21.07" data-duration="0.01" data-track-index="30" data-volume="0.8" src="assets/sfx/click_003.ogg"></audio>
+      <audio id="fx-37" data-start="21.75" data-duration="0.191" data-track-index="30" data-volume="0.55" src="assets/sfx/drop_002.ogg"></audio>
+      <audio id="fx-38" data-start="22.65" data-duration="1.48" data-track-index="30" data-volume="0.6" src="assets/sfx/impactBell_heavy_000.ogg"></audio>
+      <audio id="fx-39" data-start="22.80" data-duration="0.614" data-track-index="31" data-volume="0.4" src="assets/sfx/switch_007.ogg"></audio>
+    </div>
+    <script>
+      const RMS = [0.781,0.749,0.487,0.436,0.369,0.335,0.342,0.358,0.481,0.439,0.445,0.431,0.437,0.373,0.339,0.327,1.000,0.610,0.419,0.331,0.322,0.307,0.303,0.289,0.323,0.324,0.301,0.283,0.269,0.266,0.262,0.423,0.883,0.559,0.418,0.392,0.310,0.286,0.271,0.277,0.283,0.268,0.262,0.265,0.348,0.310,0.246,0.666,0.774,0.550,0.404,0.310,0.242,0.241,0.215,0.347,0.490,0.436,0.423,0.388,0.314,0.220,0.178,0.744,0.715,0.546,0.410,0.347,0.346,0.334,0.326,0.445,0.388,0.351,0.328,0.275,0.274,0.253,0.238,0.807,0.695,0.411,0.325,0.294,0.321,0.287,0.324,0.248,0.258,0.235,0.252,0.246,0.269,0.238,0.278,0.836,0.637,0.472,0.394,0.276,0.290,0.260,0.249,0.278,0.223,0.202,0.192,0.295,0.244,0.187,0.489,0.865,0.549,0.425,0.278,0.179,0.197,0.158,0.272,0.403,0.383,0.355,0.304,0.287,0.204,0.168,0.687,0.672,0.532,0.457,0.373,0.376,0.372,0.344,0.442,0.482,0.429,0.422,0.399,0.379,0.315,0.313,0.768,0.594,0.425,0.378,0.347,0.386,0.368,0.415,0.430,0.337,0.294,0.278,0.291,0.307,0.292,0.247,0.835,0.644,0.456,0.470,0.315,0.305,0.306,0.264,0.305,0.302,0.256,0.218,0.315,0.279,0.236,0.359,0.916,0.662,0.395,0.381,0.200,0.224,0.210,0.267,0.391,0.395,0.370,0.333,0.331,0.222,0.160,0.531,0.823,0.511,0.477,0.345,0.353,0.342,0.322,0.410,0.474,0.459,0.457,0.379,0.317,0.313,0.281,0.759,0.719,0.384,0.332,0.358,0.278,0.273,0.241,0.335,0.315,0.312,0.302,0.307,0.370,0.310,0.290,0.742,0.726,0.405,0.367,0.314,0.215,0.214,0.198,0.245,0.318,0.255,0.283,0.307,0.373,0.315,0.304,0.900,0.658,0.492,0.299,0.333,0.234,0.296,0.222,0.368,0.298,0.308,0.349,0.193,0.205,0.162,0.394,0.834,0.662,0.430,0.388,0.359,0.355,0.364,0.400,0.482,0.415,0.402,0.394,0.392,0.333,0.274,0.590,0.895,0.414,0.383,0.323,0.330,0.314,0.287,0.295,0.350,0.337,0.333,0.300,0.300,0.275,0.263,0.698,0.735,0.546,0.430,0.344,0.318,0.290,0.250,0.281,0.287,0.286,0.256,0.312,0.381,0.339,0.380,0.802,0.664,0.465,0.427,0.288,0.262,0.234,0.223,0.416,0.470,0.421,0.370,0.338,0.239,0.215,0.213,0.888,0.619,0.478,0.414,0.379,0.368,0.385,0.381,0.496,0.426,0.373,0.354,0.307,0.284,0.266,0.408,0.861,0.478,0.405,0.272,0.327,0.320,0.291,0.296,0.288,0.259,0.264,0.231,0.288,0.273,0.281,0.582,0.824,0.519,0.481,0.366,0.261,0.270,0.252,0.275,0.299,0.216,0.194,0.220,0.300,0.232,0.182,0.754,0.714,0.463,0.378,0.251,0.220,0.193,0.189,0.329,0.430,0.366,0.334,0.333,0.234,0.200,0.167,0.814,0.620,0.555,0.419,0.407,0.360,0.349,0.373,0.509,0.470,0.436,0.435,0.358,0.354,0.334,0.361,0.787,0.509,0.420,0.323,0.399,0.334,0.347,0.339,0.315,0.286,0.267,0.262,0.284,0.262,0.276,0.505,0.817,0.558,0.477,0.398,0.351,0.321,0.318,0.296,0.301,0.266,0.254,0.242,0.339,0.285,0.232,0.700,0.795,0.475,0.360,0.312,0.258,0.203,0.206,0.310,0.453,0.390,0.410,0.412,0.272,0.206,0.159,0.255,0.319,0.328,0.315,0.362,0.374,0.351,0.469,0.491,0.509,0.512,0.442,0.348,0.368,0.374,0.364,0.337,0.328,0.291,0.276,0.351,0.334,0.305,0.330,0.288,0.300,0.279,0.237,0.301,0.316,0.311,0.355,0.369,0.385,0.278,0.333,0.200,0.200,0.114,0.113,0.153,0.087,0.084,0.074,0.268,0.197,0.158,0.171,0.201,0.168,0.153,0.121,0.160,0.158,0.139,0.161,0.189,0.195,0.198,0.198,0.179,0.203,0.159,0.790,0.594,0.445,0.468,0.432,0.407,0.396,0.393,0.486,0.559,0.492,0.491,0.433,0.389,0.368,0.341,0.861,0.547,0.393,0.392,0.451,0.492,0.452,0.384,0.394,0.389,0.384,0.370,0.385,0.420,0.384,0.460,0.837,0.600,0.498,0.396,0.340,0.362,0.345,0.291,0.349,0.353,0.356,0.367,0.520,0.497,0.417,0.618,0.729,0.488,0.383,0.335,0.317,0.331,0.332,0.316,0.613,0.576,0.517,0.540,0.504,0.476,0.411,0.796,0.632,0.453,0.373,0.343,0.364,0.422,0.369,0.443,0.543,0.478,0.361,0.335,0.345,0.322,0.342,0.796,0.589,0.424,0.318,0.420,0.475,0.476,0.435,0.400,0.390,0.374,0.334,0.353,0.330,0.318,0.333,0.818,0.636,0.465,0.423,0.352,0.394,0.406,0.374,0.333,0.358,0.351,0.335,0.493,0.498,0.394,0.444,0.800,0.624,0.382,0.378,0.326,0.358,0.337,0.335,0.527,0.471,0.477,0.414,0.431,0.443,0.388,0.706,0.659,0.397,0.412,0.331,0.351,0.340,0.360,0.457,0.558,0.550,0.498,0.474,0.454,0.423,0.384,0.795,0.555,0.288,0.384,0.395,0.505,0.472,0.416,0.437,0.424,0.408,0.373,0.380,0.394,0.373,0.361,0.779,0.622,0.472,0.463,0.369,0.380,0.377,0.371,0.380,0.413,0.428,0.404,0.461,0.472,0.429,0.398,0.876,0.536,0.406,0.379,0.377,0.327,0.307,0.320,0.578,0.602,0.516,0.537,0.516,0.442,0.403,0.539,0.750,0.456,0.409,0.419,0.416,0.388,0.451,0.370,0.492,0.512,0.464,0.447,0.418,0.360,0.384,0.719,0.664,0.410,0.409,0.303,0.516,0.393,0.408,0.332,0.429,0.395,0.398,0.342,0.408,0.400,0.334,0.770,0.634,0.440,0.489,0.353,0.320,0.345,0.308,0.266,0.393,0.371,0.353,0.429,0.473,0.470,0.416,0.831,0.594,0.444,0.437,0.380,0.466,0.393,0.387];
+      const FA = (n) => String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
+      const $ = (s) => document.querySelector(s);
+      const $$ = (s) => document.querySelectorAll(s);
+      const tl = gsap.timeline({ paused: true });
+
+      // ── حالت‌های آغاز ──
+      gsap.set(['#relief', '#out .ot .w'], { opacity: 0 });
+      gsap.set('#dev', { y: 1700, rotation: 6, scale: .78, transformOrigin: '50% 0%' });
+      gsap.set('#finger', { x: 700, y: 2400 });
+      gsap.set('#hl', { scaleX: 0, transformOrigin: '100% 50%' });
+
+      // پس‌زمینه
+      tl.fromTo('#stars', { y: 0 }, { y: -180, duration: 25, ease: 'none' }, 0);
+      // درخششِ پشتِ گوشی با انرژیِ موسیقی (RMS هر فریم)
+      const glowEl = $('#glow');
+      tl.to({}, { duration: 25, ease: 'none', onUpdate() {
+        const f = Math.min(RMS.length - 1, Math.max(0, Math.floor(this.time() * 30)));
+        glowEl.style.transform = `scale(${1 + 0.06 * (RMS[f] || 0)})`;
+        glowEl.style.filter = `brightness(${0.85 + 0.35 * (RMS[f] || 0)})`;
+      } }, 0);
+
+      const pop = (el, at, from = .6) => tl.fromTo(el, { opacity: 0, scale: from }, { opacity: 1, scale: 1, duration: .38, ease: 'back.out(1.8)' }, at);
+      const capIn = (el, at) => tl.fromTo(el, { opacity: 0, y: 40, filter: 'blur(10px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: .35, ease: 'power4.out' }, at);
+      const capOut = (el, at) => tl.to(el, { opacity: 0, y: -30, filter: 'blur(10px)', duration: .2, ease: 'power3.in' }, at);
+      const layerIn = (el, at, from = { x: -90 }) => tl.fromTo(el, { opacity: 0, filter: 'blur(14px)', ...from }, { opacity: 1, x: 0, y: 0, scale: 1, filter: 'blur(0px)', duration: .4, ease: 'expo.out' }, at);
+      const layerOut = (el, at) => tl.to(el, { opacity: 0, x: 90, filter: 'blur(14px)', duration: .22, ease: 'power3.in' }, at);
+      const fingerTo = (x, y, at, dur = .35) => tl.to('#finger', { x: x - 56, y: y - 8, duration: dur, ease: 'power3.out' }, at);
+      const tap = (target, at) => {
+        tl.to('#finger', { scale: .86, duration: .07, ease: 'power2.in' }, at - .07);
+        tl.to('#finger', { scale: 1, duration: .16, ease: 'back.out(2)' }, at);
+        tl.to(target, { scale: .93, duration: .07, ease: 'power2.in' }, at - .07);
+        tl.to(target, { scale: 1, duration: .22, ease: 'back.out(2.4)' }, at);
+      };
+      const fingerAway = (at) => tl.to('#finger', { x: 700, y: 2400, duration: .35, ease: 'power3.in' }, at);
+      const type = (el, inp, from, to) => {
+        tl.to(inp, { boxShadow: '0 0 0 4px #8b5cf6', duration: .15 }, from - .15);
+        tl.fromTo(el, { clipPath: 'inset(0% 0% 0% 100%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: to - from, ease: 'steps(9)' }, from);
+        tl.to(inp, { boxShadow: '0 0 0 3px #e7e0fb', duration: .2 }, to + .3);
+      };
+
+      // ── ۱) هوک ──
+      tl.fromTo('#hook .l1 .w', { opacity: .55, scale: 1.45, filter: 'blur(6px)' }, { opacity: 1, scale: 1, filter: 'blur(0px)', duration: .4, stagger: .12, ease: 'expo.out' }, 0);
+      tl.fromTo('#l2', { opacity: 0, y: 60 }, { opacity: 1, y: 0, duration: .4, ease: 'back.out(1.7)' }, 1.6); // beat-locked: 1.60s
+      tl.to('#hl', { scaleX: 1, duration: .45, ease: 'power3.out' }, 1.75);
+      tl.fromTo('#hook', { scale: 1 }, { scale: 1.04, duration: 3.3, ease: 'none' }, .1);
+      tl.to('#hook', { opacity: 0, scale: 1.25, filter: 'blur(16px)', duration: .28, ease: 'power3.in' }, 3.42);
+
+      // ── ۲) «کلاسِ آنلاینِ خودت را بساز» ──
+      tl.set('#relief', { opacity: 1 }, 3.69);
+      tl.fromTo('#relief .t .w', { opacity: 0, y: 80, filter: 'blur(10px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: .45, stagger: .07, ease: 'expo.out' }, 3.7); // beat-locked: 3.70s
+      tl.fromTo('#p1', { opacity: 0, x: 90 }, { opacity: 1, x: 0, duration: .35, ease: 'back.out(1.8)' }, 4.23); // beat-grid
+      tl.fromTo('#p2', { opacity: 0, x: 90 }, { opacity: 1, x: 0, duration: .35, ease: 'back.out(1.8)' }, 4.75); // beat-grid
+      tl.to('#relief', { opacity: 0, y: -140, filter: 'blur(10px)', duration: .25, ease: 'power3.in' }, 6.1);
+
+      // ── ۳) فرمِ درخواست ──
+      tl.set('#Lform', { opacity: 1 }, 6.3);
+      tl.fromTo('#glow', { opacity: 0 }, { opacity: 1, duration: .6 }, 6.34);
+      tl.to('#dev', { y: 0, rotation: 0, duration: .7, ease: 'expo.out' }, 6.34); // beat-locked: 6.34s
+      capIn('#c1', 6.5);
+      type('#t1', '#in2', 6.72, 7.25);
+      fingerTo(303, 594, 7.05, .3);
+      tap('#k20', 7.38); // beat-grid
+      tl.to('#k20', { backgroundColor: '#7c3aed', color: '#fff', boxShadow: '0 0 0 3px #7c3aed,0 6px 0 #5b21b6', duration: .12 }, 7.4);
+      fingerTo(382, 744, 7.56, .28);
+      tap('#k1m', 7.91); // beat-grid
+      tl.to('#k1m', { backgroundColor: '#7c3aed', color: '#fff', boxShadow: '0 0 0 3px #7c3aed,0 6px 0 #5b21b6', duration: .12 }, 7.93);
+      fingerTo(370, 885, 8.1, .28);
+      tap('#send', 8.44); // beat-grid
+      pop('#ok1', 8.52, .7);
+      fingerAway(8.65);
+      capOut('#c1', 9.3);
+
+      // ── ۴) پیامک ──
+      tl.fromTo('#Lsms', { opacity: 0 }, { opacity: 1, duration: .3 }, 9.42);
+      tl.fromTo('#sms', { opacity: 0, y: -280 }, { opacity: 1, y: 0, duration: .5, ease: 'back.out(1.4)' }, 9.5); // beat-locked: 9.50s
+      tl.to('#dev', { keyframes: { x: [0, -8, 8, -6, 6, 0] }, duration: .35, ease: 'none' }, 9.6);
+      capIn('#c2', 9.62);
+      tl.fromTo('#lk', { backgroundColor: '#ede9fe', scale: 1 }, { backgroundColor: '#ffd84d', scale: 1.06, duration: .18, ease: 'power2.out' }, 10.54);
+      tl.to('#lk', { scale: 1, duration: .25, ease: 'back.out(2)' }, 10.72);
+      tl.fromTo('#r1', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: .3, ease: 'power3.out' }, 11.06);
+      tl.fromTo('#r2', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: .3, ease: 'power3.out' }, 11.33);
+      capOut('#c2', 12.38);
+      layerOut('#Lsms', 12.45);
+      tl.to('#Lform', { opacity: 0, duration: .2 }, 12.45);
+
+      // ── ۵) ورودِ شاگرد ──
+      layerIn('#Ljoin', 12.65); // beat-locked: 12.65s
+      capIn('#c3', 12.72);
+      type('#t2', '#in3', 13.0, 13.45);
+      fingerTo(370, 716, 13.32, .3);
+      tap('#enter', 13.7); // beat-grid
+      pop('#ok2', 13.78, .7);
+      tl.fromTo('#Ljoin .av', { opacity: 0, scale: .3, y: 30 }, { opacity: 1, scale: 1, y: 0, duration: .32, stagger: .08, ease: 'back.out(2)' }, 13.95);
+      fingerAway(14.05);
+      capOut('#c3', 15.08);
+      layerOut('#Ljoin', 15.12);
+
+      // ── ۶) کلاس ──
+      layerIn('#Lroom', 15.28, { scale: 1.08 });
+      // گوشی کنار می‌رود تا برچسب‌ها کنارش ستون شوند
+      tl.to('#dev', { x: -215, y: 40, scale: .68, duration: .5, ease: 'expo.inOut' }, 15.22);
+      capIn('#c4', 15.36);
+      tl.to('#eq', { clipPath: 'inset(0% 0% 0% 0%)', duration: .5, ease: 'steps(8)' }, 15.45);
+      const ink = $('#ink'); const L = 560;
+      tl.fromTo(ink, { strokeDasharray: L, strokeDashoffset: L }, { strokeDashoffset: 0, duration: .7, ease: 'power2.inOut' }, 15.75);
+      pop('#f1', 15.81); // beat-grid
+      tl.fromTo('#rg', { opacity: 0, scale: .9 }, { opacity: 1, scale: 1.06, duration: .25, ease: 'power2.out' }, 16.86);
+      tl.to('#rg', { opacity: .35, scale: 1, duration: .5, ease: 'sine.inOut', yoyo: true, repeat: 3 }, 17.11);
+      pop('#f2', 16.86); // beat-grid
+      pop('#hand', 17.39, .7);
+      tl.to('#bh', { backgroundColor: '#fde68a', duration: .15 }, 17.39);
+      pop('#f3', 17.39); // beat-grid
+      pop('#poll', 17.91, .8); // beat-locked: 17.91s
+      pop('#f4', 17.91);
+      const pv = { a: 0, b: 0 };
+      tl.to(pv, { a: 82, b: 18, duration: .8, ease: 'power2.out', onUpdate() {
+        $('#b1').style.width = pv.a + '%'; $('#b2').style.width = pv.b + '%';
+        $('#v1').textContent = FA(Math.round(pv.a)) + '٪'; $('#v2').textContent = FA(Math.round(pv.b)) + '٪';
+      } }, 18.02);
+      tl.fromTo('#bstar', { opacity: 0, scale: .2, rotation: -40 }, { opacity: 1, scale: 1, rotation: 0, duration: .45, ease: 'back.out(2.2)' }, 18.96);
+      capOut('#c4', 19.25);
+      tl.to(['#f1', '#f2', '#f3', '#f4'], { opacity: 0, scale: .8, duration: .2, ease: 'power3.in' }, 19.25);
+      layerOut('#Lroom', 19.3);
+      tl.to('#dev', { x: 0, y: 0, scale: .78, duration: .45, ease: 'expo.inOut' }, 19.3);
+
+      // ── ۷) گزارش ──
+      layerIn('#Lrep', 19.49);
+      capIn('#c5', 19.56);
+      const nv = { a: 0, b: 0, c: 0 };
+      tl.to(nv, { a: 12, b: 45, c: 28, duration: .7, ease: 'power2.out', onUpdate() {
+        $('#n1').textContent = FA(Math.round(nv.a)); $('#n2').textContent = FA(Math.round(nv.b)); $('#n3').textContent = FA(Math.round(nv.c));
+      } }, 19.7);
+      tl.fromTo('#Lrep .rw', { opacity: 0, x: 60 }, { opacity: 1, x: 0, duration: .3, stagger: .1, ease: 'power3.out' }, 19.95);
+      fingerTo(370, 965, 20.6);
+      tap('#print', 21.07); // beat-grid
+      fingerAway(21.22);
+      capOut('#c5', 21.38);
+
+      // ── ۸) پایان ──
+      tl.to('#glow', { opacity: 0, duration: .4 }, 21.45);
+      tl.to('#dev', { y: 1800, rotation: -4, duration: .45, ease: 'power3.in' }, 21.45);
+      tl.to('#Lrep', { opacity: 0, duration: .05 }, 21.92);
+      tl.fromTo('#emb', { opacity: 0, scale: .4, rotation: -20 }, { opacity: 1, scale: 1, rotation: 0, duration: .55, ease: 'back.out(1.8)' }, 21.75);
+      tl.fromTo('#wm', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: .35, ease: 'power3.out' }, 21.95);
+      tl.fromTo('#out .ot .w', { opacity: 0, scale: 1.7, filter: 'blur(12px)' }, { opacity: 1, scale: 1, filter: 'blur(0px)', duration: .4, stagger: .08, ease: 'expo.out' }, 22.65); // beat-locked: 22.65s
+      tl.fromTo('#os', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: .35, ease: 'power3.out' }, 22.72);
+      tl.fromTo('#oc', { opacity: 0, scale: .6, y: 40 }, { opacity: 1, scale: 1, y: 0, duration: .45, ease: 'back.out(1.8)' }, 22.8);
+      tl.to('#oc', { scale: 1.05, duration: .18, ease: 'power2.out', yoyo: true, repeat: 1 }, 24.23); // beat-grid
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>
