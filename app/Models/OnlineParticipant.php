@@ -12,7 +12,8 @@ class OnlineParticipant extends Model
     public const ONLINE_SEC = 20;
 
     protected $fillable = ['room_id', 'user_id', 'role', 'joined_at', 'last_seen_at', 'left_at', 'seconds', 'joins', 'hand_at',
-        'can_speak', 'can_video', 'can_draw', 'kicked', 'stars', 'xp', 'media_state'];
+        'can_speak', 'can_video', 'can_draw', 'kicked', 'stars', 'xp', 'media_state',
+        'mic_seconds', 'cam_seconds', 'talk_seconds', 'hands', 'nudges', 'nudge'];
 
     protected $casts = ['joined_at' => 'datetime', 'last_seen_at' => 'datetime', 'left_at' => 'datetime', 'hand_at' => 'datetime',
         'can_speak' => 'boolean', 'can_video' => 'boolean', 'can_draw' => 'boolean', 'kicked' => 'boolean'];

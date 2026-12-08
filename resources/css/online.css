@@ -1065,3 +1065,46 @@ html.oc-kb nav.oc-bar,html.oc-kb .oc-pages,html.oc-kb .oc-announce{display:none}
 .oc-sa.off{background:rgba(220,38,38,.95);cursor:pointer}
 .oc-sahelp ol{text-align:start;line-height:2;margin:8px 0;padding-inline-start:22px}
 .oc-sahelp small{display:block;color:var(--oc-mut);line-height:1.9;margin:6px 0 12px}
+
+/* v117: «📊 گزارشِ فعالیت» (معلم) + پیامِ معلم (دانش‌آموز) */
+.oc-pp-search .oc-pp-activity{width:auto;padding:0 12px;font:inherit;font-size:13px;font-weight:900;background:#ede7fe;color:var(--oc-pri);white-space:nowrap}
+.oc-modal-box.oc-act{width:min(820px,100%);position:relative}
+.oc-act-sum{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.oc-act-sum button{border:0;border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;background:#f5f2fd;color:var(--oc-ink)}
+.oc-act-sum button:disabled{opacity:1;cursor:default}
+.oc-act-sum button.lv-low{background:#fee2e2;color:#991b1b;cursor:pointer}
+.oc-act-sum button.lv-low.on{outline:2px solid #ef4444}
+.oc-act-sum button.lv-high{background:#dcfce7;color:#166534}
+.oc-act-sum button.lv-mid{background:#fef9c3;color:#854d0e}
+.oc-act-tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.oc-act-tools input,.oc-act-tools select{flex:1 1 120px;min-width:0;border:1.5px solid var(--oc-line);border-radius:12px;padding:8px 10px;font:inherit;font-size:15px;background:#fbfaff;color:var(--oc-ink)}
+.oc-act-tools button{border:0;border-radius:12px;padding:8px 10px;font:inherit;font-size:12px;font-weight:800;background:#f5f2fd;color:var(--oc-ink);cursor:pointer}
+.oc-act-tools button.on{background:var(--oc-pri);color:#fff}
+.oc-act-list{display:flex;flex-direction:column;gap:8px}
+.oc-act-row{border:1.5px solid var(--oc-line);border-inline-start:5px solid #c4b5fd;border-radius:16px;padding:10px 12px;background:#fff}
+.oc-act-row.lv-high{border-inline-start-color:#22c55e}
+.oc-act-row.lv-mid{border-inline-start-color:#eab308}
+.oc-act-row.lv-low{border-inline-start-color:#ef4444;background:#fffafa}
+.oc-act-row.lv-absent{border-inline-start-color:#cbd5e1;opacity:.75}
+.oc-act-who{display:flex;align-items:center;gap:10px}
+.oc-act-who>div{flex:1;min-width:0}
+.oc-act-who b{display:flex;align-items:center;gap:6px;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oc-act-who .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;flex:none}
+.oc-act-score{display:flex;align-items:center;gap:6px;margin-top:3px}
+.oc-act-score .trk{display:block;width:120px;height:7px;border-radius:99px;background:#ede9fe;overflow:hidden;flex:none}
+.oc-act-score em{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#a78bfa,#7c3aed);min-width:3px}
+.oc-act-score small{font-size:12px;color:var(--oc-mut);font-weight:800}
+.oc-act-msg{flex:none;border:0;border-radius:12px;padding:8px 12px;font:inherit;font-size:13px;font-weight:900;background:#fff1e6;color:#9a3412;cursor:pointer}
+.oc-act-msg sup{font-size:10px;margin-inline-start:2px}
+.oc-act-nums{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:8px;font-size:13px;font-weight:800}
+.oc-act-nums small{color:var(--oc-mut);font-weight:600}
+.oc-act-note{margin:6px 0 0;font-size:13px;color:var(--oc-mut);line-height:1.8}
+.oc-nudge-box{position:sticky;bottom:-16px;margin:10px -16px -16px;padding:14px 16px;background:#fff;border-top:2px solid #fed7aa;
+  box-shadow:0 -10px 30px -10px rgba(10,5,40,.25);border-radius:20px 20px 24px 24px;display:flex;flex-direction:column;gap:8px}
+.oc-nudge-box textarea{width:100%;border:1.5px solid var(--oc-line);border-radius:12px;padding:10px;font:inherit;font-size:15px;resize:vertical;box-sizing:border-box}
+.oc-nudge-xp{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;font-weight:800}
+.oc-nudge-xp button{border:0;border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;font-weight:900;background:#f5f2fd;color:var(--oc-ink);cursor:pointer}
+.oc-nudge-xp button.on{background:#ef4444;color:#fff}
+.oc-nudge-xp button.on:first-of-type{background:var(--oc-pri)}
+.oc-nudge .oc-nudge-body{color:var(--oc-ink);font-weight:800;font-size:16px}
+.oc-nudge .oc-nudge-cut{color:#b91c1c;font-weight:800}

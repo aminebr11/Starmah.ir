@@ -136,7 +136,8 @@ class RoomController extends Controller
         if ($p->kicked) {
             return response()->json(['kicked' => true, 'status' => 'ended']);
         }
-        $in = $request->validate(['v' => 'nullable|integer', 'msg' => 'nullable|integer', 'ms' => 'nullable|string|max:40', 'f' => 'nullable|boolean']);
+        $in = $request->validate(['v' => 'nullable|integer', 'msg' => 'nullable|integer', 'ms' => 'nullable|string|max:40', 'f' => 'nullable|boolean',
+            'tk' => 'nullable|array|max:60', 'tk.*' => 'integer|min:0|max:30']);
 
         return response()->json($this->svc->sync($room, $p, $in));
     }
@@ -205,7 +206,7 @@ class RoomController extends Controller
         $up = $request->boolean('up');
         // معلم «دست بالا» را بسته: بالا بردن نه، ولی پایین آوردن همیشه آزاد است
         abort_if($up && $role === 'student' && $room->opt('hands', true) === false, 423, '✋ معلم فعلاً دست بالا بردن را بسته است.');
-        $p->forceFill(['hand_at' => $up ? now() : null])->save();
+        $p->forceFill(['hand_at' => $up ? now() : null] + ($up && ! $p->hand_at ? ['hands' => (int) $p->hands + 1] : []))->save();
         $room->bump();
 
         return response()->json(['hand' => $up]);
@@ -826,6 +827,46 @@ class RoomController extends Controller
         return response()->json($t);
     }
 
+    // ── 📊 گزارشِ فعالیت ─────────────────────────────────────────────────
+
+    /** فعالیتِ لحظه‌ایِ دانش‌آموزان (معلم و مدیر/ناظر). */
+    public function activity(Request $request, OnlineRoom $room): JsonResponse
+    {
+        [$role] = $this->ctx($request, $room, false);
+        abort_unless($this->moderator($role), 403);
+        $rule = \App\Models\User::find($room->teacher_id);
+
+        return response()->json([
+            'rows' => $this->svc->activity($room),
+            'weights' => OnlineClassService::ACTIVITY_WEIGHTS,
+            // پیش‌فرضِ «نمره‌ی منفی» = قاعده‌ی مدرسه (۰ یعنی مدیر خاموشش کرده)
+            'penalty' => -OnlineClassService::xp($rule ?? $request->user(), 'online_low', -5),
+            'at' => now()->getTimestampMs(),
+        ]);
+    }
+
+    /** پیامِ معلم به یک دانش‌آموز (اگر بخواهد همراه با نمره‌ی منفی). */
+    public function nudge(Request $request, OnlineRoom $room): JsonResponse
+    {
+        [$role] = $this->ctx($request, $room, false);
+        abort_unless($this->moderator($role), 403);
+        $d = $request->validate(['user' => 'required|integer', 'body' => 'required|string|max:300', 'xp' => 'required|integer|in:0,2,5,10']);
+        $p = OnlineParticipant::with('user')->where('room_id', $room->id)->where('user_id', $d['user'])->where('role', 'student')->first();
+        abort_unless($p, 404, 'این دانش‌آموز هنوز واردِ کلاس نشده است.');
+        $cut = $this->svc->nudge($room, $p, trim($d['body']), (int) $d['xp'], $request->user());
+
+        return response()->json(['ok' => true, 'xp' => $cut, 'online' => $p->online()]);
+    }
+
+    /** دانش‌آموز پیامِ معلم را دید. */
+    public function nudgeSeen(Request $request, OnlineRoom $room): JsonResponse
+    {
+        [, $p] = $this->ctx($request, $room);
+        $p->forceFill(['nudge' => null])->save();
+
+        return response()->json(['ok' => true]);
+    }
+
     // ── گزارش ────────────────────────────────────────────────────────────
 
     /** گزارشِ حضورِ یک کلاس (معلم، مدیر، ناظر). */
@@ -841,6 +882,10 @@ class RoomController extends Controller
             'present' => isset($rows[$id]), 'minutes' => isset($rows[$id]) ? (int) round($rows[$id]->seconds / 60) : 0,
             'joins' => (int) ($rows[$id]->joins ?? 0), 'stars' => (int) ($rows[$id]->stars ?? 0), 'xp' => (int) ($rows[$id]->xp ?? 0),
             'first' => isset($rows[$id]) && $rows[$id]->joined_at ? Jalali::fa($rows[$id]->joined_at->format('H:i')) : null,
+            // «📊 فعالیت»: صحبت و دوربین (دقیقه)، دست بالا
+            'talk' => isset($rows[$id]) ? round((int) $rows[$id]->talk_seconds / 60, 1) : 0,
+            'cam' => isset($rows[$id]) ? intdiv((int) $rows[$id]->cam_seconds, 60) : 0,
+            'hands' => (int) ($rows[$id]->hands ?? 0),
         ])->sortBy([['present', 'desc'], ['minutes', 'desc']])->values();
 
         // «💬 سابقه‌ی گفت‌وگو»: همه‌ی پیام‌های کلاس (پیام‌های پنهان‌شده هم با نشانه، فقط برای معلم و مدیر/ناظر)

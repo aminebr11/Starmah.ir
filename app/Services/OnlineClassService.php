@@ -9,6 +9,7 @@ use App\Models\OnlineParticipant;
 use App\Models\OnlinePoll;
 use App\Models\OnlineRoom;
 use App\Models\User;
+use App\Support\Jalali;
 use App\Support\OnlineAccess;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -98,7 +99,18 @@ class OnlineClassService
         }
         $add = ($last && ! $p->left_at) ? min(30, max(0, $now->diffInSeconds($last, true))) : 0;
         $wasAway = ! $last || $last->lt($now->copy()->subSeconds(OnlineParticipant::ONLINE_SEC)) || $p->left_at;
-        $p->forceFill(['last_seen_at' => $now, 'seconds' => (int) $p->seconds + (int) $add, 'left_at' => null])->save();
+        $fill = ['last_seen_at' => $now, 'seconds' => (int) $p->seconds + (int) $add, 'left_at' => null];
+        // «📊 فعالیت»: همین بازه با میکروفون/دوربینِ روشن (فقط وقتی اجازه دارد، یعنی دیگران واقعاً می‌شنوند/می‌بینند)
+        if ($add > 0 && $p->media_state) {
+            $staff = $p->role !== 'student';
+            if (str_contains($p->media_state, '+mic') && ($staff || $p->can_speak)) {
+                $fill['mic_seconds'] = (int) $p->mic_seconds + (int) $add;
+            }
+            if (str_contains($p->media_state, '+cam') && ($staff || $p->can_video)) {
+                $fill['cam_seconds'] = (int) $p->cam_seconds + (int) $add;
+            }
+        }
+        $p->forceFill($fill)->save();
         if ($wasAway) {
             OnlineRoom::whereKey($p->room_id)->increment('version');
         }
@@ -122,6 +134,10 @@ class OnlineClassService
             }
         } else {
             $room->closeIfAbandoned();
+        }
+        // زمانِ صحبتِ واقعیِ هر نفر را صفحه‌ی معلم می‌شمارد ({uid: ثانیه}) — فقط از معلم، محدود
+        if ($p->role === 'host' && ! empty($in['tk']) && is_array($in['tk'])) {
+            $this->addTalk($room, $in['tk']);
         }
         if (isset($in['ms']) && $in['ms'] !== $p->media_state) {
             $p->forceFill(['media_state' => mb_substr((string) $in['ms'], 0, 40)])->save();
@@ -219,7 +235,148 @@ class OnlineClassService
     public function me(OnlineParticipant $p): array
     {
         return ['id' => (int) $p->user_id, 'role' => $p->role, 'can_speak' => (bool) $p->can_speak, 'can_video' => (bool) $p->can_video,
-            'can_draw' => (bool) $p->can_draw, 'hand' => (bool) $p->hand_at, 'kicked' => (bool) $p->kicked, 'stars' => (int) $p->stars];
+            'can_draw' => (bool) $p->can_draw, 'hand' => (bool) $p->hand_at, 'kicked' => (bool) $p->kicked, 'stars' => (int) $p->stars,
+            // پیامِ دیده‌نشده‌ی معلم (بی‌کوئریِ اضافه: روی همان ردیف است)
+            'nudge' => $p->nudge ? json_decode($p->nudge, true) : null];
+    }
+
+    /** ثانیه‌های صحبت که صفحه‌ی معلم شمرده است. */
+    private function addTalk(OnlineRoom $room, array $tk): void
+    {
+        $n = 0;
+        foreach ($tk as $uid => $sec) {
+            if (++$n > 60) {
+                break;
+            }
+            $sec = min(30, max(0, (int) $sec));
+            if ($sec > 0 && (int) $uid > 0) {
+                OnlineParticipant::where('room_id', $room->id)->where('user_id', (int) $uid)->increment('talk_seconds', $sec);
+            }
+        }
+    }
+
+    // ── 📊 گزارشِ فعالیت ─────────────────────────────────────────────────
+
+    /** وزنِ هر بخش در «امتیازِ فعالیت» (جمع = ۱۰۰). */
+    public const ACTIVITY_WEIGHTS = ['minutes' => 20, 'talk' => 25, 'msgs' => 15, 'polls' => 15, 'cam' => 10, 'hands' => 10, 'stars' => 5];
+
+    /**
+     * فعالیتِ همه‌ی دانش‌آموزانِ کلاس (حاضر و غایب) — با چند کوئریِ ثابت، نه یکی برای هر نفر.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function activity(OnlineRoom $room): array
+    {
+        $rows = OnlineParticipant::with('user:id,name')->where('room_id', $room->id)->where('role', 'student')->get()->keyBy('user_id');
+        $audience = collect($room->audienceIds())->merge($rows->keys())->map(fn ($id) => (int) $id)->unique()->values();
+        $names = User::whereIn('id', $audience)->pluck('name', 'id');
+        $msgs = OnlineMessage::where('room_id', $room->id)->where('kind', 'chat')->selectRaw('user_id, count(*) as n')->groupBy('user_id')->pluck('n', 'user_id');
+        $pollIds = OnlinePoll::where('room_id', $room->id)->pluck('id');
+        $polls = $pollIds->isEmpty() ? collect() : DB::table('online_poll_answers')->whereIn('poll_id', $pollIds)
+            ->selectRaw('user_id, count(*) as n')->groupBy('user_id')->pluck('n', 'user_id');
+
+        $list = $audience->map(function ($id) use ($rows, $names, $msgs, $polls) {
+            $p = $rows[$id] ?? null;
+            $online = $p && ! $p->kicked && $p->online();
+
+            return [
+                'id' => $id, 'name' => $names[$id] ?? ($p?->user?->name ?? '—'),
+                'present' => (bool) $p, 'online' => $online, 'kicked' => (bool) ($p?->kicked),
+                'minutes' => $p ? intdiv((int) $p->seconds, 60) : 0,
+                'joins' => (int) ($p->joins ?? 0), 'exits' => $p ? max(0, (int) $p->joins - ($online ? 1 : 0)) : 0,
+                'msgs' => (int) ($msgs[$id] ?? 0), 'polls' => (int) ($polls[$id] ?? 0),
+                'mic' => $p ? intdiv((int) $p->mic_seconds, 60) : 0, 'cam' => $p ? intdiv((int) $p->cam_seconds, 60) : 0,
+                'talk_sec' => (int) ($p->talk_seconds ?? 0), 'talk' => $p ? round((int) $p->talk_seconds / 60, 1) : 0,
+                'hands' => (int) ($p->hands ?? 0), 'stars' => (int) ($p->stars ?? 0), 'nudges' => (int) ($p->nudges ?? 0),
+                'can_speak' => (bool) ($p?->can_speak), 'can_video' => (bool) ($p?->can_video),
+                '_sec' => (int) ($p->seconds ?? 0), '_cam' => (int) ($p->cam_seconds ?? 0),
+            ];
+        });
+
+        // هر بخش نسبت به بیشترینِ همین کلاس (۰ تا ۱)، بعد میانگینِ وزن‌دار
+        $max = fn (string $k) => max(1, (int) $list->max($k));
+        $top = ['minutes' => $max('_sec'), 'talk' => $max('talk_sec'), 'msgs' => $max('msgs'), 'polls' => $max('polls'),
+            'cam' => $max('_cam'), 'hands' => $max('hands'), 'stars' => $max('stars')];
+        $val = ['minutes' => '_sec', 'talk' => 'talk_sec', 'msgs' => 'msgs', 'polls' => 'polls', 'cam' => '_cam', 'hands' => 'hands', 'stars' => 'stars'];
+        $list = $list->map(function ($r) use ($top, $val) {
+            $s = 0.0;
+            foreach (self::ACTIVITY_WEIGHTS as $k => $w) {
+                $s += $w * min(1, $r[$val[$k]] / $top[$k]);
+            }
+            $r['score'] = $r['present'] ? (int) round($s) : 0;
+
+            return $r;
+        });
+
+        // سطح: یک‌سومِ بالا فعال، یک‌سومِ پایین کم‌فعالیت (میانِ آمده‌ها)؛ نیامده‌ها جدا
+        $came = $list->where('present', true)->sortByDesc('score')->values();
+        $n = $came->count();
+        $rank = $came->pluck('id')->flip();
+        $list = $list->map(function ($r) use ($rank, $n) {
+            if (! $r['present']) {
+                $r['level'] = 'absent';
+            } elseif ($n < 3) {
+                $r['level'] = $r['score'] >= 60 ? 'high' : ($r['score'] >= 30 ? 'mid' : 'low');
+            } else {
+                $i = $rank[$r['id']];
+                $r['level'] = $i < ceil($n / 3) ? 'high' : ($i >= $n - floor($n / 3) ? 'low' : 'mid');
+            }
+            $r['summary'] = self::activitySummary($r);
+            unset($r['_sec'], $r['_cam']);
+
+            return $r;
+        });
+
+        return $list->sortBy([['score', 'desc'], ['name', 'asc']])->values()->all();
+    }
+
+    /** جمع‌بندیِ یک‌خطیِ فارسی. */
+    public static function activitySummary(array $r): string
+    {
+        $fa = fn ($x) => Jalali::fa((string) $x);
+        if (! $r['present']) {
+            return 'به کلاس نیامده است.';
+        }
+        $parts = [$fa($r['minutes']) . ' دقیقه حاضر'];
+        if ($r['exits'] > 0) {
+            $parts[] = $fa($r['exits']) . ' بار بیرون رفته';
+        }
+        $parts[] = $r['msgs'] ? $fa($r['msgs']) . ' پیام' : 'بی‌پیام';
+        $parts[] = $r['talk'] >= 0.1 ? $fa($r['talk']) . ' دقیقه صحبت' : ($r['mic'] ? 'میکروفون روشن ولی صحبت نکرده' : 'صحبت نکرده');
+        $parts[] = $r['cam'] ? 'دوربین ' . $fa($r['cam']) . ' دقیقه' : 'دوربین خاموش';
+        if ($r['polls']) {
+            $parts[] = $fa($r['polls']) . ' جوابِ سؤال';
+        }
+        if ($r['hands']) {
+            $parts[] = $fa($r['hands']) . ' بار دست بالا';
+        }
+        $head = ['high' => '🟢 فعال', 'mid' => '🟡 متوسط', 'low' => '🔴 کم‌فعالیت'][$r['level']] ?? '';
+
+        return $head . ': ' . implode(' · ', $parts) . ($r['online'] ? '' : ' (الان بیرون است)');
+    }
+
+    /**
+     * پیامِ معلم به یک دانش‌آموز، اگر بخواهد همراه با نمره‌ی منفی (قاعده‌ی «online_low» مدرسه).
+     *
+     * @return int امتیازی که واقعاً کم شد (مثبت)
+     */
+    public function nudge(OnlineRoom $room, OnlineParticipant $p, string $body, int $xp, ?User $by): int
+    {
+        $cut = 0;
+        if ($xp > 0 && $p->user) {
+            $amount = self::xp($p->user, 'online_low', -$xp);
+            if ($amount < 0) {
+                rescue(fn () => $this->game->award($p->user, $amount, '📉 فعالیتِ کم در کلاسِ آنلاین — ' . $room->title, $by, OnlineRoom::class, $room->id, true), null, true);
+                $cut = -$amount;
+                $p->xp = (int) $p->xp - $cut;
+            }
+        }
+        $p->forceFill([
+            'nudges' => (int) $p->nudges + 1,
+            'nudge' => json_encode(['id' => now()->getTimestampMs(), 'body' => $body, 'xp' => $cut, 'by' => $by?->name], JSON_UNESCAPED_UNICODE),
+        ])->save();
+
+        return $cut;
     }
 
     /** وضعیتِ کاملِ کلاس برای یک نفر. */
@@ -352,7 +509,8 @@ class OnlineClassService
         OnlineParticipant::where('room_id', $room->id)->where('role', 'student')
             ->update(['can_speak' => false, 'can_video' => false, 'can_draw' => false, 'hand_at' => null]);
         OnlineParticipant::where('room_id', $room->id)
-            ->update(['seconds' => 0, 'joins' => 0, 'stars' => 0, 'xp' => 0, 'kicked' => false, 'left_at' => now()]);
+            ->update(['seconds' => 0, 'joins' => 0, 'stars' => 0, 'xp' => 0, 'kicked' => false, 'left_at' => now(),
+                'mic_seconds' => 0, 'cam_seconds' => 0, 'talk_seconds' => 0, 'hands' => 0, 'nudges' => 0, 'nudge' => null]);
         $room->setOpts(['open_mics' => false, 'playing' => null, 'spotlight' => null, 'view' => null, 'recording' => false,
             'timer_end' => null, 'announce' => null]);
         $room->bump();

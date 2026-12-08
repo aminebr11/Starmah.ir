@@ -84,6 +84,9 @@ Route::middleware(['auth'])->prefix('online/{room}')->name('online.')->group(fun
     Route::get('/recording', [RoomController::class, 'recording'])->name('recording');
     Route::get('/token', [RoomController::class, 'token'])->name('token');
     Route::get('/report', [RoomController::class, 'report'])->name('report');
+    Route::get('/activity', [RoomController::class, 'activity'])->name('activity');
+    Route::post('/nudge', [RoomController::class, 'nudge'])->middleware('throttle:online-act')->name('nudge');
+    Route::post('/nudge/seen', [RoomController::class, 'nudgeSeen'])->name('nudge.seen');
     Route::post('/recording-share', [ManageController::class, 'recording'])->name('recording.share');
     Route::post('/end', [ManageController::class, 'endRoom'])->name('end');
 });

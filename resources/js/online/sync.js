@@ -13,6 +13,7 @@ export default class RoomSync {
         this.v = 0;
         this.msg = 0;
         this.ms = null;
+        this.tk = {};   // معلم: ثانیه‌های صحبتِ هر نفر از آخرین همگام‌سازی ({uid: ثانیه})
         this.fastUntil = 0;
         this.timer = null;
         this.running = false;
@@ -48,7 +49,17 @@ export default class RoomSync {
         this.busy = true;
         try {
             const f = this.fresh; this.fresh = false;
-            const { data } = await axios.post(this.url, { v: this.v, msg: this.msg, ms: this.ms, ...(f ? { f: 1 } : {}) }, { timeout: 15000 });
+            const tkKeys = Object.keys(this.tk).slice(0, 60);
+            const tk = tkKeys.length ? Object.fromEntries(tkKeys.map((k) => [k, this.tk[k]])) : null;
+            tkKeys.forEach((k) => { delete this.tk[k]; });
+            let data;
+            try {
+                ({ data } = await axios.post(this.url, { v: this.v, msg: this.msg, ms: this.ms, ...(f ? { f: 1 } : {}), ...(tk ? { tk } : {}) }, { timeout: 15000 }));
+            } catch (e) {
+                // نرسید: ثانیه‌های صحبت برای دورِ بعد بماند (هر نفر حداکثر ۳۰)
+                if (tk) for (const [k, n] of Object.entries(tk)) this.tk[k] = Math.min(30, (this.tk[k] || 0) + n);
+                throw e;
+            }
             this.fails = 0;
             if (data.v) this.v = data.v;
             const msgs = data.state?.messages;

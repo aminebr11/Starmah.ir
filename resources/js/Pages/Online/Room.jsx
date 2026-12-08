@@ -17,6 +17,7 @@ import '@/../css/online.css';
 
 // بخشِ معلمِ «آزمونِ کلاسی» (سازنده و نظارت) فقط وقتی لازم شد بارگذاری می‌شود
 const ExamHost = lazy(() => import('@/online/examHost'));
+const ActivityModal = lazy(() => import('@/online/activity'));
 
 /**
  * «🎥 کلاسِ آنلاین» — یک صفحه برای معلم، دانش‌آموز و ناظر (شبیهِ اسکای‌روم، با فضای کودکانه).
@@ -98,6 +99,9 @@ export default function Room({ room, me, config, back }) {
     const [audioBlocked, setAudioBlocked] = useState(false);
     const [pollHidden, setPollHidden] = useState(null);
     const [report, setReport] = useState(false);
+    const [actOpen, setActOpen] = useState(false);   // «📊 گزارشِ فعالیت» (معلم/ناظر)
+    const [nudge, setNudge] = useState(null);        // پیامِ معلم به همین دانش‌آموز
+    const nudgeSeen = useRef(null);
     const [more, setMore] = useState(false);
     const [reactOpen, setReactOpen] = useState(false);
     const [speakingRaw, setSpeakingRaw] = useState([]);   // گوینده‌ها، همان‌طور که از تشخیصِ صدا رسیده
@@ -108,6 +112,8 @@ export default function Room({ room, me, config, back }) {
         const next = [...new Set((Array.isArray(uids) ? uids : []).map(Number).filter(Boolean))].sort((a, b) => a - b);
         setSpeakingRaw((cur) => (cur.length === next.length && cur.every((v, i) => v === next[i]) ? cur : next));
     };
+    const spkRef = useRef([]);
+    spkRef.current = speakingRaw;
     // چیدمانِ تصویرها روی همین دستگاه: «شناور» (تصویر در تصویر) یا «نوارِ کنار»
     const [camView, setCamView] = useState(() => (pref('oc-camview') === 'side' ? 'side' : 'float'));
     const lastSpoke = useRef({});                   // آخرین باری که هر کس حرف زد (برای ترتیبِ تصویرها)
@@ -628,6 +634,7 @@ export default function Room({ room, me, config, back }) {
             if (prev && !prev.can_video && d.me.can_video && !isMod) toast('🎥 معلم اجازه‌ی دوربین داد! دکمه‌ی «دوربین» پایینِ صفحه را بزن تا روشن شود.', 'success');
             if (prev && !prev.can_draw && d.me.can_draw && !isMod) toast('✏️ حالا می‌توانی روی تخته بنویسی!', 'success');
             if (prev && d.me.stars > prev.stars) { showReact('⭐', 'معلم'); toast('⭐ آفرین! از معلم ستاره گرفتی.', 'success'); }
+            if (!isMod && d.me.nudge && nudgeSeen.current !== d.me.nudge.id) { nudgeSeen.current = d.me.nudge.id; setNudge(d.me.nudge); }
         }
         for (const s of d.signals || []) tr.current?.handleSignal(s);
         if (d.state) {
@@ -1571,6 +1578,23 @@ export default function Room({ room, me, config, back }) {
     // پنلِ گفت‌وگو باز شد → خوانده‌شده
     useEffect(() => { if (panel === 'chat' && (sheet || window.innerWidth > 900 || window.matchMedia('(orientation: portrait)').matches)) setUnread(0); }, [panel, sheet, msgs.length]);
 
+    // «📊 فعالیت»: صفحه‌ی معلم هر ثانیه می‌شمارد چه کسی (با اجازه‌ی صحبت) واقعاً حرف می‌زند؛ با همگام‌سازی به سرور می‌رود
+    useEffect(() => {
+        if (!isHost || phase !== 'in') return undefined;
+        const t = setInterval(() => {
+            const s = sync.current;
+            if (!s?.tk) return;
+            for (const uid of spkRef.current) {
+                if (uid === me.id) continue;
+                const p = stRef.current?.people?.find((x) => x.id === uid);
+                if (!p || (p.role === 'student' && !p.can_speak)) continue;
+                s.tk[uid] = Math.min(30, (s.tk[uid] || 0) + 1);
+            }
+        }, 1000);
+        return () => clearInterval(t);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isHost, phase]);
+
     // ── صداها ────────────────────────────────────────────────────────
     // صدای هر نفر + صدای فیلم/آهنگِ معلم (با LiveKit جدا می‌آید)
     const audioTracks = useMemo(() => Object.entries(tiles).flatMap(([uid, t]) => (Number(uid) === me.id ? []
@@ -1702,7 +1726,7 @@ export default function Room({ room, me, config, back }) {
             <div className="oc-side-body">
                 {panel === 'chat' && <Chat msgs={msgs} me={me.id} chatOn={st?.settings?.chat !== false} isMod={isMod} onSend={chat} onHide={hideMsg} />}
                 {panel === 'people' && <People people={people} me={me.id} isMod={isMod} isHost={isHost} tiles={tiles} speaking={speaking} msOf={msOf} onPerm={perm} onStar={star} onKick={kick} onSpot={spot}
-                    spotlight={st?.settings?.spotlight} onAll={allAct} openMics={!!st?.settings?.open_mics} handsOn={st?.settings?.hands !== false} removed={st?.removed || []} onReadmit={readmit} onLower={lowerHand} onCam={isMod ? setViewer : undefined} />}
+                    spotlight={st?.settings?.spotlight} onAll={allAct} openMics={!!st?.settings?.open_mics} handsOn={st?.settings?.hands !== false} removed={st?.removed || []} onReadmit={readmit} onLower={lowerHand} onCam={isMod ? setViewer : undefined} onActivity={isMod ? () => setActOpen(true) : undefined} />}
                 {panel === 'poll' && isMod && (
                     <Suspense fallback={<div className="oc-empty">…</div>}>
                         <ErrorBoundary name="exam-host" fallback={examOops}>
@@ -2063,6 +2087,22 @@ export default function Room({ room, me, config, back }) {
                 <ErrorBoundary key={exam.id} name="exam-stage" fallback={null}>
                     <ExamStage key={exam.id} ex={exam} skew={skew} onAnswer={examAnswer} onTick={() => sync.current?.now()} onClose={() => setExamHidden(exam.id)} />
                 </ErrorBoundary>
+            )}
+            {isMod && actOpen && (
+                <Suspense fallback={null}>
+                    <ActivityModal url={R('activity')} nudgeUrl={R('nudge')} onClose={() => setActOpen(false)} />
+                </Suspense>
+            )}
+            {!isMod && nudge && phase === 'in' && (
+                <div className="oc-modal" role="dialog" aria-label="پیامِ معلم">
+                    <div className="oc-modal-box small oc-nudge">
+                        <Mascot mood="idle" size={80} />
+                        <h3>📣 پیامِ معلم</h3>
+                        <p className="oc-nudge-body">{nudge.body}</p>
+                        {nudge.xp > 0 && <p className="oc-nudge-cut">📉 {fa(nudge.xp)} امتیاز کم شد؛ با شرکت در کلاس دوباره جبرانش کن!</p>}
+                        <div className="oc-row"><button type="button" className="oc-go" onClick={() => { setNudge(null); axios.post(R('nudge.seen')).catch(() => {}); }}>باشه، فعال‌تر می‌شوم 💪</button></div>
+                    </div>
+                </div>
             )}
             {isMod && phase === 'in' && viewer === null && !peopleShown && <HandCards people={people} onPerm={perm} onLower={lowerHand} onMore={() => { setPanel('people'); setSheet(true); }} />}
             {isMod && viewer !== null && (

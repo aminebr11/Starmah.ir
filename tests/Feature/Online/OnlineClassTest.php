@@ -698,6 +698,85 @@ class OnlineClassTest extends TestCase
     }
 
     /** کلاسِ ۵۰ نفره: وضعیتِ مشترک یک بار ساخته می‌شود، ولی پیام‌ها و پاسخِ هر نفر مالِ خودش است. */
+    public function test_activity_report_counts_mic_cam_talk_chat_hands_and_nudge_with_penalty(): void
+    {
+        [$school, $teacher, $classroom, $student, $admin, , $room] = $this->live();
+        $other = $this->addStudent($school, $classroom);
+        $absent = $this->addStudent($school, $classroom);
+        $this->actingAs($student)->postJson(route('online.join', $room))->assertOk();
+        $this->actingAs($other)->postJson(route('online.join', $room))->assertOk();
+        $ctl = fn (array $d) => $this->actingAs($teacher)->postJson(route('online.control', $room), $d)->assertOk();
+        $ctl(['action' => 'perm', 'user' => $student->id, 'perm' => 'can_speak', 'value' => true]);
+        $part = fn ($u) => OnlineParticipant::where('room_id', $room->id)->where('user_id', $u->id)->firstOrFail();
+
+        // میکروفون فقط با اجازه شمرده می‌شود؛ دوربین بی‌اجازه هم نه
+        $sync = fn ($u, array $in = []) => $this->actingAs($u)->postJson(route('online.sync', $room), $in + ['v' => 0]);
+        $sync($student, ['ms' => 'ready+mic+cam'])->assertOk();
+        $sync($other, ['ms' => 'ready+mic+cam'])->assertOk();
+        for ($i = 0; $i < 3; $i++) {
+            $this->travel(25)->seconds();
+            $sync($student)->assertOk();
+            $sync($other)->assertOk();
+        }
+        $this->assertSame([75, 0], [$part($student)->mic_seconds, $part($student)->cam_seconds]);
+        $this->assertSame([0, 0], [$part($other)->mic_seconds, $part($other)->cam_seconds]);
+
+        // زمانِ صحبت فقط از صفحه‌ی معلم، محدود به ۳۰ ثانیه در هر دور
+        $sync($teacher, ['tk' => [$student->id => 12]])->assertOk();
+        $sync($student, ['tk' => [$student->id => 30]])->assertOk();          // دانش‌آموز نمی‌تواند برای خودش بنویسد
+        $sync($teacher, ['tk' => [$student->id => 500]])->assertStatus(422);
+        $this->assertSame(12, $part($student)->talk_seconds);
+
+        // پیام و دست بالا (دست بالای دوباره، تا وقتی پایین نیامده، یک بار است)
+        $this->actingAs($student)->postJson(route('online.chat', $room), ['body' => 'سلام'])->assertOk();
+        $this->actingAs($student)->postJson(route('online.chat', $room), ['body' => 'جواب ۴ است'])->assertOk();
+        $this->actingAs($other)->postJson(route('online.hand', $room), ['up' => true])->assertOk();
+        $this->actingAs($other)->postJson(route('online.hand', $room), ['up' => true])->assertOk();
+        $this->actingAs($other)->postJson(route('online.hand', $room), ['up' => false])->assertOk();
+        $this->actingAs($other)->postJson(route('online.hand', $room), ['up' => true])->assertOk();
+        $this->assertSame(2, $part($other)->hands);
+
+        // گزارش: فقط معلم/ناظر
+        $this->actingAs($student)->getJson(route('online.activity', $room))->assertForbidden();
+        $d = $this->actingAs($teacher)->getJson(route('online.activity', $room))->assertOk()->json();
+        $this->assertSame(5, $d['penalty']);
+        $rows = collect($d['rows'])->keyBy('id');
+        $s = $rows[$student->id];
+        $this->assertSame([2, 1, 0.2, 0, 1, 0], [$s['msgs'], $s['mic'], $s['talk'], $s['cam'], $s['joins'], $s['exits']]);
+        $this->assertSame(2, $rows[$other->id]['hands']);
+        $this->assertGreaterThan($rows[$other->id]['score'], $s['score']);
+        $this->assertSame('absent', $rows[$absent->id]['level']);
+        $this->assertSame([$student->id, $other->id, $absent->id], array_column($d['rows'], 'id'));   // فعال‌ترین بالا، نیامده آخر
+        $this->assertStringContainsString('۲ پیام', $s['summary']);
+        $this->assertStringContainsString('به کلاس نیامده', $rows[$absent->id]['summary']);
+
+        // پیامِ معلم با نمره‌ی منفی
+        $this->actingAs($student)->postJson(route('online.nudge', $room), ['user' => $other->id, 'body' => 'فعال‌تر باش', 'xp' => 5])->assertForbidden();
+        $this->actingAs($teacher)->postJson(route('online.nudge', $room), ['user' => $absent->id, 'body' => 'x', 'xp' => 5])->assertNotFound();
+        $this->actingAs($teacher)->postJson(route('online.nudge', $room), ['user' => $other->id, 'body' => 'فعال‌تر باش', 'xp' => 7])->assertStatus(422);
+        $this->actingAs($teacher)->postJson(route('online.nudge', $room), ['user' => $other->id, 'body' => 'فعال‌تر باش', 'xp' => 5])
+            ->assertOk()->assertJsonPath('xp', 5);
+        $this->assertSame(-5, (int) XpEntry::where('student_id', $other->id)->where('amount', '<', 0)->sum('amount'));
+        $me = $sync($other)->json('me');
+        $this->assertSame(['فعال‌تر باش', 5], [$me['nudge']['body'], $me['nudge']['xp']]);
+        $this->actingAs($other)->postJson(route('online.nudge.seen', $room))->assertOk();
+        $this->assertNull($sync($other)->json('me.nudge'));
+        $this->assertSame(1, $part($other)->nudges);
+
+        // مدرسه «فعالیتِ کم» را خاموش کرده: فقط پیام، بی‌کسر
+        DB::table('schools')->where('id', $school->id)->update(['xp_rules' => json_encode(['online_low' => ['on' => false]])]);
+        \App\Support\XpRules::forget();
+        $this->assertSame(0, $this->actingAs($teacher)->getJson(route('online.activity', $room))->json('penalty'));
+        $this->actingAs($teacher)->postJson(route('online.nudge', $room), ['user' => $other->id, 'body' => 'باز هم', 'xp' => 10])
+            ->assertOk()->assertJsonPath('xp', 0);
+        $this->assertSame(-5, (int) XpEntry::where('student_id', $other->id)->where('amount', '<', 0)->sum('amount'));
+        $this->assertSame('باز هم', $sync($other)->json('me.nudge.body'));
+
+        // گزارشِ پایانِ کلاس هم صحبت و دوربین را دارد
+        $r = collect($this->actingAs($teacher)->getJson(route('online.report', $room))->json('rows'))->keyBy('id');
+        $this->assertSame([0.2, 0, 2], [$r[$student->id]['talk'], $r[$student->id]['cam'], $r[$other->id]['hands']]);
+    }
+
     public function test_fifty_students_share_one_state_build(): void
     {
         [, $teacher, $classroom, $student, , , $room] = $this->live();
@@ -745,6 +824,13 @@ class OnlineClassTest extends TestCase
         $d = $this->actingAs($kids[5])->postJson(route('online.sync', $room), ['v' => $old, 'f' => 1])->assertOk()->json();
         $this->assertSame((int) $room->fresh()->version, $d['v']);
         $this->assertNotNull(collect($d['state']['people'])->firstWhere('id', $kids[5]->id)['hand']);
+
+        // «📊 گزارشِ فعالیت» برای ۵۰ نفر: چند کوئریِ ثابت، نه یکی برای هر نفر
+        $n = 0;
+        DB::listen(function () use (&$n) { $n++; });
+        $rows = $this->actingAs($teacher)->getJson(route('online.activity', $room))->assertOk()->json('rows');
+        $this->assertCount(50, $rows);
+        $this->assertLessThan(25, $n, "activity ran $n queries");
     }
 
     public function test_new_session_starts_with_no_student_permissions(): void

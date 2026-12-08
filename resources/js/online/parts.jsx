@@ -227,7 +227,7 @@ const clock = (ms) => { try { return ms ? new Date(ms).toLocaleTimeString('fa-IR
  * فهرستِ نفرات: جستجو؛ «دسترسی‌دارها» بالای فهرست (تا برای قطعِ دسترسی دنبالِ اسم نگردی)؛
  * بقیه به ترتیبِ زمانِ ورود. کارتِ «دستِ بالا» همان‌جا دکمه‌ی صحبت/دوربین/تخته دارد.
  */
-export function People({ people, me, isMod, isHost, tiles, onPerm, onStar, onKick, onSpot, spotlight, onAll, speaking = [], msOf = () => '', openMics = false, onCam, onLower, handsOn = true, removed = [], onReadmit, now = Date.now() }) {
+export function People({ people, me, isMod, isHost, tiles, onPerm, onStar, onKick, onSpot, spotlight, onAll, speaking = [], msOf = () => '', openMics = false, onCam, onLower, handsOn = true, removed = [], onReadmit, now = Date.now(), onActivity }) {
     const [q, setQ] = useState('');
     const [newest, setNewest] = useState(false);
     const online = people.filter((p) => p.online);
@@ -291,6 +291,7 @@ export function People({ people, me, isMod, isHost, tiles, onPerm, onStar, onKic
             <div className="oc-pp-search">
                 <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔎 جستجوی نام…" aria-label="جستجو در فهرستِ نفرات" enterKeyHint="search" />
                 {q && <button type="button" onClick={() => setQ('')} aria-label="پاک کردنِ جستجو">✕</button>}
+                {isMod && onActivity && <button type="button" className="oc-pp-activity" onClick={onActivity} title="گزارشِ فعالیتِ دانش‌آموزان: پیام، صحبت، دوربین، رفت‌وآمد">📊 فعالیت</button>}
             </div>
             {isMod && (
                 <div className="oc-pp-acts">
@@ -649,12 +650,12 @@ export function ReportModal({ url, onClose, tab: tab0 = 'att' }) {
                         ))}
                         {tab === 'att' && (
                             <table className="oc-rep">
-                                <thead><tr><th>نام</th><th>حضور</th><th>دقیقه</th><th>ورود</th><th>⭐</th><th>امتیاز</th><th>💬</th></tr></thead>
+                                <thead><tr><th>نام</th><th>حضور</th><th>دقیقه</th><th>ورود</th><th title="دقیقه‌ی صحبت">🎤</th><th title="دقیقه‌ی دوربین">📷</th><th>⭐</th><th>امتیاز</th><th>💬</th></tr></thead>
                                 <tbody>
                                     {data.rows.map((r) => (
                                         <tr key={r.id} className={r.present ? '' : 'abs'}>
                                             <td>{r.name}</td><td>{r.present ? '✅' : '❌ غایب'}</td><td>{fa(r.minutes)}</td>
-                                            <td>{r.first ? `${r.first}${r.joins > 1 ? ` (${fa(r.joins)} بار)` : ''}` : '—'}</td><td>{fa(r.stars)}</td><td>{fa(r.xp)}</td>
+                                            <td>{r.first ? `${r.first}${r.joins > 1 ? ` (${fa(r.joins)} بار)` : ''}` : '—'}</td><td>{r.talk ? fa(r.talk) : '—'}</td><td>{r.cam ? fa(r.cam) : '—'}</td><td>{fa(r.stars)}</td><td>{fa(r.xp)}</td>
                                             <td>{counts[r.id] ? <button type="button" className="oc-rep-link" onClick={() => { setWho(String(r.id)); setTab('chat'); }}>{fa(counts[r.id])}</button> : '—'}</td>
                                         </tr>
                                     ))}
