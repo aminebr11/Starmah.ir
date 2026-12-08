@@ -160,6 +160,7 @@ export default function Room({ room, me, config, back }) {
     const saveChain = useRef(Promise.resolve());
     const recRef = useRef(null);
     const screenEl = useRef(null);
+    const screenAudio = useRef(null);   // صدای «اشتراکِ صفحه» (اگر معلم تیکِ «اشتراکِ صدا» را زده باشد)
     const camEl = useRef(null);
     const lastReact = useRef(0);
     const helloAt = useRef(0);
@@ -742,6 +743,8 @@ export default function Room({ room, me, config, back }) {
                 if (L.mic) await t.setMic(L.mic);
                 if (L.cam) await t.setCam(L.cam);
                 if (L.screen && isHost) await t.setScreen(L.screen);
+                const ma = playTracks.current.audio || screenAudio.current;
+                if (ma && isHost) await t.setMediaAudio(ma);
             } else {
                 tr.current = createMesh({ ...common, ice: config.ice, budget: config.budget, signal: (to, kind, payload) => { sync.current?.fast(); return axios.post(R('signal'), { to, kind, payload }); } });
                 if (!isHost) { helloAt.current = Date.now(); tr.current.hello(); }
@@ -819,6 +822,7 @@ export default function Room({ room, me, config, back }) {
         if (recRef.current) { recRef.current.stop(); recRef.current = null; setRec(null); }
         tr.current?.close(); tr.current = null;
         Object.values(localRef.current).forEach((t) => t?.stop());
+        screenAudio.current?.stop(); screenAudio.current = null;
         setLocal({ mic: null, cam: null, screen: null });
     }
 
@@ -1034,11 +1038,7 @@ export default function Room({ room, me, config, back }) {
         const probe = document.createElement('video');
         if (!probe.captureStream && !probe.mozCaptureStream) { toast('پخشِ فیلم برای همه روی این مرورگر ممکن نیست؛ از کروم یا اج روی رایانه استفاده کنید.'); return; }
         await stopPlay(true);
-        if (localRef.current.screen) {
-            localRef.current.screen.stop();
-            await tr.current?.setScreen(null);
-            setLocal((l) => ({ ...l, screen: null }));
-        }
+        if (localRef.current.screen) await stopScreen();
         const kind = /^audio\//.test(file.type) || /\.(mp3|m4a|aac|ogg|oga|wav|flac|opus|wma)$/i.test(file.name) ? 'audio' : 'video';
         setPlay({ name: file.name.replace(/\.[^.]+$/, '').slice(0, 100), kind, url: URL.createObjectURL(file) });
     };
@@ -1085,25 +1085,56 @@ export default function Room({ room, me, config, back }) {
         }
     };
 
+    /** پایانِ اشتراکِ صفحه: تصویر و صدایش (صدای فیلمِ در حالِ پخش دست نمی‌خورد). */
+    const stopScreen = async () => {
+        const v = localRef.current.screen;
+        const a = screenAudio.current;
+        screenAudio.current = null;
+        try { v?.stop(); } catch { /* */ }
+        try { a?.stop(); } catch { /* */ }
+        await tr.current?.setScreen(null);
+        if (a) await tr.current?.setMediaAudio?.(null);
+        setLocal((l) => ({ ...l, screen: null }));
+    };
+
     const toggleScreen = async () => {
         if (playRef.current) { await stopPlay(); return; }
         if (localRef.current.screen) {
-            localRef.current.screen.stop();
-            await tr.current?.setScreen(null);
-            setLocal((l) => ({ ...l, screen: null }));
+            await stopScreen();
             control('stage', 'board');
             return;
         }
         if (!navigator.mediaDevices?.getDisplayMedia) { toast('اشتراکِ صفحه روی این دستگاه پشتیبانی نمی‌شود (از رایانه استفاده کنید).'); return; }
+        const video = { frameRate: { ideal: media === 'livekit' ? 15 : 10, max: 15 } };
+        let s;
         try {
-            const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: media === 'livekit' ? 15 : 10, max: 15 } }, audio: false });
-            const t = s.getVideoTracks()[0];
-            t.contentHint = 'detail';
-            t.addEventListener('ended', () => { tr.current?.setScreen(null); setLocal((l) => ({ ...l, screen: null })); control('stage', 'board'); });
-            await tr.current?.setScreen(t);
-            setLocal((l) => ({ ...l, screen: t }));
-            control('stage', 'screen');
-        } catch { /* لغو شد */ }
+            // صدای صفحه هم (اگر معلم در پنجره‌ی انتخاب تیکِ «اشتراکِ صدا» را بزند)؛ بدونِ پردازشِ صدای گفتار
+            // و بدونِ صدای خودِ صفحه‌ی کلاس (وگرنه بچه‌ها صدای خودشان را با تأخیر می‌شنیدند)
+            s = await navigator.mediaDevices.getDisplayMedia({
+                video,
+                audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false, restrictOwnAudio: true },
+                systemAudio: 'include', selfBrowserSurface: 'exclude', surfaceSwitching: 'include',
+            });
+        } catch (e) {
+            // مرورگری که گرفتنِ صدای صفحه را نمی‌پذیرد (Safari/Firefox): همان اشتراکِ تصویر مثلِ قبل
+            if (!['TypeError', 'NotSupportedError', 'OverconstrainedError'].includes(e?.name)) return;   // لغو شد
+            try { s = await navigator.mediaDevices.getDisplayMedia({ video, audio: false }); } catch { return; }
+        }
+        const t = s.getVideoTracks()[0];
+        const at = s.getAudioTracks()[0] || null;
+        if (!t) { s.getTracks().forEach((x) => x.stop()); return; }
+        t.contentHint = 'detail';
+        t.addEventListener('ended', () => { if (localRef.current.screen === t) { stopScreen(); control('stage', 'board'); } });
+        await tr.current?.setScreen(t);
+        setLocal((l) => ({ ...l, screen: t }));
+        if (at) {
+            screenAudio.current = at;
+            await tr.current?.setMediaAudio?.(at);
+            toast('🔊 صدای صفحه هم برای بچه‌ها پخش می‌شود.', 'success');
+        } else {
+            toast('🖥️ تصویرِ صفحه رفت ولی صدایش نه. برای صدا: دوباره «اشتراکِ صفحه» را بزنید و در پنجره‌ی انتخاب، تیکِ «اشتراکِ صدا / Share audio» را روشن کنید. بهترین حالت: فیلم یا صفحه را در یک زبانه‌ی کروم باز کنید و همان «زبانه» را انتخاب کنید.', 'info');
+        }
+        control('stage', 'screen');
     };
 
     // ── فرمان‌ها ──────────────────────────────────────────────────────
@@ -1342,11 +1373,7 @@ export default function Room({ room, me, config, back }) {
         setLayoutOpen(false);
         if (v === 'screen' && !localRef.current.screen) { await toggleScreen(); return; }
         // فیلمِ در حالِ پخش با عوض شدنِ چیدمان قطع نشود
-        if (v !== 'screen' && localRef.current.screen && !playRef.current) {
-            localRef.current.screen.stop();
-            await tr.current?.setScreen(null);
-            setLocal((l) => ({ ...l, screen: null }));
-        }
+        if (v !== 'screen' && localRef.current.screen && !playRef.current) await stopScreen();
         if (v === 'cam' && !localRef.current.cam) await toggleCam(true);
         await control('layout', v);
     };
@@ -1369,7 +1396,7 @@ export default function Room({ room, me, config, back }) {
             getStage: () => ({ mode: localRef.current.screen && stRef.current?.settings?.stage === 'screen' ? 'screen' : stRef.current?.settings?.stage === 'cam' ? 'cam' : 'board',
                 canvases: board.current?.canvases() || [], screen: screenEl.current, cam: camEl.current }),
             // فقط صداهایی که در کلاس شنیده می‌شوند (دانش‌آموزِ بی‌اجازه در فیلم هم نیست)
-            getAudioTracks: () => [localRef.current.mic, playTracks.current.audio, ...heardRef.current].filter(Boolean),
+            getAudioTracks: () => [localRef.current.mic, playTracks.current.audio, screenAudio.current, ...heardRef.current].filter(Boolean),
             onState: (s) => { if (s === 'error') toast('بخشی از ضبط بارگذاری نشد.'); },
         });
         r.start();
