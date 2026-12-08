@@ -161,6 +161,11 @@ export default function Room({ room, me, config, back }) {
     const recRef = useRef(null);
     const screenEl = useRef(null);
     const screenAudio = useRef(null);   // صدای «اشتراکِ صفحه» (اگر معلم تیکِ «اشتراکِ صدا» را زده باشد)
+    // نشانگرِ صدای صفحه برای معلم: track (برای سنجش)، بلندی (۰ تا ۱)، سکوتِ طولانی، و پنجره‌ی راهنما
+    const [screenAud, setScreenAud] = useState(null);
+    const [saLevel, setSaLevel] = useState(0);
+    const [saQuiet, setSaQuiet] = useState(false);
+    const [saHelp, setSaHelp] = useState(false);
     const camEl = useRef(null);
     const lastReact = useRef(0);
     const helloAt = useRef(0);
@@ -822,7 +827,7 @@ export default function Room({ room, me, config, back }) {
         if (recRef.current) { recRef.current.stop(); recRef.current = null; setRec(null); }
         tr.current?.close(); tr.current = null;
         Object.values(localRef.current).forEach((t) => t?.stop());
-        screenAudio.current?.stop(); screenAudio.current = null;
+        screenAudio.current?.stop(); screenAudio.current = null; setScreenAud(null);
         setLocal({ mic: null, cam: null, screen: null });
     }
 
@@ -1090,6 +1095,8 @@ export default function Room({ room, me, config, back }) {
         const v = localRef.current.screen;
         const a = screenAudio.current;
         screenAudio.current = null;
+        setScreenAud(null);
+        setSaHelp(false);
         try { v?.stop(); } catch { /* */ }
         try { a?.stop(); } catch { /* */ }
         await tr.current?.setScreen(null);
@@ -1097,45 +1104,95 @@ export default function Room({ room, me, config, back }) {
         setLocal((l) => ({ ...l, screen: null }));
     };
 
-    const toggleScreen = async () => {
-        if (playRef.current) { await stopPlay(); return; }
-        if (localRef.current.screen) {
-            await stopScreen();
-            control('stage', 'board');
-            return;
-        }
+    /**
+     * شروعِ اشتراکِ صفحه (یا «دوباره با صدا»: اشتراکِ فعلی با انتخابِ تازه عوض می‌شود).
+     * پنجره‌ی کروم از «زبانه‌ها» باز می‌شود: آنجا تیکِ «اشتراکِ صدای زبانه» خودبه‌خود روشن است.
+     */
+    const startScreen = async () => {
         if (!navigator.mediaDevices?.getDisplayMedia) { toast('اشتراکِ صفحه روی این دستگاه پشتیبانی نمی‌شود (از رایانه استفاده کنید).'); return; }
-        const video = { frameRate: { ideal: media === 'livekit' ? 15 : 10, max: 15 } };
+        const video = { displaySurface: 'browser', frameRate: { ideal: media === 'livekit' ? 15 : 10, max: 15 } };
         let s;
         try {
-            // صدای صفحه هم (اگر معلم در پنجره‌ی انتخاب تیکِ «اشتراکِ صدا» را بزند)؛ بدونِ پردازشِ صدای گفتار
-            // و بدونِ صدای خودِ صفحه‌ی کلاس (وگرنه بچه‌ها صدای خودشان را با تأخیر می‌شنیدند)
+            // صدای صفحه هم؛ بدونِ پردازشِ صدای گفتار و بدونِ صدای خودِ صفحه‌ی کلاس (وگرنه بچه‌ها صدای خودشان را با تأخیر می‌شنیدند)
             s = await navigator.mediaDevices.getDisplayMedia({
                 video,
                 audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false, restrictOwnAudio: true },
-                systemAudio: 'include', selfBrowserSurface: 'exclude', surfaceSwitching: 'include',
+                systemAudio: 'include', selfBrowserSurface: 'exclude', surfaceSwitching: 'include', monitorTypeSurfaces: 'include',
             });
         } catch (e) {
             // مرورگری که گرفتنِ صدای صفحه را نمی‌پذیرد (Safari/Firefox): همان اشتراکِ تصویر مثلِ قبل
             if (!['TypeError', 'NotSupportedError', 'OverconstrainedError'].includes(e?.name)) return;   // لغو شد
-            try { s = await navigator.mediaDevices.getDisplayMedia({ video, audio: false }); } catch { return; }
+            try { s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: video.frameRate }, audio: false }); } catch { return; }
         }
         const t = s.getVideoTracks()[0];
         const at = s.getAudioTracks()[0] || null;
         if (!t) { s.getTracks().forEach((x) => x.stop()); return; }
+        // اشتراکِ قبلی (دکمه‌ی «دوباره با صدا»): تصویر جایگزین می‌شود، صدای قبلی بسته می‌شود
+        const oldV = localRef.current.screen;
+        const oldA = screenAudio.current;
+        screenAudio.current = null;
+        try { oldV?.stop(); } catch { /* */ }
+        try { oldA?.stop(); } catch { /* */ }
         t.contentHint = 'detail';
         t.addEventListener('ended', () => { if (localRef.current.screen === t) { stopScreen(); control('stage', 'board'); } });
+        localRef.current = { ...localRef.current, screen: t };
         await tr.current?.setScreen(t);
         setLocal((l) => ({ ...l, screen: t }));
+        setSaQuiet(false);
+        setSaLevel(0);
+        const surface = t.getSettings?.().displaySurface;
         if (at) {
             screenAudio.current = at;
-            await tr.current?.setMediaAudio?.(at);
-            toast('🔊 صدای صفحه هم برای بچه‌ها پخش می‌شود.', 'success');
+            setScreenAud(at);
+            at.addEventListener('ended', () => { if (screenAudio.current === at) { screenAudio.current = null; setScreenAud(null); tr.current?.setMediaAudio?.(null); } });
+            const ok = await tr.current?.setMediaAudio?.(at);
+            setSaHelp(false);
+            if (ok === false) toast('⚠️ تصویرِ صفحه رفت ولی صدایش به سرورِ کلاس فرستاده نشد. یک بار «توقفِ اشتراک» و دوباره «اشتراکِ صفحه» را بزنید؛ اگر باز نشد از دکمه‌ی «🎬 فیلم/آهنگ» استفاده کنید.', 'error');
+            else toast('🔊 صدای صفحه هم برای بچه‌ها پخش می‌شود (نوارِ سبزِ «صدای صفحه» باید با صدا بالا و پایین برود).', 'success');
         } else {
-            toast('🖥️ تصویرِ صفحه رفت ولی صدایش نه. برای صدا: دوباره «اشتراکِ صفحه» را بزنید و در پنجره‌ی انتخاب، تیکِ «اشتراکِ صدا / Share audio» را روشن کنید. بهترین حالت: فیلم یا صفحه را در یک زبانه‌ی کروم باز کنید و همان «زبانه» را انتخاب کنید.', 'info');
+            if (oldA) await tr.current?.setMediaAudio?.(null);
+            setScreenAud(null);
+            setSaHelp(surface || true);
         }
         control('stage', 'screen');
     };
+
+    const toggleScreen = async () => {
+        if (playRef.current) { await stopPlay(); return; }
+        if (localRef.current.screen) {
+            await stopScreen();
+            setSaHelp(false);
+            control('stage', 'board');
+            return;
+        }
+        await startScreen();
+    };
+
+    // نشانگرِ بلندیِ صدای صفحه (فقط معلم): نشان می‌دهد صدایی واقعاً گرفته می‌شود یا نه
+    useEffect(() => {
+        if (!screenAud) { setSaLevel(0); setSaQuiet(false); return undefined; }
+        let ac;
+        try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return undefined; }
+        const an = ac.createAnalyser();
+        an.fftSize = 1024;
+        try { ac.createMediaStreamSource(new MediaStream([screenAud])).connect(an); } catch { ac.close().catch(() => {}); return undefined; }
+        ac.resume?.().catch(() => {});
+        const d = new Float32Array(an.fftSize);
+        let heard = Date.now();
+        let warned = false;
+        const iv = setInterval(() => {
+            an.getFloatTimeDomainData(d);
+            let sum = 0;
+            for (let k = 0; k < d.length; k += 1) sum += d[k] * d[k];
+            const rms = Math.sqrt(sum / d.length);
+            setSaLevel(Math.min(1, rms * 4));
+            if (rms > 0.003) { heard = Date.now(); setSaQuiet(false); } else if (Date.now() - heard > 8000) {
+                setSaQuiet(true);
+                if (!warned) { warned = true; toast('🔈 از صفحه‌ای که نشان می‌دهید صدایی نمی‌آید. فیلم پخش می‌شود؟ صدای خودِ آن زبانه/برنامه بسته نیست؟', 'info'); }
+            }
+        }, 200);
+        return () => { clearInterval(iv); ac.close().catch(() => {}); };
+    }, [screenAud]);
 
     // ── فرمان‌ها ──────────────────────────────────────────────────────
     const control = async (action, value, user, perm, extra) => {
@@ -1712,6 +1769,17 @@ export default function Room({ room, me, config, back }) {
                         </div>
                         {stage === 'screen' && (
                             <div className="oc-screen">
+                                {isHost && local.screen && !play && (screenAud
+                                    ? (
+                                        <button type="button" className={`oc-sa ${saQuiet ? 'quiet' : ''}`} onClick={() => { if (saQuiet) setSaHelp(true); }} title="بلندیِ صدایی که از صفحه برای بچه‌ها می‌رود">
+                                            <span>{saQuiet ? '🔈' : '🔊'}</span><b>{saQuiet ? 'صدایی نمی‌آید' : 'صدای صفحه'}</b>
+                                            <i aria-hidden="true"><em style={{ width: `${Math.round(saLevel * 100)}%` }} /></i>
+                                        </button>
+                                    ) : (
+                                        <button type="button" className="oc-sa off" onClick={() => setSaHelp(true)}>
+                                            <span>🔇</span><b>بدونِ صدا · راهنما</b>
+                                        </button>
+                                    ))}
                                 {isHost ? (local.screen ? <Vid track={local.screen} fit="contain" onEl={(el) => { screenEl.current = el; }} /> : <div className="oc-empty">اشتراکِ صفحه متوقف شد.</div>)
                                     : hostTiles.screen ? <Vid track={hostTiles.screen} fit="contain" /> : <div className="oc-empty">🖥️ معلم صفحه‌اش را نشان می‌دهد…</div>}
                             </div>
@@ -2008,6 +2076,23 @@ export default function Room({ room, me, config, back }) {
                         <h3>{isHost ? 'از کلاس بیرون می‌روید؟' : 'از کلاس بیرون می‌روی؟'}</h3>
                         <p>{isHost ? 'کلاس برای بچه‌ها باز می‌ماند و می‌توانید دوباره برگردید. برای تمام کردنِ کلاس «⏹ پایانِ کلاس» را بزنید.' : 'کلاس هنوز ادامه دارد؛ هر وقت خواستی می‌توانی دوباره برگردی.'}</p>
                         <div className="oc-row"><button type="button" className="oc-go" onClick={() => setLeaveOpen(false)}>🎥 می‌مانم</button><button type="button" className="oc-back" onClick={leave}>خروج</button></div>
+                    </div>
+                </div>
+            )}
+            {isHost && saHelp && (
+                <div className="oc-modal" role="dialog" aria-label="صدای اشتراکِ صفحه" onClick={(e) => { if (e.target === e.currentTarget) setSaHelp(false); }}>
+                    <div className="oc-modal-box small oc-sahelp">
+                        <h3>🔇 تصویر رفت، ولی صدا نه</h3>
+                        <p>{saHelp === 'window' ? 'شما یک «پنجره» را انتخاب کردید؛ کروم صدای پنجره را نمی‌فرستد.'
+                            : saHelp === 'monitor' ? 'شما «کلِ صفحه» را انتخاب کردید ولی صدای سیستم همراهش نبود (تیکِ صدا خاموش بود، یا رایانه مک است).'
+                                : 'در پنجره‌ی انتخاب، صدا همراهِ تصویر انتخاب نشد.'}</p>
+                        <ol>
+                            <li>فیلم یا سایتِ صدادار را در یک <b>زبانه‌ی کروم</b> باز کنید.</li>
+                            <li>«🔁 دوباره با صدا» را بزنید؛ در پنجره‌ی کروم بخشِ <b>«زبانه‌ی Chrome / Chrome Tab»</b> را بزنید و همان زبانه را انتخاب کنید.</li>
+                            <li>پایینِ پنجره تیکِ <b>«اشتراکِ صدای زبانه / Also share tab audio»</b> روشن باشد، بعد «اشتراک‌گذاری / Share».</li>
+                        </ol>
+                        <small>ویندوز: «کلِ صفحه» هم با تیکِ «اشتراکِ صدای سیستم» صدا دارد. «پنجره» هیچ‌وقت صدا ندارد.<br />فیلم یا آهنگی روی رایانه دارید؟ دکمه‌ی «🎬 فیلم/آهنگ» همیشه صدا را هم می‌فرستد.</small>
+                        <div className="oc-row"><button type="button" className="oc-go" onClick={startScreen}>🔁 دوباره با صدا</button><button type="button" className="oc-back" onClick={() => setSaHelp(false)}>بدونِ صدا ادامه بده</button></div>
                     </div>
                 </div>
             )}

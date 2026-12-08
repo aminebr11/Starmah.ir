@@ -94,9 +94,12 @@ export default async function createLk(opts) {
                 o.videoEncoding = isHost ? { maxBitrate: 1_500_000, maxFramerate: 24 } : { maxBitrate: 500_000, maxFramerate: 20 };
                 o.videoSimulcastLayers = isHost ? [LK.VideoPresets.h180, LK.VideoPresets.h360] : [LK.VideoPresets.h180];
             }
-            await room.localParticipant.publishTrack(track, o).catch((e) => console.warn('[online] publish', e));
+            // خطا دیگر بی‌صدا خورده نمی‌شود: false برمی‌گردد تا صفحه به معلم بگوید (مثلاً «صدای صفحه فرستاده نشد»)
+            const ok = await room.localParticipant.publishTrack(track, o).then(() => true, (e) => { console.warn('[online] publish', key, e); return false; });
             pubs[key] = track;
+            return ok;
         }
+        return true;
     }
 
     const send = (msg, identities) => {

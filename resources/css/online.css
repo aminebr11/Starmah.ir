@@ -1054,3 +1054,14 @@ html.oc-kb nav.oc-bar,html.oc-kb .oc-pages,html.oc-kb .oc-announce{display:none}
 .oc-mic-off{position:relative;display:inline-block;font-style:normal;opacity:.85}
 .oc-mic-off::after{content:'';position:absolute;left:50%;top:50%;width:118%;height:3px;border-radius:3px;background:#e11d48;
   box-shadow:0 0 0 1.5px #fff;transform:translate(-50%,-50%) rotate(45deg);pointer-events:none}
+
+/* v116: نشانگرِ «صدای صفحه» برای معلم + راهنمای صدا */
+.oc-sa{position:absolute;top:10px;inset-inline-start:10px;z-index:3;display:flex;align-items:center;gap:6px;padding:6px 12px;border:0;border-radius:99px;
+  background:rgba(22,163,74,.92);color:#fff;font:inherit;font-size:13px;cursor:default;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.oc-sa b{font-weight:900}
+.oc-sa i{display:block;width:70px;height:8px;border-radius:99px;background:rgba(255,255,255,.3);overflow:hidden}
+.oc-sa em{display:block;height:100%;background:#fff;border-radius:99px;transition:width .15s}
+.oc-sa.quiet{background:rgba(217,119,6,.95);cursor:pointer}
+.oc-sa.off{background:rgba(220,38,38,.95);cursor:pointer}
+.oc-sahelp ol{text-align:start;line-height:2;margin:8px 0;padding-inline-start:22px}
+.oc-sahelp small{display:block;color:var(--oc-mut);line-height:1.9;margin:6px 0 12px}
