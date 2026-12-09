@@ -210,3 +210,7 @@
 }
 .sp-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .sp-mini{font-size:13px;font-weight:800;color:#7c3aed;text-decoration:none;background:#f4f1ff;border-radius:10px;padding:5px 10px}
+.rp-netv{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:5px}
+.rp-netv li{padding:7px 10px;border-radius:9px;font-weight:700;font-size:13px;background:#dcfce7;color:#14532d}
+.rp-netv li.warn{background:#fef3c7;color:#78350f}
+.rp-netv li.bad{background:#fee2e2;color:#7f1d1d}

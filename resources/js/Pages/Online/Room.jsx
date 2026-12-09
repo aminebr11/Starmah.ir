@@ -7,7 +7,9 @@ import Board, { preloadImg, W as BW, H as BH } from '@/online/Board';
 import RoomSync from '@/online/sync';
 import createMesh from '@/online/mesh';
 import ClassRecorder from '@/online/recorder';
-import { importSlides, openPdf, renderPdfPage } from '@/online/slides';
+import * as netstat from '@/online/netstat';
+import { NetPanel } from '@/online/net';
+import { importSlides, openPdf, renderPdfPage, shrinkSlide, upload as uploadAsset } from '@/online/slides';
 import BookPanel from '@/online/books';
 import { createPortal } from 'react-dom';
 import { fa, Avatar, Vid, DragBox, AudioSink, Clock, Countdown, Chat, People, PollPanel, PollCard, ReportModal, HandCards, CamViewer, CoverEditor, KNOCK_MS, StateToggle, ActBtn } from '@/online/parts';
@@ -124,6 +126,16 @@ export default function Room({ room, me, config, back }) {
     const [liveMs, setLiveMs] = useState({});      // uid → { ms, at }: وضعیتِ میک/دوربینِ تازه از کانالِ داده
     const [layoutOpen, setLayoutOpen] = useState(false);
     const [linkErr, setLinkErr] = useState(null);
+    const [netOpen, setNetOpen] = useState(false);   // «📶 وضعیتِ اتصالِ من»
+    const [nets, setNets] = useState(null);          // معلم/ناظر: کیفیتِ اتصالِ هر نفر {uid: {q, srt, mrt, loss}}
+    const netsKey = useRef('');
+    const [netWarn, setNetWarn] = useState(false);   // نشانِ 📶 روی دکمه‌ی اتصال وقتی چیزی ضعیف است
+    useEffect(() => {
+        const up = () => { const v = netstat.verdict(); setNetWarn(!!(v.offline || v.site !== 'ok' || v.media === 'bad' || v.media === 'warn')); };
+        const off = netstat.subscribe(up);
+        const t = setInterval(up, 5000);
+        return () => { off(); clearInterval(t); };
+    }, []);
     const [devs, setDevs] = useState({ cams: [], mics: [] });   // دوربین‌ها و میکروفون‌های این دستگاه
     const [devOpen, setDevOpen] = useState(false);   // دلیلِ وصل نشدنِ صدا/تصویر (برای عیب‌یابی)
     const [busy, setBusy] = useState(null);
@@ -132,6 +144,7 @@ export default function Room({ room, me, config, back }) {
     const [play, setPlay] = useState(null);         // فیلم/آهنگی که معلم برای همه پخش می‌کند: { name, kind, url }
     const [bookGo, setBookGo] = useState('');
     const [rec, setRec] = useState(null);
+    const [recLag, setRecLag] = useState(false);   // آپلودِ تکه‌های ضبط از ضبط عقب افتاده (اینترنتِ ضعیف)
     const [skew, setSkew] = useState(0);
     const [exam, setExam] = useState(null);         // آزمونِ کلاسیِ در جریان (از همگام‌سازی)
     const [examOk, setExamOk] = useState(config.exam ?? !config.space);   // آزمونِ کلاسی (کلاسِ مستقل: فقط با اجازه‌ی ادمین)
@@ -637,6 +650,10 @@ export default function Room({ room, me, config, back }) {
             return;
         }
         if (d.status !== 'live') { setWait(d.starts_ms || null); return; }
+        if (d.nets !== undefined) {
+            const k = JSON.stringify(d.nets || null);
+            if (k !== netsKey.current) { netsKey.current = k; setNets(d.nets || null); }
+        }
         if ('exok' in d) setExamOk(!!d.exok);
         if ('exam' in d) {
             setExam(d.exam || null);
@@ -792,6 +809,7 @@ export default function Room({ room, me, config, back }) {
         } catch (e) {
             console.warn('[online] media', e);
             setLinkErr(String(e?.response?.data?.message || e?.message || e).slice(0, 160));
+            netstat.netEvent('media_fail', String(e?.response?.status || e?.message || e).slice(0, 120));
             setLink((l) => ({ ...l, state: 'failed', open: false }));
             toast('اتصالِ صدا و تصویر برقرار نشد؛ تخته و گفت‌وگو کار می‌کند.', 'error');
         } finally { mediaBusy.current = false; }
@@ -826,6 +844,12 @@ export default function Room({ room, me, config, back }) {
             }
             setPhase('in');
             joinedAt.current = Date.now();
+            // نوعِ شبکه و دستگاه (برای گزارش: «همه‌ی قطعی‌ها روی اینترنتِ همراه بود؟»)
+            try {
+                const c = navigator.connection;
+                const dev = /iPhone|iPad|iPod/.test(navigator.userAgent) ? 'iOS' : /Android/.test(navigator.userAgent) ? 'Android' : /Mac/.test(navigator.platform || '') ? 'Mac' : 'PC';
+                netstat.netEvent('join', [dev, c?.type, c?.effectiveType, c?.downlink ? `${c.downlink}Mb` : null].filter(Boolean).join(' '));
+            } catch { /* */ }
             // مرورگری که WebRTC ندارد: فقط تخته/گفت‌وگو/سؤال (معلم بیهوده تلاشِ اتصال نکند)
             const rtc = media === 'livekit' || typeof window.RTCPeerConnection === 'function';
             sync.current.ms = rtc ? 'ready' : 'nortc';
@@ -901,10 +925,12 @@ export default function Room({ room, me, config, back }) {
             if (lkDown() && Date.now() - restartAt.current > 4000) restartMedia();
             else if (!isHost && tr.current && !tr.current.connected() && Date.now() - helloAt.current > 4000) { helloAt.current = Date.now(); tr.current.hello(); }
         };
-        const online = () => { toast('🌐 اینترنت برگشت؛ در حالِ اتصالِ دوباره…', 'info'); back(); };
+        const online = () => { netstat.setOffline(false); toast('🌐 اینترنت برگشت؛ در حالِ اتصالِ دوباره…', 'info'); back(); };
+        const offline = () => netstat.setOffline(true);
         document.addEventListener('visibilitychange', back);
         window.addEventListener('online', online);
-        return () => { document.removeEventListener('visibilitychange', back); window.removeEventListener('online', online); };
+        window.addEventListener('offline', offline);
+        return () => { document.removeEventListener('visibilitychange', back); window.removeEventListener('online', online); window.removeEventListener('offline', offline); };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [phase]);
 
@@ -1264,15 +1290,11 @@ export default function Room({ room, me, config, back }) {
         if (!/^image\//.test(file.type)) { toast('یک عکس انتخاب کنید (JPG، PNG یا WEBP).'); return; }
         setBusy('در حالِ گذاشتنِ عکس روی تخته…');
         try {
-            const { default: shrink } = await import('@/lib/shrinkImage');
-            const small = await shrink(file, { max: 1800, quality: 0.85, minBytes: 300 * 1024 });
-            const fd = new FormData();
-            fd.append('file', small instanceof File ? small : new File([small], 'bg.jpg', { type: small.type || 'image/jpeg' }));
-            const { data } = await axios.post(R('asset.upload'), fd);
-            setBg(data.url);
+            const small = await shrinkSlide(file);
+            setBg(await uploadAsset(small, R('asset.upload'), 'bg.jpg'));
             toast('🖼️ عکس زمینه‌ی این صفحه شد؛ می‌توانید رویش بنویسید.', 'success');
         } catch (e) {
-            toast(e?.response?.data?.message || 'عکس بارگذاری نشد.');
+            toast(e?.friendly || e?.response?.data?.message || 'عکس بارگذاری نشد.');
         } finally { setBusy(null); }
     };
     const removePage = async () => {
@@ -1373,7 +1395,7 @@ export default function Room({ room, me, config, back }) {
             toast(`🖼️ ${fa(urls.length)} صفحه به تخته اضافه شد.`, 'success');
         } catch (e) {
             console.warn(e);
-            toast(e?.response?.data?.message || 'فایل آماده نشد. عکس (JPG/PNG)، PDF یا پاورپوینت بفرستید.');
+            toast(e?.friendly || e?.response?.data?.message || 'فایل آماده نشد. عکس (JPG/PNG)، PDF یا پاورپوینت بفرستید.');
         } finally { setBusy(null); setJob(null); }
     };
 
@@ -1495,12 +1517,14 @@ export default function Room({ room, me, config, back }) {
         if (recRef.current) {
             setBusy('در حالِ ذخیره‌ی فیلم…');
             const res = await recRef.current.stop();
-            recRef.current = null; setRec(null); setBusy(null);
+            recRef.current = null; setRec(null); setBusy(null); setRecLag(false);
+            netstat.netEvent('rec_stop', res ? `${res.saved}/${res.saved + res.failed}` : '');
             control('recording', false);
             if (res?.saved) toast(res.failed ? '🎬 فیلم ذخیره شد، ولی بخشی از آن به‌خاطرِ اینترنت بارگذاری نشد.' : '🎬 فیلمِ کلاس ذخیره شد؛ در صفحه‌ی «کلاس‌های آنلاین» ← «فیلم‌های کلاس» هست.', res.failed ? 'info' : 'success');
             else toast('فیلم ذخیره نشد (بارگذاری به سرور انجام نشد). اینترنت را بررسی کنید و دوباره ضبط کنید.');
             return;
         }
+        if (ClassRecorder.mobile()) { toast('ضبط فقط روی رایانه (کروم یا اج) انجام می‌شود؛ روی آیفون و آیپد ضبط، صدا و صفحه‌ی کلاس را قفل می‌کند.'); return; }
         if (!ClassRecorder.supported()) { toast('این مرورگر ضبط را پشتیبانی نمی‌کند (کروم یا اج روی رایانه).'); return; }
         const r = new ClassRecorder({
             uploadUrl: R('record'),
@@ -1509,9 +1533,18 @@ export default function Room({ room, me, config, back }) {
                 canvases: board.current?.canvases() || [], screen: screenEl.current, cam: camEl.current }),
             // فقط صداهایی که در کلاس شنیده می‌شوند (دانش‌آموزِ بی‌اجازه در فیلم هم نیست)
             getAudioTracks: () => [localRef.current.mic, playTracks.current.audio, screenAudio.current, ...heardRef.current].filter(Boolean),
-            onState: (s) => { if (s === 'error') toast('بخشی از ضبط بارگذاری نشد.'); },
+            onState: (s, d) => {
+                if (s === 'error') { toast('بخشی از ضبط بارگذاری نشد.'); netstat.netEvent('rec_error', d); }
+                if (s === 'lag' || s === 'ok') setRecLag(s === 'lag');
+                if (s === 'lag') netstat.netEvent('rec_lag', d);
+            },
         });
-        r.start();
+        try { r.start(); } catch (e) {
+            netstat.netEvent('rec_error', String(e?.message || e).slice(0, 100));
+            toast('ضبط شروع نشد (' + String(e?.message || e).slice(0, 80) + ').');
+            return;
+        }
+        netstat.netEvent('rec_start');
         recRef.current = r;
         setRec(Date.now());
         control('recording', true);
@@ -1793,7 +1826,7 @@ export default function Room({ room, me, config, back }) {
             <div className="oc-side-body">
                 {panel === 'chat' && <Chat msgs={msgs} me={me.id} chatOn={st?.settings?.chat !== false} isMod={isMod} onSend={chat} onHide={hideMsg} toggle={SW?.chat(true)} />}
                 {panel === 'people' && <People people={people} me={me.id} isMod={isMod} isHost={isHost} tiles={tiles} speaking={speaking} msOf={msOf} onPerm={perm} onStar={star} onKick={kick} onSpot={spot}
-                    spotlight={st?.settings?.spotlight} onAll={allAct} openMics={!!st?.settings?.open_mics} toggles={SW && <>{SW.hands(true)}{SW.mics(true)}</>} removed={st?.removed || []} onReadmit={readmit} onLower={lowerHand} onCam={isMod ? setViewer : undefined} onActivity={isMod ? () => setActOpen(true) : undefined} />}
+                    spotlight={st?.settings?.spotlight} onAll={allAct} openMics={!!st?.settings?.open_mics} toggles={SW && <>{SW.hands(true)}{SW.mics(true)}</>} removed={st?.removed || []} onReadmit={readmit} onLower={lowerHand} onCam={isMod ? setViewer : undefined} onActivity={isMod ? () => setActOpen(true) : undefined} nets={isMod ? nets : null} />}
                 {panel === 'poll' && (
                     // یک اسکرولِ مشترک: نتیجه‌ی آزمونِ کلاسِ بزرگ، کنترل‌ها و سؤالِ سریع را از دسترس بیرون نمی‌برد
                     <div className="oc-pollwrap">
@@ -1828,8 +1861,9 @@ export default function Room({ room, me, config, back }) {
                     </span>
                 )}
                 <Countdown end={st?.settings?.timer_end} skew={skew} />
-                {st?.settings?.recording && <span className="oc-rec">⏺ ضبط</span>}
-                <span className={`oc-link ${link.state === 'failed' && !isHost ? 'bad' : ''}`} title={linkBadge}><i>{linkBadge.split(' ')[0]}</i><em>{linkBadge.slice(linkBadge.indexOf(' ') + 1)}</em></span>
+                {st?.settings?.recording && <span className={`oc-rec ${recLag && isHost ? 'oc-rec-lag' : ''}`} title={recLag && isHost ? 'اینترنت کند است؛ تکه‌های ضبط در صف‌اند و بعداً فرستاده می‌شوند' : undefined}>{recLag && isHost ? '⚠️ آپلودِ ضبط عقب است' : '⏺ ضبط'}</span>}
+                <button type="button" className={`oc-link ${link.state === 'failed' && !isHost ? 'bad' : ''} ${netWarn ? 'warn' : ''}`} title={`${linkBadge} — برای دیدنِ وضعیتِ اتصال بزنید`} onClick={() => setNetOpen((o) => !o)} aria-expanded={netOpen}><i>{linkBadge.split(' ')[0]}</i><em>{linkBadge.slice(linkBadge.indexOf(' ') + 1)}</em>{netWarn && <b className="oc-link-w" aria-hidden="true">📶</b>}</button>
+                {netOpen && <NetPanel onClose={() => setNetOpen(false)} checkUrl={route('online.check')} hasMedia={media === 'livekit'} />}
                 {(!isHost || media === 'livekit') && link.state === 'failed' && <button type="button" className="oc-ib" onClick={() => {
                     if (media === 'livekit') { restartMedia(); return; }
                     helloAt.current = Date.now(); joinedAt.current = Date.now(); setLink((l) => ({ ...l, state: 'connecting' })); tr.current?.hello();

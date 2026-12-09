@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Head } from '@inertiajs/react';
 import '@/../css/space.css';
+import { failFa } from '@/online/net';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]).replace(/\./g, '٫');
 const LEVEL = { high: ['فعال', 'hi'], mid: ['متوسط', 'mid'], low: ['کم‌فعالیت', 'lo'], absent: ['غایب', 'ab'] };
@@ -59,6 +60,32 @@ export default function ReportPrint({ r, back }) {
                 ) : <p className="rp-empty">کسی در این جلسه حاضر نبود.</p>}
                 <p className="rp-note">🎤 و 📷: دقیقه‌ی صحبت و دوربین · ✋: بارِ دستِ بالا · 💬: پیام · 📊: پاسخ به سؤالِ سریع</p>
             </section>
+
+            {r.net && (
+                <section className="rp-sec">
+                    <h2>🔌 اتصال و قطعی‌ها</h2>
+                    <ul className="rp-netv">
+                        {r.net.verdict.map((x, i) => <li key={i} className={x.level}>{x.level === 'bad' ? '🔴' : x.level === 'warn' ? '🟡' : '🟢'} {x.text}</li>)}
+                    </ul>
+                    {r.net.people.some((x) => x.media_drops || x.sync_fails || x.offline) && (
+                        <div className="rp-scroll">
+                            <table className="rp-t">
+                                <thead><tr><th>نام</th><th>قطعِ رسانه</th><th>مدتِ قطعی</th><th>نرسیدنِ سایت</th><th>قطعِ اینترنت</th><th>تأخیر سایت/رسانه</th><th>گم‌شدنِ بسته</th></tr></thead>
+                                <tbody>
+                                    {r.net.people.filter((x) => x.media_drops || x.sync_fails || x.offline).map((x) => (
+                                        <tr key={x.id}>
+                                            <td className="nm">{x.role === 'host' ? '👩‍🏫 ' : ''}{x.name}</td><td>{x.media_drops ? fa(x.media_drops) : '—'}</td><td>{x.media_down ? `${fa(x.media_down)} ث` : '—'}</td>
+                                            <td>{x.sync_fails ? `${fa(x.sync_fails)}${Object.keys(x.codes || {}).length ? ` (${Object.entries(x.codes).map(([k, n]) => `${failFa(k)}×${fa(n)}`).join('، ')})` : ''}` : '—'}</td>
+                                            <td>{x.offline ? fa(x.offline) : '—'}</td><td>{x.srt != null ? fa(x.srt) : '—'} / {x.mrt != null ? fa(x.mrt) : '—'}</td><td>{x.loss != null ? `${fa(x.loss)}٪` : '—'}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                    <p className="rp-note">تأخیر به میلی‌ثانیه. اگر چند نفر در یک دقیقه با هم قطع شده‌اند مشکل از سرور است؛ اگر تک‌تک، از اینترنتِ همان افراد.</p>
+                </section>
+            )}
 
             {(r.exams || []).length > 0 && (
                 <section className="rp-sec">

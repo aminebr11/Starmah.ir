@@ -33,6 +33,42 @@ class CheckController extends Controller
         ]);
     }
 
+    /** زمانِ پردازشِ همین درخواست در سرورِ سایت (میلی‌ثانیه). */
+    private static function srv(Request $request): int
+    {
+        $t0 = defined('LARAVEL_START') ? LARAVEL_START : (float) $request->server('REQUEST_TIME_FLOAT', microtime(true));
+
+        return (int) round((microtime(true) - $t0) * 1000);
+    }
+
+    /** «🌐 این دستگاه ← سرورِ سایت»: پاسخِ کوچک + زمانِ پردازشِ خودِ سرور (برای جدا کردنِ کندیِ هاست از کندیِ اینترنت). */
+    public function ping(Request $request): JsonResponse
+    {
+        return response()->json(['ok' => true, 'srv' => self::srv($request), 'now' => now()->getTimestampMs()])
+            ->header('Cache-Control', 'no-store');
+    }
+
+    /** آزمایشِ سرعتِ آپلود: فایل خوانده و دور ریخته می‌شود (هیچ‌جا ذخیره نمی‌شود). */
+    public function upload(Request $request): JsonResponse
+    {
+        $request->validate(['blob' => 'required|file|max:2048']);
+        $size = (int) $request->file('blob')->getSize();
+        @unlink($request->file('blob')->getRealPath());
+
+        return response()->json(['ok' => true, 'bytes' => $size, 'srv' => self::srv($request)]);
+    }
+
+    /** آزمایشِ سرعتِ دانلود: ۱ مگابایت دادهٔ تصادفی (فشرده‌نشدنی، بدونِ کش). */
+    public function down(Request $request): \Illuminate\Http\Response
+    {
+        return response(random_bytes(1024 * 1024), 200, [
+            'Content-Type' => 'application/octet-stream',
+            'Cache-Control' => 'no-store, no-transform',
+            'Content-Encoding' => 'identity',
+            'X-Srv-Ms' => (string) self::srv($request),
+        ]);
+    }
+
     /** سمتِ سرورِ سایت: آیا به LiveKit می‌رسد و کلید/رمز درست است؟ + توکنِ اتاقِ آزمایش. */
     public function server(Request $request): JsonResponse
     {

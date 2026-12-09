@@ -3,12 +3,14 @@ import { Head } from '@inertiajs/react';
 import axios from 'axios';
 import Mascot from '@/Components/Mascot';
 import { fa } from '@/online/parts';
+import { readReport } from '@/online/netstat';
 import '@/../css/online.css';
 
 /**
  * «🔍 آزمایشِ اتصالِ کلاس» — روی همین دستگاه، قدم‌به‌قدم:
- * تنظیمِ سایت ← سرورِ سایت تا سرورِ رسانه (و کلیدها) ← این دستگاه تا سرورِ رسانه ← اتصالِ صدا/تصویر ← میکروفون.
- * هر قدم که قرمز شود، دلیل و راهِ درست کردنش را به فارسی می‌گوید.
+ * تنظیمِ سایت ← این دستگاه تا سرورِ سایت (تأخیر، پایداری، سرعتِ آپلود/دانلود) ← سرورِ سایت تا سرورِ رسانه (و کلیدها)
+ * ← این دستگاه تا سرورِ رسانه ← اتصالِ صدا/تصویر ← میکروفون ← کیفیتِ ۱۵ ثانیه‌ای ← مسیرِ پشتیبان (TURN) ← «🧭 نتیجه».
+ * هر قدم که قرمز شود، دلیل و راهِ درست کردنش را به فارسی می‌گوید؛ نتیجه با عدد می‌گوید کدام حلقه ضعیف است.
  */
 const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
 const ICON = { wait: '⚪', run: '⏳', ok: '✅', bad: '❌', warn: '⚠️', skip: '➖' };
@@ -17,31 +19,39 @@ const KIND = { host: 'مستقیم', srflx: 'مستقیم (از پشتِ NAT)', 
 export default function Check({ mode, wanted, url, ice, isAdmin, back }) {
     const lk = mode === 'livekit';
     const steps = lk
-        ? [['mode', '⚙️ تنظیمِ سایت'], ['server', '🖥️ سرورِ سایت ← سرورِ رسانه و کلیدها'], ['reach', '📶 این دستگاه ← سرورِ رسانه'], ['rtc', '🎧 مسیرِ صدا و تصویر'], ['mic', '🎤 میکروفون و ارسالِ صدا']]
-        : [['mode', '⚙️ تنظیمِ سایت'], ['rtc', '🌐 سرورهای اتصال (STUN/TURN)'], ['mic', '🎤 میکروفون']];
+        ? [['mode', '⚙️ تنظیمِ سایت'], ['site', '🌐 این دستگاه ← سرورِ سایت (سرعت و پایداری)'], ['server', '🖥️ سرورِ سایت ← سرورِ رسانه و کلیدها'], ['reach', '📶 این دستگاه ← سرورِ رسانه'], ['rtc', '🎧 مسیرِ صدا و تصویر'], ['mic', '🎤 میکروفون و ارسالِ صدا'], ['quality', '📊 کیفیتِ صدا و تصویر (۱۵ ثانیه)'], ['turn', '🛟 مسیرِ پشتیبان (TURN) برای اینترنت‌های سخت‌گیر']]
+        : [['mode', '⚙️ تنظیمِ سایت'], ['site', '🌐 این دستگاه ← سرورِ سایت (سرعت و پایداری)'], ['rtc', '🌐 سرورهای اتصال (STUN/TURN)'], ['mic', '🎤 میکروفون']];
+    const m = useRef({});          // عددهای اندازه‌گیری‌شده (برای «🧭 نتیجه» و گزارش)
+    const [verdict, setVerdict] = useState(null);
     const [res, setRes] = useState({});
     const [running, setRunning] = useState(false);
     const [done, setDone] = useState(false);
     const log = useRef([]);
 
     const set = (k, status, msg) => {
-        log.current.push(`${ICON[status]} ${steps.find((s) => s[0] === k)?.[1]}: ${msg || ''}`);
+        if (status !== 'run') log.current.push(`${ICON[status]} ${steps.find((s) => s[0] === k)?.[1]}: ${msg || ''}`);
+        m.current.status = { ...(m.current.status || {}), [k]: status };
         setRes((r) => ({ ...r, [k]: { status, msg } }));
     };
 
     const run = async () => {
-        setRunning(true); setDone(false); setRes({}); log.current = [];
-        let room = null; let mic = null;
+        setRunning(true); setDone(false); setRes({}); setVerdict(null); log.current = []; m.current = {};
+        let room = null; let mic = null; let LK = null; let srv = null; let cam = null; let paint = null;
         try {
             // ۱) تنظیمِ سایت
             if (lk) set('mode', 'ok', `سرورِ رسانه‌ی LiveKit: ${url}`);
             else if (wanted === 'livekit') set('mode', 'bad', 'در ادمینِ کل LiveKit انتخاب شده ولی نشانی/کلید/رمز کامل نیست؛ فعلاً حالتِ داخلی به کار می‌رود.');
             else set('mode', 'warn', 'سایت روی حالتِ «داخلی» است (بدونِ سرورِ رسانه). اگر LiveKit دارید، در ادمینِ کل ← کلاسِ آنلاین آن را انتخاب و ذخیره کنید.');
 
+            // ۲) این دستگاه ← سرورِ سایت: ۱۰ درخواستِ کوچک + آپلود + دانلود
+            set('site', 'run', 'در حالِ سنجش…');
+            const s1 = await siteTest((t) => set('site', 'run', t));
+            m.current.site = s1;
+            set('site', s1.level, s1.text);
+
             if (lk) {
                 // ۲) سرورِ سایت ← LiveKit و درستیِ کلیدها
                 set('server', 'run');
-                let srv = null;
                 try { srv = (await axios.post(route('online.check.server'))).data; } catch (e) { srv = { ok: false, message: `سایت جواب نداد (${e?.response?.status || 'شبکه'}).` }; }
                 set('server', srv.ok ? 'ok' : 'bad', srv.message);
 
@@ -70,11 +80,14 @@ export default function Check({ mode, wanted, url, ice, isAdmin, back }) {
                     set('rtc', 'skip', 'چون مرحله‌ی سرور کامل نشد، آزمایش نشد.');
                 } else {
                     try {
-                        const LK = await import('livekit-client');
+                        LK = await import('livekit-client');
                         room = new LK.Room({ adaptiveStream: false, dynacast: false });
+                        m.current.drops = 0;
+                        room.on(LK.RoomEvent.Reconnecting, () => { m.current.drops += 1; });
                         const t0 = performance.now();
                         await withTimeout(room.connect(srv.url, srv.token, { autoSubscribe: false }), 25000, 'زمان تمام شد');
                         const how = await pathOf(room);
+                        m.current.rtc = { ok: true, sec: (performance.now() - t0) / 1000, how };
                         set('rtc', 'ok', `وصل شد در ${fa((Math.round(performance.now() - t0) / 1000).toFixed(1))} ثانیه${how ? ` · مسیر: ${how}` : ''}`);
                     } catch (e) {
                         const m = String(e?.message || e).replace(/eyJ[\w.-]+/g, '…');
@@ -82,6 +95,7 @@ export default function Check({ mode, wanted, url, ice, isAdmin, back }) {
                             ? 'اتصالِ اولیه (wss) برقرار نشد: نشانی، SSL یا کلید/رمز را بررسی کنید.'
                             : 'اتصالِ اولیه برقرار شد ولی مسیرِ صدا/تصویر نه: در فایروالِ VPS و پنلِ فروشنده این‌ها باز باشد: UDP ‏50000–60000، TCP ‏7881، UDP ‏3478 و TCP ‏5349.';
                         set('rtc', 'bad', `${hint} (${m.slice(0, 140)})`);
+                        bump({ rtc: { ok: false } });
                         try { room?.disconnect(); } catch { /* */ } room = null;
                     }
                 }
@@ -104,7 +118,8 @@ export default function Check({ mode, wanted, url, ice, isAdmin, back }) {
                 mic = s.getAudioTracks()[0];
                 if (room) {
                     const t0 = performance.now();
-                    await withTimeout(room.localParticipant.publishTrack(mic), 20000, 'زمانِ ارسال تمام شد');
+                    // منبع باید گفته شود: توکنِ آزمایش (مثلِ دانش‌آموز) فقط «میکروفون» و «دوربین» را اجازه دارد
+                    await withTimeout(room.localParticipant.publishTrack(mic, { source: LK.Track.Source.Microphone }), 20000, 'زمانِ ارسال تمام شد');
                     set('mic', 'ok', `میکروفون اجازه داد و صدا به سرور فرستاده شد (${fa((Math.round(performance.now() - t0) / 1000).toFixed(1))} ثانیه).`);
                 } else set('mic', 'ok', 'میکروفون اجازه داد.');
             } catch (e) {
@@ -113,12 +128,49 @@ export default function Check({ mode, wanted, url, ice, isAdmin, back }) {
                     ? 'اجازه‌ی میکروفون داده نشد (برای شنیدنِ کلاس لازم نیست؛ فقط برای صحبت). از تنظیماتِ مرورگر اجازه بدهید.'
                     : room ? `ارسالِ صدا به سرور انجام نشد (${e?.message || e}).` : `میکروفون در دسترس نیست (${e?.message || n}).`);
             }
+
+            if (lk) {
+                // ۶) کیفیتِ واقعیِ ۱۵ ثانیه: صدا + یک تصویرِ آزمایشیِ ۳۶۰p
+                if (!room) set('quality', 'skip', 'چون اتصالِ صدا و تصویر برقرار نشد، آزمایش نشد.');
+                else {
+                    set('quality', 'run', 'در حالِ ارسالِ صدا و تصویرِ آزمایشی…');
+                    try {
+                        ({ cam, paint } = testCam());
+                        if (cam) await withTimeout(room.localParticipant.publishTrack(cam, { source: LK.Track.Source.Camera, simulcast: false, videoEncoding: { maxBitrate: 600_000, maxFramerate: 15 } }), 15000, 'ارسالِ تصویر انجام نشد');
+                        const q = await qualityTest(room, (t) => set('quality', 'run', t));
+                        q.drops = m.current.drops || 0;
+                        m.current.quality = q;
+                        set('quality', q.level, q.text);
+                    } catch (e) {
+                        set('quality', 'bad', `ارسالِ صدا/تصویر برقرار نماند (${String(e?.message || e).slice(0, 120)}).`);
+                        bump({ quality: { level: 'bad' } });
+                    }
+                }
+                clearInterval(paint); cam?.stop(); cam = null;
+                mic?.stop(); mic = null;
+                try { await room?.disconnect(); } catch { /* */ }
+                room = null;
+
+                // ۷) فقط از راهِ TURN (مثلِ اینترنتی که UDP مستقیم را می‌بندد)
+                if (!srv?.token) set('turn', 'skip', 'چون مرحله‌ی سرور کامل نشد، آزمایش نشد.');
+                else {
+                    set('turn', 'run');
+                    const t = await turnTest(LK, srv);
+                    m.current.turn = t;
+                    set('turn', t.level, t.text);
+                }
+            }
+            const v = conclude(m.current, lk, steps);
+            setVerdict(v);
+            log.current.push('🧭 نتیجه:', ...v.lines.map((x) => `- ${x.text}`));
         } finally {
+            clearInterval(paint); cam?.stop();
             mic?.stop();
             try { await room?.disconnect(); } catch { /* */ }
             setRunning(false); setDone(true);
         }
     };
+    const bump = (o) => { Object.assign(m.current, o); };
 
     const report = () => [
         'آزمایشِ اتصالِ کلاسِ ستاره ماه',
@@ -147,7 +199,13 @@ export default function Check({ mode, wanted, url, ice, isAdmin, back }) {
                         );
                     })}
                 </ol>
-                {done && (
+                {done && verdict && (
+                    <div className={`oc-check-sum oc-check-v ${verdict.level}`}>
+                        <b>🧭 نتیجه: {verdict.title}</b>
+                        <ul>{verdict.lines.map((x, i) => <li key={i} className={x.level}>{x.level === 'bad' ? '🔴' : x.level === 'warn' ? '🟡' : '🟢'} {x.text}</li>)}</ul>
+                    </div>
+                )}
+                {done && !verdict && (
                     <div className={`oc-check-sum ${bad ? 'bad' : 'ok'}`}>
                         {bad ? 'یک یا چند مرحله ایراد دارد؛ پیامِ همان مرحله راهِ درست کردنش را می‌گوید.' : '🎉 همه‌چیز درست است؛ صدا و تصویرِ کلاس روی این دستگاه کار می‌کند.'}
                     </div>
@@ -201,4 +259,168 @@ function gather(iceServers) {
         pc.createOffer().then((o) => pc.setLocalDescription(o)).catch(reject);
         setTimeout(end, 9000);
     });
+}
+
+const median = (a) => { const x = [...a].sort((p, q) => p - q); return x.length ? x[Math.floor(x.length / 2)] : null; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const mbps = (bytes, ms) => (ms > 0 ? (bytes * 8) / (ms / 1000) / 1e6 : 0);
+const f1 = (x) => fa((Math.round(x * 10) / 10).toFixed(1)).replace('.', '٫');
+
+/**
+ * این دستگاه ← سرورِ سایت: ۱۰ درخواستِ کوچک (تأخیر و پایداری)، زمانِ پردازشِ خودِ سرور،
+ * و آپلودِ ۵۰۰ کیلوبایت و دانلودِ ۱ مگابایت (سرعت).
+ */
+async function siteTest(progress) {
+    const rt = []; const srv = []; const codes = {};
+    for (let i = 0; i < 10; i += 1) {
+        progress?.(`تأخیر: درخواستِ ${fa(i + 1)} از ۱۰…`);
+        const t0 = performance.now();
+        try {
+            const { data } = await axios.get(route('online.check.ping'), { params: { _: Date.now() }, timeout: 10000 });
+            rt.push(Math.round(performance.now() - t0));
+            if (Number.isFinite(data?.srv)) srv.push(data.srv);
+        } catch (e) {
+            const k = e?.response?.status ? String(e.response.status) : e?.code === 'ECONNABORTED' ? 'timeout' : 'net';
+            codes[k] = (codes[k] || 0) + 1;
+        }
+        await sleep(250);
+    }
+    let up = null; let down = null;
+    progress?.('سرعتِ آپلود…');
+    try {
+        const buf = new Uint8Array(500 * 1024);
+        for (let o = 0; o < buf.length; o += 65536) crypto.getRandomValues(buf.subarray(o, Math.min(buf.length, o + 65536)));
+        const fd = new FormData(); fd.append('blob', new Blob([buf], { type: 'application/octet-stream' }), 'x.bin');
+        const t0 = performance.now();
+        await axios.post(route('online.check.upload'), fd, { timeout: 60000 });
+        up = mbps(buf.length, performance.now() - t0);
+    } catch (e) { codes[`up-${e?.response?.status || (e?.code === 'ECONNABORTED' ? 'timeout' : 'net')}`] = 1; }
+    progress?.('سرعتِ دانلود…');
+    try {
+        const t0 = performance.now();
+        const r = await axios.get(route('online.check.down'), { params: { _: Date.now() }, responseType: 'arraybuffer', timeout: 60000 });
+        down = mbps(r.data?.byteLength || 0, performance.now() - t0);
+    } catch (e) { codes[`down-${e?.response?.status || (e?.code === 'ECONNABORTED' ? 'timeout' : 'net')}`] = 1; }
+
+    const med = median(rt); const worst = rt.length ? Math.max(...rt) : null; const sMed = median(srv);
+    const fails = 10 - rt.length;
+    const limit = ['508', '503', '429'].filter((c) => codes[c]).map((c) => `${fa(c)}×${fa(codes[c])}`);
+    const level = fails >= 3 || limit.length || med == null || med > 2000 ? 'bad'
+        : fails || med > 700 || worst > 3000 || (sMed ?? 0) > 800 || (up != null && up < 0.5) || up == null ? 'warn' : 'ok';
+    const parts = [
+        med != null ? `تأخیرِ میانه ${fa(med)} و بدترین ${fa(worst)} میلی‌ثانیه` : 'هیچ درخواستی نرسید',
+        sMed != null ? `پردازشِ خودِ سرور ${fa(sMed)} میلی‌ثانیه` : null,
+        fails ? `${fa(fails)} از ۱۰ نرسید (${Object.entries(codes).filter(([k]) => !k.includes('-')).map(([k, n]) => `${k === 'timeout' ? 'زمان تمام شد' : k === 'net' ? 'شبکه' : fa(k)}×${fa(n)}`).join('، ')})` : '۱۰ از ۱۰ رسید',
+        up != null ? `آپلود ${f1(up)} مگابیت` : 'آپلود انجام نشد',
+        down != null ? `دانلود ${f1(down)} مگابیت` : 'دانلود انجام نشد',
+    ].filter(Boolean);
+    let why = '';
+    if (limit.length) why = ` ← خطای ${limit.join('، ')} یعنی سهمیه‌ی منابعِ هاستِ سایت (cPanel) پر شده؛ مشکل از اینترنتِ شما نیست.`;
+    else if ((sMed ?? 0) > 800) why = ' ← خودِ سرورِ سایت کند جواب می‌دهد (هاست)، نه اینترنتِ شما.';
+    else if (med != null && med > 700 && (sMed ?? 0) < 300) why = ' ← سرور سریع است ولی رفت‌وبرگشت کند است: اینترنتِ همین دستگاه.';
+    else if (up != null && up < 0.5) why = ' ← سرعتِ آپلودِ این اینترنت کم است (برای دوربین و ارسالِ عکس کافی نیست).';
+    return { level, text: parts.join(' · ') + why, med, worst, srv: sMed, fails, codes, up, down };
+}
+
+/** تصویرِ آزمایشیِ ۳۶۰p از canvas (چیزی که حرکت کند تا رمزگذار واقعاً داده بفرستد). */
+function testCam() {
+    try {
+        const c = document.createElement('canvas'); c.width = 640; c.height = 360;
+        const g = c.getContext('2d');
+        if (!c.captureStream || !g) return { cam: null, paint: null };
+        let i = 0;
+        const paint = setInterval(() => {
+            i += 1;
+            g.fillStyle = `hsl(${(i * 7) % 360} 70% 55%)`; g.fillRect(0, 0, 640, 360);
+            g.fillStyle = '#fff'; g.font = 'bold 48px sans-serif'; g.fillText(`test ${i}`, 40 + ((i * 9) % 400), 200);
+            for (let k = 0; k < 40; k += 1) { g.fillStyle = `hsl(${(k * 37 + i) % 360} 80% 50%)`; g.fillRect((k * 53 + i * 3) % 640, (k * 31) % 360, 24, 24); }
+        }, 66);
+        return { cam: c.captureStream(15).getVideoTracks()[0] || null, paint };
+    } catch { return { cam: null, paint: null }; }
+}
+
+/** ۱۵ ثانیه آمارِ ارسال: تأخیر، درصدِ گم‌شدنِ بسته (از دیدِ سرور)، پهنای ارسالِ موجود، کیفیت از دیدِ LiveKit. */
+async function qualityTest(room, progress) {
+    const rtt = []; const loss = []; const up = []; const qs = [];
+    const onQ = (q, p) => { if (p?.isLocal) qs.push(String(q)); };
+    room.on('connectionQualityChanged', onQ);
+    try {
+        for (let i = 0; i < 5; i += 1) {
+            await sleep(3000);
+            progress?.(`در حالِ سنجش… ${fa(15 - (i + 1) * 3)} ثانیه مانده`);
+            const acc = { lost: 0, recv: 0, seen: new Set() };
+            for (const pub of room.localParticipant.trackPublications.values()) {
+                if (pub.track) { try { readReport(await pub.track.getRTCStatsReport(), acc); } catch { /* */ } }
+            }
+            if (acc.rtt != null) rtt.push(acc.rtt);
+            if (acc.fl != null) loss.push(acc.fl);
+            if (acc.up != null) up.push(acc.up);
+        }
+    } finally { room.off('connectionQualityChanged', onQ); }
+    const r = median(rtt); const l = loss.length ? Math.max(...loss) : null; const u = median(up);
+    const q = qs.at(-1) || String(room.localParticipant.connectionQuality || '');
+    const level = (l ?? 0) >= 10 || (u != null && u < 300) || (r ?? 0) > 600 || q === 'lost' ? 'bad'
+        : (l ?? 0) >= 3 || (u != null && u < 800) || (r ?? 0) > 300 || q === 'poor' ? 'warn' : 'ok';
+    const QF = { excellent: 'عالی', good: 'خوب', poor: 'ضعیف', lost: 'قطع' };
+    const parts = [
+        r != null ? `تأخیر ${fa(Math.round(r))} میلی‌ثانیه` : null,
+        l != null ? `گم‌شدنِ بسته ${f1(l)}٪` : null,
+        u != null ? `پهنای ارسال ${fa(Math.round(u))} کیلوبیت` : null,
+        QF[q] ? `کیفیت از دیدِ سرور: ${QF[q]}` : null,
+    ].filter(Boolean);
+    let why = '';
+    if ((l ?? 0) >= 3) why = ' ← این اینترنت بسته گم می‌کند (ناپایدار): صدا تکه‌تکه و تصویر قفل می‌شود و اتصال قطع‌ووصل می‌شود.';
+    else if (u != null && u < 800) why = ' ← پهنای ارسال کم است: سرِ کلاس دوربین را خاموش کنید یا اینترنتِ دیگری امتحان کنید.';
+    else if ((r ?? 0) > 300) why = ' ← تأخیر زیاد است: صدا با فاصله می‌رسد.';
+    return { level, text: (parts.length ? parts.join(' · ') : 'آماری خوانده نشد') + why, rtt: r, loss: l, up: u, q };
+}
+
+/** اتصالِ دوباره فقط از راهِ TURN — همان چیزی که روی اینترنتِ همراه یا شبکه‌ای که UDP را می‌بندد پیش می‌آید. */
+async function turnTest(LK, srv) {
+    const room = new LK.Room({ adaptiveStream: false, dynacast: false });
+    try {
+        const t0 = performance.now();
+        await withTimeout(room.connect(srv.url, srv.token, { autoSubscribe: false, rtcConfig: { iceTransportPolicy: 'relay' } }), 20000, 'زمان تمام شد');
+        const how = await pathOf(room);
+        const tls = /TLS|TCP/i.test(how);
+        return { ok: true, how, level: tls ? 'ok' : 'warn',
+            text: `از راهِ TURN هم وصل شد در ${fa((Math.round(performance.now() - t0) / 1000).toFixed(1))} ثانیه${how ? ` · ${how}` : ''}${tls ? '' : ' ← ولی فقط روی UDP؛ اگر اینترنتی UDP را ببندد، TURN روی TLS (پورتِ ۴۴۳) لازم است.'}` };
+    } catch (e) {
+        return { ok: false, level: 'warn',
+            text: `فقط از راهِ TURN وصل نشد (${String(e?.message || e).slice(0, 80)}) ← روی اینترنت‌هایی که UDP را محدود می‌کنند (بیشترِ اینترنت‌های همراه) کلاس قطع‌ووصل می‌شود یا وصل نمی‌شود. در تنظیماتِ LiveKit روی VPS، بخشِ turn را با TLS روی پورتِ ۴۴۳ فعال کنید.` };
+    } finally { try { await room.disconnect(); } catch { /* */ } }
+}
+
+/** «🧭 نتیجه»: با عدد می‌گوید کدام حلقه ضعیف است. */
+function conclude(x, lk, steps = []) {
+    const lines = [];
+    // قدم‌هایی که خودشان قرمز شدند (تنظیم، کلیدها، دسترسی به سرورِ رسانه، STUN/TURN)
+    for (const [k, t] of steps) {
+        if (['mode', 'server', 'reach'].includes(k) || (k === 'rtc' && !lk)) {
+            if (x.status?.[k] === 'bad') lines.push({ level: 'bad', text: `${t}: ایراد دارد؛ پیامِ همان قدم (بالا) علت و راهِ درست کردنش را می‌گوید.` });
+        }
+    }
+    const s = x.site;
+    if (s) {
+        const limit = ['508', '503', '429'].some((c) => s.codes?.[c]);
+        if (limit) lines.push({ level: 'bad', text: 'هاستِ سایت (cPanel) خطای سقفِ منابع داد. در cPanel ← Resource Usage بخشِ Faults را ببینید یا منابعِ هاست را بیشتر کنید. این را با عوض کردنِ اینترنت نمی‌شود حل کرد.' });
+        else if ((s.srv ?? 0) > 800) lines.push({ level: 'bad', text: `سرورِ سایت خودش کند است (${fa(s.srv)} میلی‌ثانیه پردازش برای یک درخواستِ ساده) ← هاست، نه اینترنت.` });
+        else if (s.level === 'bad') lines.push({ level: 'bad', text: 'اینترنتِ همین دستگاه تا سرورِ سایت ضعیف یا قطع‌ووصل است (سرور خودش سریع جواب می‌دهد).' });
+        else if (s.level === 'warn') lines.push({ level: 'warn', text: s.up != null && s.up < 0.5 ? `سرعتِ آپلودِ این اینترنت کم است (${f1(s.up)} مگابیت): ارسالِ عکس و دوربین کند می‌شود.` : 'اتصال به سرورِ سایت کمی کند است.' });
+        else lines.push({ level: 'ok', text: `سرورِ سایت و اینترنت تا آن خوب است (تأخیر ${fa(s.med)} · پردازش ${fa(s.srv ?? 0)} میلی‌ثانیه · آپلود ${f1(s.up || 0)} مگابیت).` });
+    }
+    if (lk) {
+        if (x.rtc && !x.rtc.ok) lines.push({ level: 'bad', text: 'این دستگاه به سرورِ رسانه (صدا و تصویر) وصل نشد؛ قدمِ «مسیرِ صدا و تصویر» علتش را می‌گوید.' });
+        const q = x.quality;
+        if (q?.loss != null || q?.up != null) {
+            if (q.level === 'bad') lines.push({ level: 'bad', text: `مسیرِ این دستگاه تا سرورِ رسانه ضعیف است${q.loss != null ? ` (${f1(q.loss)}٪ بسته گم شد)` : ''} ← علتِ «مشکل ارتباط با رسانه» و قطع‌ووصل همین است. اینترنتِ دیگری (مثلاً وای‌فای به‌جای همراه) را امتحان کنید؛ اگر روی همه‌ی اینترنت‌ها همین بود، مسیر تا VPS مشکل دارد.` });
+            else if (q.level === 'warn') lines.push({ level: 'warn', text: 'کیفیتِ صدا و تصویر متوسط است؛ با دوربینِ خاموش بهتر می‌شود.' });
+            else lines.push({ level: 'ok', text: 'کیفیتِ صدا و تصویر روی این اینترنت خوب است.' });
+        }
+        if ((x.drops || 0) > 0) lines.push({ level: 'bad', text: `در همین چند ثانیه‌ی آزمایش ${fa(x.drops)} بار اتصالِ رسانه افتاد ← اینترنتِ این دستگاه ناپایدار است.` });
+        if (x.turn && !x.turn.ok) lines.push({ level: 'warn', text: 'مسیرِ پشتیبانِ TURN کار نمی‌کند؛ روی اینترنت‌های سخت‌گیر قطعی پیش می‌آید (راه‌حل: TURN/TLS روی ۴۴۳ در LiveKit).' });
+    }
+    const level = lines.some((l) => l.level === 'bad') ? 'bad' : lines.some((l) => l.level === 'warn') ? 'warn' : 'ok';
+    const title = level === 'ok' ? 'این دستگاه و این اینترنت برای کلاس خوب است' : level === 'warn' ? 'کار می‌کند ولی یک حلقه ضعیف است' : 'حلقه‌ی ضعیف پیدا شد';
+    return { level, title, lines };
 }

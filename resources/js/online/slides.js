@@ -1,5 +1,6 @@
 import axios from 'axios';
 import shrinkImage from '@/lib/shrinkImage';
+import { netEvent } from '@/online/netstat';
 
 /**
  * آوردنِ اسلاید روی تخته: عکس یا PDF.
@@ -7,9 +8,14 @@ import shrinkImage from '@/lib/shrinkImage';
  * می‌شود)، پس گوشیِ بچه‌ها فقط تصویرِ سبک می‌گیرد و چیزی نصب یا اجرا نمی‌کند.
  * خروجی: فهرستِ نشانیِ تصویرها (هر کدام یک صفحه‌ی تخته).
  */
+/** عکسِ تخته: ۱۶۰۰ پیکسل، JPEG ۰٫۸ (هر عکسِ بالای ۱۲۰ کیلوبایت). */
+export const shrinkSlide = (file) => shrinkImage(file, { max: 1600, quality: 0.8, minBytes: 120 * 1024 });
+
 export async function importSlides(file, uploadUrl, onProgress, onPage) {
     if (/pdf$/i.test(file.type) || /\.pdf$/i.test(file.name)) return importPdf(file, uploadUrl, onProgress, onPage);
-    const small = await shrinkImage(file, { max: 1800, quality: 0.85, minBytes: 300 * 1024 });
+    // همیشه کوچک شود (۱۶۰۰ پیکسل برای تخته کاملاً واضح است): عکسِ ۱ تا ۴ مگابایتیِ گوشی روی اینترنتِ ضعیف
+    // نیمه‌کاره می‌ماند و گوشیِ بچه‌ها هم باید همان را دانلود کند
+    const small = await shrinkSlide(file);
     onProgress?.(0, 1);
     const url = await upload(small, uploadUrl);
     await onPage?.(url, 0, 1);
@@ -17,11 +23,32 @@ export async function importSlides(file, uploadUrl, onProgress, onPage) {
     return [url];
 }
 
-async function upload(blob, uploadUrl, name = 'slide.jpg') {
+/**
+ * بارگذاری با مهلتِ ۶۰ ثانیه و دو بار تلاشِ دوباره (قبلاً بی‌مهلت بود: روی اینترنتِ ضعیف بی‌پایان معطل می‌ماند
+ * و هیچ پیامی نمی‌داد). خطای نهایی پیامِ فارسیِ روشن دارد (e.friendly).
+ */
+export async function upload(blob, uploadUrl, name = 'slide.jpg') {
     const fd = new FormData();
     fd.append('file', blob instanceof File ? blob : new File([blob], name, { type: blob.type || 'image/jpeg' }));
-    const { data } = await axios.post(uploadUrl, fd);
-    return data.url;
+    let last = null;
+    for (let i = 0; i < 3; i += 1) {
+        try {
+            const { data } = await axios.post(uploadUrl, fd, { timeout: 60000 });
+            return data.url;
+        } catch (e) {
+            last = e;
+            const st = e?.response?.status;
+            const why = st ? String(st) : e?.code === 'ECONNABORTED' ? 'timeout' : 'net';
+            netEvent('upload_fail', `${why} ${Math.round((blob.size || 0) / 1024)}KB`);
+            if (st && st < 500 && st !== 408 && st !== 429) break;   // خطای خودِ فایل: تلاشِ دوباره بی‌فایده است
+            if (i < 2) await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
+        }
+    }
+    const st = last?.response?.status;
+    last.friendly = last?.response?.data?.message && st && st < 500 ? last.response.data.message
+        : st === 508 || st === 503 ? 'سرورِ سایت الان زیرِ بار است و فایل را نگرفت (مشکل از اینترنتِ شما نیست). چند ثانیه بعد دوباره بفرستید.'
+            : `فایل پس از ۳ بار تلاش به سرور نرسید (${st ? `خطای ${st}` : last?.code === 'ECONNABORTED' ? 'اینترنت کند بود و زمان تمام شد' : 'اینترنت قطع شد'}). اینترنت را بررسی کنید و دوباره بفرستید.`;
+    throw last;
 }
 
 let pdfjsP = null;

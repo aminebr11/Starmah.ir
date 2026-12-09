@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import axios from 'axios';
 import '@/../css/online.css';
 import { Ic } from '@/online/icons';
+import { NetReport } from '@/online/net';
 
 export const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const initials = (name) => String(name || '؟').trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('‌');
@@ -254,11 +255,31 @@ export function Chat({ msgs, me, chatOn, isMod, onSend, onHide, toggle = null })
 const norm = (v) => String(v || '').replace(/[‌‏\s]+/g, '').replace(/ي/g, 'ی').replace(/ك/g, 'ک').toLowerCase();
 const clock = (ms) => { try { return ms ? new Date(ms).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }) : ''; } catch { return ''; } };
 
+/** کیفیتِ اتصالِ یک نفر از آخرین گزارشِ مرورگرش: 🟢 خوب، 🟡 ضعیف، 🔴 خیلی بد. */
+export function netLevel(n) {
+    if (!n) return null;
+    if (n.q === 'lost' || (n.loss ?? 0) >= 10 || (n.srt ?? 0) > 3000) return 'bad';
+    if (n.q === 'poor' || (n.loss ?? 0) >= 3 || (n.srt ?? 0) > 1500 || (n.mrt ?? 0) > 400) return 'warn';
+    return 'ok';
+}
+
+function NetDot({ n }) {
+    const lv = netLevel(n);
+    const parts = [
+        n.q && `کیفیت: ${{ excellent: 'عالی', good: 'خوب', poor: 'ضعیف', lost: 'قطع' }[n.q] || n.q}`,
+        n.srt != null && `سایت ${fa(n.srt)} ms`,
+        n.mrt != null && `رسانه ${fa(n.mrt)} ms`,
+        n.loss != null && `گم‌شدنِ بسته ${fa(n.loss)}٪`,
+        n.rc ? `${fa(n.rc)} بار قطع` : null,
+    ].filter(Boolean).join(' · ');
+    return <i className={`oc-netdot ${lv}`} title={`اتصال: ${parts}`} aria-label={`اتصال ${lv === 'ok' ? 'خوب' : lv === 'warn' ? 'ضعیف' : 'بد'}`} />;
+}
+
 /**
  * فهرستِ نفرات: جستجو؛ «دسترسی‌دارها» بالای فهرست (تا برای قطعِ دسترسی دنبالِ اسم نگردی)؛
  * بقیه به ترتیبِ زمانِ ورود. کارتِ «دستِ بالا» همان‌جا دکمه‌ی صحبت/دوربین/تخته دارد.
  */
-export function People({ people, me, isMod, isHost, tiles, onPerm, onStar, onKick, onSpot, spotlight, onAll, speaking = [], msOf = () => '', openMics = false, onCam, onLower, removed = [], onReadmit, now = Date.now(), onActivity, toggles = null }) {
+export function People({ people, me, isMod, isHost, tiles, onPerm, onStar, onKick, onSpot, spotlight, onAll, speaking = [], msOf = () => '', openMics = false, onCam, onLower, removed = [], onReadmit, now = Date.now(), onActivity, toggles = null, nets = null }) {
     const [q, setQ] = useState('');
     const [newest, setNewest] = useState(false);
     const online = people.filter((p) => p.online);
@@ -283,6 +304,7 @@ export function People({ people, me, isMod, isHost, tiles, onPerm, onStar, onKic
                     <span className={`oc-p-av ${speaking.includes(p.id) ? 'spk' : ''}`}><Avatar id={p.id} name={p.name} size={34} /><i className={p.online ? 'on' : ''} /></span>
                     <span className="oc-p-name">
                         {p.name}{p.id === me ? ' (من)' : ''}
+                        {isMod && p.online && nets?.[p.id] && <NetDot n={nets[p.id]} />}
                         <small>
                             {p.role === 'host' ? '👩‍🏫 معلم' : p.role === 'observer' ? '🛡️ ناظر' : p.stars ? `⭐ ${fa(p.stars)}` : ''}{p.hand ? ' ✋' : ''}
                             {isMod && p.role === 'student' && p.joined ? <em>{p.stars || p.hand ? ' · ' : ''}ورود {clock(p.joined)}</em> : null}
@@ -668,8 +690,10 @@ export function ReportModal({ url, onClose, tab: tab0 = 'att' }) {
                         <div className="oc-rep-tabs" role="tablist">
                             <button type="button" role="tab" aria-selected={tab === 'att'} className={tab === 'att' ? 'on' : ''} onClick={() => setTab('att')}>📋 حضور</button>
                             <button type="button" role="tab" aria-selected={tab === 'chat'} className={tab === 'chat' ? 'on' : ''} onClick={() => setTab('chat')}>💬 گفت‌وگوها ({fa(chat.length)})</button>
+                            {'net' in data && <button type="button" role="tab" aria-selected={tab === 'net'} className={tab === 'net' ? 'on' : ''} onClick={() => setTab('net')}>🔌 اتصال{data.net?.verdict?.some((x) => x.level === 'bad') ? ' 🔴' : ''}</button>}
                             {data.exams?.length > 0 && <button type="button" role="tab" aria-selected={tab === 'exam'} className={tab === 'exam' ? 'on' : ''} onClick={() => setTab('exam')}>📝 آزمون ({fa(data.exams.length)})</button>}
                         </div>
+                        {tab === 'net' && <NetReport net={data.net} />}
                         {tab === 'exam' && (data.exams || []).map((x) => (
                             <div key={x.id} className="oc-rep-exam">
                                 <div className="oc-rep-exam-h"><b>📝 {x.title}</b><span>{x.mode === 'free' ? 'آزاد' : 'هم‌گام'} · {fa(x.rows.length)} نفر</span>

@@ -143,6 +143,10 @@ class OnlineClassService
             $p->forceFill(['media_state' => mb_substr((string) $in['ms'], 0, 40)])->save();
             $room->bump();
         }
+        // «🔌 اتصال»: آخرین وضعیتِ اتصالِ این نفر و رویدادهای قطع/وصلش (هر ۱۵ ثانیه، همراهِ همین درخواست)
+        if (! empty($in['net']) || ! empty($in['ev'])) {
+            rescue(fn () => $this->recordNet($room, $p, (array) ($in['net'] ?? []), (array) ($in['ev'] ?? [])), null, true);
+        }
 
         // پیام‌های اتصالِ WebRTC برای من — تحویل و پاک
         // پیام‌های اتصالِ مستقیم فقط در حالتِ داخلی (mesh)؛ با LiveKit این جدول خالی است
@@ -161,6 +165,10 @@ class OnlineClassService
             // آزمونِ کلاسی: در هر دور (زمان‌بندیِ سؤال‌ها به زمان بستگی دارد، نه به نسخه‌ی کلاس)
             'exam' => $room->opt('exam') ? rescue(fn () => app(OnlineExamService::class)->payload($room, $p), null, true) : null,
         ];
+        // معلم/ناظر: نشانِ اتصالِ هر نفر در فهرستِ نفرات (حداکثر هر ۱۰ ثانیه یک بار از پایگاه‌داده)
+        if (in_array($p->role, ['host', 'observer'], true)) {
+            $out['nets'] = rescue(fn () => $this->nets($room), null, false);
+        }
         $cv = (int) ($in['v'] ?? 0);
         if ($cv !== (int) $room->version) {
             // f: همگام‌سازیِ فوری بعد از کارِ خودِ کاربر — همان لحظه آخرین وضعیت را می‌خواهد
@@ -485,6 +493,185 @@ class OnlineClassService
         return $rows->sortBy(fn ($r) => ($r['ok'] === true ? '0' : ($r['ok'] === false ? '1' : ($r['choice'] !== null ? '2' : '3'))) . $r['name'])->values()->all();
     }
 
+    // ── «🔌 اتصال و قطعی‌ها» ─────────────────────────────────────────────
+
+    private static ?bool $netCol = null;
+
+    public static function netReady(): bool
+    {
+        return self::$netCol ??= \Illuminate\Support\Facades\Schema::hasColumn('online_participants', 'net')
+            && \App\Models\OnlineNetEvent::ready();
+    }
+
+    /**
+     * خلاصه‌ی اتصالِ یک نفر (از مرورگرش) و رویدادهای تازه‌اش.
+     *
+     * @param  array<string,mixed>  $net  {q, srt, srv, mrt, loss, up, rc, fl}
+     * @param  array<int,array{k?:string,t?:int,d?:string}>  $ev
+     */
+    public function recordNet(OnlineRoom $room, OnlineParticipant $p, array $net, array $ev): void
+    {
+        if (! self::netReady()) {
+            return;
+        }
+        if ($net) {
+            $q = (string) ($net['q'] ?? '');
+            $clean = array_filter([
+                'q' => in_array($q, ['excellent', 'good', 'poor', 'lost', 'unknown'], true) ? $q : null,
+                'srt' => self::num($net['srt'] ?? null, 60000),   // رفت‌وبرگشتِ سرورِ سایت (میلی‌ثانیه، میانه)
+                'srv' => self::num($net['srv'] ?? null, 60000),   // زمانِ پردازشِ خودِ سرور
+                'mrt' => self::num($net['mrt'] ?? null, 60000),   // رفت‌وبرگشتِ سرورِ رسانه
+                'loss' => isset($net['loss']) && is_numeric($net['loss']) ? round(max(0, min(100, (float) $net['loss'])), 1) : null,
+                'up' => self::num($net['up'] ?? null, 100000),    // نرخِ ارسال (کیلوبیت بر ثانیه)
+                'rc' => self::num($net['rc'] ?? null, 10000),     // چند بار رسانه قطع شد
+                'fl' => self::num($net['fl'] ?? null, 10000),     // چند همگام‌سازی نرسید
+            ], fn ($v) => $v !== null);
+            $clean['at'] = now()->getTimestamp();
+            $p->forceFill(['net' => json_encode($clean)])->save();
+        }
+        $rows = [];
+        $now = now();
+        foreach (array_slice($ev, 0, 10) as $e) {
+            $k = is_array($e) ? (string) ($e['k'] ?? '') : '';
+            if (! in_array($k, \App\Models\OnlineNetEvent::KINDS, true) || $k === 'srv_slow') {
+                continue;
+            }
+            $t = isset($e['t']) && is_numeric($e['t']) ? \Illuminate\Support\Carbon::createFromTimestampMs((int) $e['t'])->setTimezone($now->getTimezone()) : $now;
+            if ($t->lt($now->copy()->subMinutes(15)) || $t->gt($now->copy()->addMinute())) {
+                $t = $now;   // ساعتِ دستگاه درست نیست
+            }
+            $rows[] = ['room_id' => $room->id, 'user_id' => $p->user_id, 'at' => $t, 'kind' => $k,
+                'detail' => isset($e['d']) ? mb_substr(strip_tags((string) $e['d']), 0, 200) : null];
+        }
+        if ($rows && $this->netBudget($room, (int) $p->user_id, count($rows))) {
+            \App\Models\OnlineNetEvent::insert($rows);
+        }
+        if (random_int(1, 300) === 1) {
+            \App\Models\OnlineNetEvent::where('at', '<', now()->subDays(60))->limit(5000)->delete();
+        }
+    }
+
+    /** رویدادی که خودِ سرور می‌بیند (مثلاً «سرور کند بود») — برای هر نفر حداکثر یک بار در دقیقه. */
+    public function serverNetEvent(OnlineRoom $room, int $userId, string $kind, string $detail): void
+    {
+        if (! self::netReady()) {
+            return;
+        }
+        $store = self::cache();
+        if ($store && ! rescue(fn () => $store->add("oc:nsv:{$room->id}:{$userId}:{$kind}", 1, 60), true, false)) {
+            return;
+        }
+        if ($this->netBudget($room, $userId, 1)) {
+            \App\Models\OnlineNetEvent::create(['room_id' => $room->id, 'user_id' => $userId, 'at' => now(), 'kind' => $kind, 'detail' => $detail]);
+        }
+    }
+
+    /** سقفِ رویداد برای هر نفر در هر کلاس (۶۰۰) تا مرورگرِ خراب پایگاه‌داده را پر نکند. */
+    private function netBudget(OnlineRoom $room, int $userId, int $n): bool
+    {
+        $store = self::cache();
+        if (! $store) {
+            return true;
+        }
+        $key = "oc:nev:{$room->id}:{$userId}";
+        $used = (int) rescue(fn () => $store->get($key, 0), 0, false);
+        if ($used + $n > 600) {
+            return false;
+        }
+        rescue(fn () => $store->put($key, $used + $n, now()->addHours(12)), null, false);
+
+        return true;
+    }
+
+    private static function num(mixed $v, int $max): ?int
+    {
+        return is_numeric($v) ? (int) max(0, min($max, round((float) $v))) : null;
+    }
+
+    /** {uid: {q, srt, mrt, loss, fl, rc, at}} برای نشانِ 🟢🟡🔴 کنارِ هر نفر (کش ۱۰ ثانیه‌ای). */
+    public function nets(OnlineRoom $room): ?array
+    {
+        if (! self::netReady()) {
+            return null;
+        }
+        $read = fn () => OnlineParticipant::where('room_id', $room->id)->whereNotNull('net')->pluck('net', 'user_id')
+            ->map(fn ($j) => json_decode((string) $j, true))->filter(fn ($x) => is_array($x) && ($x['at'] ?? 0) > now()->getTimestamp() - 90)->all();
+        $store = self::cache();
+
+        return $store ? rescue(fn () => $store->remember('oc:nets:' . $room->id, 10, $read), $read, false) : $read();
+    }
+
+    /**
+     * «🔌 اتصال و قطعی‌ها» در گزارشِ جلسه: برای هر نفر چند بار و چقدر قطع شد، و تشخیصِ این‌که
+     * قطعی‌ها هم‌زمان برای همه بود (سرور) یا فقط برای یک نفر (اینترنتِ خودش).
+     */
+    public function netReport(OnlineRoom $room): ?array
+    {
+        if (! self::netReady()) {
+            return null;
+        }
+        // فقط همین جلسه (کلاس‌های تکراری هر بار از صفر شروع می‌شوند)
+        $ev = \App\Models\OnlineNetEvent::where('room_id', $room->id)
+            ->when($room->started_at, fn ($q) => $q->where('at', '>=', $room->started_at->copy()->subMinutes(2)))
+            ->orderBy('at')->limit(20000)->get(['user_id', 'at', 'kind', 'detail']);
+        $parts = OnlineParticipant::with('user:id,name')->where('room_id', $room->id)->get()->keyBy('user_id');
+        $bad = ['sync_fail', 'media_reconnecting', 'media_lost', 'media_fail', 'offline'];
+        $people = $parts->map(function ($p) use ($ev) {
+            $mine = $ev->where('user_id', $p->user_id);
+            $net = json_decode((string) ($p->net ?? ''), true) ?: [];
+            $sf = $mine->where('kind', 'sync_fail');
+
+            return [
+                'id' => (int) $p->user_id, 'name' => $p->user?->name ?? '—', 'role' => $p->role,
+                'media_drops' => $mine->whereIn('kind', ['media_reconnecting', 'media_lost', 'media_fail'])->count(),
+                'media_down' => (int) $mine->where('kind', 'media_reconnected')->sum(fn ($e) => (int) $e->detail),
+                'sync_fails' => $sf->count(),
+                'codes' => $sf->pluck('detail')->filter()->countBy()->sortDesc()->take(3)->all(),
+                'offline' => $mine->where('kind', 'offline')->count(),
+                'slow' => $mine->where('kind', 'srv_slow')->count(),
+                'poor' => $mine->where('kind', 'quality')->whereIn('detail', ['poor', 'lost'])->count(),
+                'rec' => $mine->whereIn('kind', ['rec_error', 'rec_lag'])->count(),
+                'uploads' => $mine->where('kind', 'upload_fail')->count(),
+                'srt' => $net['srt'] ?? null, 'mrt' => $net['mrt'] ?? null, 'loss' => $net['loss'] ?? null, 'q' => $net['q'] ?? null,
+            ];
+        })->sortByDesc(fn ($r) => $r['media_drops'] + $r['sync_fails'] + $r['offline'])->values();
+
+        // دقیقه‌هایی که بیشترِ نفرات با هم مشکل داشتند
+        $n = max(1, $parts->count());
+        $byMin = $ev->whereIn('kind', $bad)->groupBy(fn ($e) => $e->at->format('Y-m-d H:i'));
+        $shared = $byMin->map(fn ($g, $m) => [
+            'at' => \App\Support\Jalali::fa(substr($m, 11)),
+            'users' => $g->pluck('user_id')->unique()->count(),
+            'media' => $g->whereIn('kind', ['media_reconnecting', 'media_lost', 'media_fail'])->pluck('user_id')->unique()->count(),
+            'site' => $g->where('kind', 'sync_fail')->pluck('user_id')->unique()->count(),
+        ])->filter(fn ($x) => $x['users'] >= max(2, (int) ceil($n * 0.5)))->values();
+
+        $codes = $ev->where('kind', 'sync_fail')->pluck('detail')->filter()->countBy();
+        $limit = (int) (($codes['508'] ?? 0) + ($codes['503'] ?? 0) + ($codes['429'] ?? 0));
+        $slow = $ev->where('kind', 'srv_slow')->count();
+        $alone = $people->filter(fn ($r) => ($r['media_drops'] + $r['sync_fails'] + $r['offline']) >= 2)->count();
+
+        $verdict = [];
+        if ($limit > 0 || $slow >= 3) {
+            $verdict[] = ['level' => 'bad', 'text' => 'هاستِ سایت (cPanel) زیرِ بار کم آورد'
+                . ($limit ? ' — ' . \App\Support\Jalali::fa((string) $limit) . ' بار خطای ۵۰۳/۵۰۸ (سقفِ منابعِ هاست)' : '')
+                . ($slow ? ' — ' . \App\Support\Jalali::fa((string) $slow) . ' بار کندیِ پردازشِ سرور' : '')
+                . '. در cPanel ← Resource Usage بخشِ Faults را ببینید یا منابعِ هاست را بیشتر کنید.'];
+        }
+        foreach ($shared->take(5) as $x) {
+            $verdict[] = ['level' => 'bad', 'text' => 'ساعتِ ' . $x['at'] . ': ' . \App\Support\Jalali::fa((string) $x['users']) . ' نفر با هم قطع شدند → مشکل از '
+                . ($x['media'] >= $x['site'] ? 'سرورِ رسانه یا مسیرِ اینترنت تا آن' : 'سرورِ سایت') . ' بود، نه اینترنتِ تک‌تکِ افراد.'];
+        }
+        if ($shared->isEmpty() && $alone) {
+            $verdict[] = ['level' => 'warn', 'text' => 'قطعی‌ها هم‌زمان نبود؛ ' . \App\Support\Jalali::fa((string) $alone) . ' نفر جدا جدا قطع و وصل شدند → اینترنتِ خودِ همان افراد ضعیف بوده است.'];
+        }
+        if (! $verdict) {
+            $verdict[] = ['level' => 'ok', 'text' => $ev->isEmpty() ? 'رویدادِ اتصالی ثبت نشد.' : 'اتصالِ کلاس پایدار بود.'];
+        }
+
+        return ['verdict' => $verdict, 'people' => $people->all(), 'shared' => $shared->all(), 'events' => $ev->count()];
+    }
+
     /** ثبتِ یک پیامِ اتصال برای نفرِ دیگر. */
     public function signal(OnlineRoom $room, int $from, int $to, string $kind, ?string $payload): void
     {
@@ -511,6 +698,9 @@ class OnlineClassService
         OnlineParticipant::where('room_id', $room->id)
             ->update(['seconds' => 0, 'joins' => 0, 'stars' => 0, 'xp' => 0, 'kicked' => false, 'left_at' => now(),
                 'mic_seconds' => 0, 'cam_seconds' => 0, 'talk_seconds' => 0, 'hands' => 0, 'nudges' => 0, 'nudge' => null]);
+        if (self::netReady()) {
+            OnlineParticipant::where('room_id', $room->id)->update(['net' => null]);
+        }
         $room->setOpts(['open_mics' => false, 'playing' => null, 'spotlight' => null, 'view' => null, 'recording' => false,
             'timer_end' => null, 'announce' => null]);
         $room->bump();

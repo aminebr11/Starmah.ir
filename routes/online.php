@@ -74,6 +74,10 @@ Route::middleware(['auth'])->get('/online/supervise', [ManageController::class, 
 Route::middleware(['auth'])->group(function () {
     Route::get('/online-check', [CheckController::class, 'show'])->name('online.check');
     Route::post('/online-check/server', [CheckController::class, 'server'])->middleware('throttle:online-act')->name('online.check.server');
+    // آزمایشِ کامل: تأخیر و سرعتِ این دستگاه تا سرورِ سایت
+    Route::get('/online-check/ping', [CheckController::class, 'ping'])->middleware('throttle:online-ping')->name('online.check.ping');
+    Route::post('/online-check/upload', [CheckController::class, 'upload'])->middleware('throttle:online-speed')->name('online.check.upload');
+    Route::get('/online-check/down', [CheckController::class, 'down'])->middleware('throttle:online-speed')->name('online.check.down');
 });
 
 Route::middleware(['auth'])->prefix('online/{room}')->name('online.')->group(function () {

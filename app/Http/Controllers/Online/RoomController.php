@@ -149,9 +149,18 @@ class RoomController extends Controller
             return response()->json(['kicked' => true, 'status' => 'ended']);
         }
         $in = $request->validate(['v' => 'nullable|integer', 'msg' => 'nullable|integer', 'ms' => 'nullable|string|max:40', 'f' => 'nullable|boolean',
-            'tk' => 'nullable|array|max:60', 'tk.*' => 'integer|min:0|max:30']);
+            'tk' => 'nullable|array|max:60', 'tk.*' => 'integer|min:0|max:30',
+            // «🔌 اتصال»: خلاصه‌ی وضعیت و رویدادهای قطع/وصلِ این نفر
+            'net' => 'nullable|array', 'ev' => 'nullable|array|max:10', 'ev.*' => 'array']);
 
         $out = $this->svc->sync($room, $p, $in);
+        // زمانِ پردازشِ همین درخواست در سرورِ سایت: مرورگر آن را از زمانِ کلِ رفت‌وبرگشت جدا می‌کند
+        // (کندیِ هاست ≠ کندیِ اینترنت)
+        $srv = (int) round((microtime(true) - (defined('LARAVEL_START') ? LARAVEL_START : $request->server('REQUEST_TIME_FLOAT', microtime(true)))) * 1000);
+        $out['srv'] = $srv;
+        if ($srv > 1500) {
+            rescue(fn () => $this->svc->serverNetEvent($room, (int) $p->user_id, 'srv_slow', (string) $srv), null, false);
+        }
         if ($room->space_id) {
             $out['tid'] = (int) $room->teacher_id;   // معلمِ کلاس عوض شد (ادمین در دست گرفت/برگرداند) → همه یک بار تازه‌سازی می‌کنند
             if ($role === 'host') {
@@ -993,6 +1002,7 @@ class RoomController extends Controller
             'length' => $room->started_at ? (int) round(($room->ended_at ?? now())->diffInSeconds($room->started_at, true) / 60) : 0,
             'present' => $list->where('present', true)->count(), 'total' => $list->count(), 'rows' => $list,
             'messages' => $chat->where('kind', '!=', 'system')->count(), 'chat' => $chat->values(),
+            'net' => rescue(fn () => $this->svc->netReport($room), null, true),
             'exams' => rescue(fn () => collect(app(OnlineExamService::class)->reportFor($room))
                 // پیوندِ گزارشِ آزمونِ هوشمند فقط برای خودِ معلم (و وقتی آزمایشگاه برایش روشن است) کار می‌کند
                 ->map(fn ($x) => ['report' => $request->user()->id === $room->teacher_id && \App\Support\SmartLab::enabledFor($request->user()) ? $x['report'] : null] + $x)

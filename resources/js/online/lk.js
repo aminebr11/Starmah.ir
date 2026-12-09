@@ -3,6 +3,8 @@
  * همان رابطِ mesh.js را دارد تا صفحه‌ی کلاس فرقی نبیند.
  * کتابخانه فقط همین‌جا و فقط در این حالت بارگذاری می‌شود (صفحه سبک می‌ماند).
  */
+import * as netstat from './netstat';
+
 export default async function createLk(opts) {
     const { url, token, isHost, hostId, onTrack, onData, onPeer, onSpeaking } = opts;
     const LK = await import('livekit-client');
@@ -63,10 +65,42 @@ export default async function createLk(opts) {
         onPeer?.(hostId, state, state === 'connected');
     });
     room.on(RoomEvent.ParticipantConnected, () => onPeer?.(hostId, 'connected', true));
+    // «📶 وضعیتِ اتصال»: هر قطع/وصلِ رسانه با مدتش، و کیفیتِ اتصالِ خودِ این دستگاه
+    room.on(RoomEvent.Reconnecting, () => { if (!closed) netstat.mediaState('reconnecting'); });
+    room.on(RoomEvent.Reconnected, () => { if (!closed) netstat.mediaState('connected'); });
+    room.on(RoomEvent.Disconnected, (reason) => { if (!closed) netstat.mediaState('lost', reason != null ? String(reason) : ''); });
+    room.on(RoomEvent.ConnectionQualityChanged, (q, participant) => {
+        if (!closed && participant?.isLocal) netstat.mediaQuality(String(q));
+    });
     room.on(RoomEvent.ActiveSpeakersChanged, (speakers) => onSpeaking?.(speakers.map((s) => Number(s.identity)).filter(Boolean)));
 
     await room.connect(url, token, { autoSubscribe: true });
     onPeer?.(hostId, 'connected', true);
+    netstat.mediaState('connected');
+
+    // هر ۱۰ ثانیه: تأخیر، درصدِ بسته‌های گم‌شده و پهنای ارسال (از getStats)
+    let prevLoss = null;
+    const statTimer = setInterval(async () => {
+        if (closed || room.state !== ConnectionState.Connected || (typeof document !== 'undefined' && document.hidden)) return;
+        const acc = { lost: 0, recv: 0, seen: new Set() };
+        const tracks = [];
+        for (const pub of room.localParticipant.trackPublications.values()) if (pub.track) tracks.push(pub.track);
+        // از رسانه‌ی دیگران فقط صدا (کم‌حجم) و حداکثر ۳ تا
+        let n = 0;
+        for (const p of room.remoteParticipants.values()) {
+            for (const pub of p.audioTrackPublications.values()) if (pub.track && n < 3) { tracks.push(pub.track); n += 1; }
+        }
+        for (const t of tracks.slice(0, 6)) {
+            try { netstat.readReport(await t.getRTCStatsReport(), acc); } catch { /* */ }
+        }
+        let loss = acc.fl;
+        if (prevLoss && acc.recv >= prevLoss.recv) {
+            const dl = acc.lost - prevLoss.lost; const dr = acc.recv - prevLoss.recv;
+            if (dl + dr > 20) loss = Math.max(loss ?? 0, (100 * Math.max(0, dl)) / (dl + dr));
+        }
+        prevLoss = { lost: acc.lost, recv: acc.recv };
+        netstat.mediaStats({ rtt: acc.rtt, loss, up: acc.up });
+    }, 10000);
 
     async function publish(key, track, source, extra = {}) {
         // تعویضِ میکروفون: همان انتشار، فقط track عوض می‌شود (بی‌وقفه). دوربین دوباره منتشر می‌شود
@@ -159,6 +193,6 @@ export default async function createLk(opts) {
                 }
             }
         },
-        close() { closed = true; room.disconnect().catch(() => {}); },
+        close() { closed = true; clearInterval(statTimer); room.disconnect().catch(() => {}); },
     };
 }
