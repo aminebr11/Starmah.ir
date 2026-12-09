@@ -185,7 +185,7 @@ export function ExamStage({ ex, skew, onAnswer, onTick, onClose }) {
 }
 
 /** نشانِ کوچکِ آزمون روی صحنه‌ی معلم: سؤالِ چندم، زمان، چند نفر جواب داده‌اند. */
-export function ExamChip({ ex, skew, onOpen }) {
+export function ExamChip({ ex, skew, onOpen, onClose }) {
     const left = useLeft(ex.phase === 'end' ? 0 : ex.ends, skew);
     const students = ex.rows?.length || 0;
     const label = ex.phase === 'end' ? '🏁 آزمون تمام شد — نتیجه'
@@ -193,5 +193,16 @@ export function ExamChip({ ex, skew, onOpen }) {
             : ex.phase === 'ready' ? `📝 آزمون تا ${fa(Math.ceil(left / 1000))} ثانیه‌ی دیگر`
                 : ex.mode === 'free' ? `📝 آزمونِ آزاد · ${mmss(left)} · ${fa(ex.rows?.filter((r) => r.done).length || 0)}/${fa(students)} تمام`
                     : `📝 سؤالِ ${fa(ex.k + 1)} از ${fa(ex.n)} · ${ex.phase === 'question' ? mmss(left) : 'نمایشِ جواب'} · ${fa(ex.q?.answered ?? 0)}/${fa(students)} جواب`;
+    const [closing, setClosing] = useState(false);
+    if (ex.phase === 'end' && onClose) {
+        // معلم روی گوشی: بستنِ کارتِ نتیجه از همین‌جا، بی‌آنکه پنل را باز کند
+        return (
+            <div className="oc-ex-chip has-x">
+                <button type="button" onClick={onOpen}>{label}</button>
+                <button type="button" className="x" disabled={closing} aria-label="بستنِ کارتِ نتیجه برای همه" title="بستنِ کارتِ نتیجه برای همه"
+                    onClick={async () => { setClosing(true); try { await onClose(); } finally { setClosing(false); } }}>{closing ? '…' : '×'}</button>
+            </div>
+        );
+    }
     return <button type="button" className="oc-ex-chip" onClick={onOpen}>{label}</button>;
 }

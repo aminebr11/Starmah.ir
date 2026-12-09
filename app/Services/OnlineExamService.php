@@ -476,11 +476,21 @@ class OnlineExamService
         }
     }
 
-    /** کنار گذاشتنِ آزمون (بستن/آزمونِ تازه): پایان + تصحیحِ هر چه مانده — بی‌آنکه خطایش چیزی را قفل کند. */
+    /**
+     * کنار گذاشتنِ آزمون (بستن/آزمونِ تازه): پایانِ فوری + تصحیحِ هر چه مانده — بی‌آنکه خطایش چیزی را قفل کند.
+     *
+     * تصحیحِ باقی‌مانده (در کلاسِ بزرگ چند ثانیه) پس از فرستادنِ پاسخ انجام می‌شود
+     * تا «بستن» / «آزمونِ تازه» معطلِ آن نماند و مرورگرِ معلم به مهلت نخورد.
+     */
     private function wrapUp(OnlineExam $oe): void
     {
         rescue(fn () => $this->finish($oe, false), null, true);
-        rescue(fn () => $this->gradePending($oe), null, true);
+        $id = $oe->id;
+        \Illuminate\Support\defer(function () use ($id) {
+            @ignore_user_abort(true);
+            @set_time_limit(180);
+            rescue(fn () => ($e = OnlineExam::find($id)) ? $this->gradePending($e) : 0, null, true);
+        });
     }
 
     /**

@@ -1160,3 +1160,14 @@ button.oc-sw{--sw:#16a34a;--sw-bg:#ecfdf3;--sw-line:#bbf7d0;display:flex;align-i
 .oc-chat-sw{flex:none;padding:6px 8px 0}
 .oc-chips button:disabled{opacity:.45;cursor:default}
 @media (min-width:560px){.oc-more .oc-sws{grid-template-columns:1fr 1fr}}
+
+/* v121: زبانه‌ی «سؤال و آزمون» — یک اسکرولِ مشترک؛ جدولِ نفرات با ارتفاعِ محدود */
+.oc-pollwrap{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px;display:flex;flex-direction:column;gap:12px}
+.oc-pollwrap .oc-exh{margin-bottom:0}
+.oc-pollwrap .oc-poll{flex:none;overflow:visible;padding:0}
+.oc-exm-tw{max-height:min(40vh,320px);overflow-y:auto;overscroll-behavior:contain;border-radius:12px}
+.oc-exm-tw .oc-exm-t th{position:sticky;top:0;background:#fcfbff;z-index:1}
+.oc-ex-chip.has-x{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 4px}
+.oc-ex-chip.has-x button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:4px 10px}
+.oc-ex-chip.has-x .x{flex:none;width:30px;height:30px;padding:0;border-radius:50%;background:rgba(255,255,255,.22);font-size:18px;line-height:1}
+.oc-ex-chip.has-x .x:disabled{opacity:.6}

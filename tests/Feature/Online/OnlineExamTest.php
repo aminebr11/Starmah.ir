@@ -555,4 +555,40 @@ class OnlineExamTest extends TestCase
         $m2 = collect($this->actingAs($teacher)->getJson(route('online.exam.sources', [$room, 'kind' => 'mistakes', 'kinds' => ['exam']]))->assertOk()->json('questions'));
         $this->assertSame(['رنگِ آسمان؟'], $m2->pluck('prompt')->all());
     }
+
+    /** کلاسِ ۳۰ نفره: «بستن» فوراً کلاس را آزاد می‌کند و تصحیحِ همه پس از پاسخ کامل می‌شود؛ آزمونِ تازه بلافاصله شروع می‌شود. */
+    public function test_close_in_big_class_frees_room_and_grades_everyone(): void
+    {
+        [$teacher, $classroom, $student, $other, $room] = $this->live();
+        $kids = collect([$student, $other]);
+        for ($i = 0; $i < 28; $i++) {
+            $u = $this->makeUser($teacher->school, Roles::STUDENT);
+            DB::table('classroom_student')->insert(['classroom_id' => $classroom->id, 'student_id' => $u->id]);
+            $this->actingAs($u)->postJson(route('online.join', $room))->assertOk();
+            $kids->push($u);
+        }
+        $this->actingAs($teacher)->postJson(route('online.exam.start', $room), ['mode' => 'free', 'questions' => $this->questions(), 'seconds' => 20])->assertOk();
+        $oe = OnlineExam::firstOrFail();
+        $this->assertSame(30, SmartExamAttempt::where('online_exam_id', $oe->id)->count());
+        $this->travelMs(3100);
+        foreach ($kids->take(10) as $kid) {
+            $e = $this->exam($room, $kid);
+            $this->actingAs($kid)->postJson(route('online.exam.answer', $room), ['k' => $e['k'], 'value' => $e['q']['type'] === 'blank' ? 'تهران' : $e['q']['choices'][0]])->assertOk();
+        }
+
+        $this->actingAs($teacher)->postJson(route('online.exam.control', $room), ['action' => 'end'])->assertOk();
+        $m = $this->exam($room, $teacher);
+        $this->assertSame('end', $m['phase']);
+        $this->assertCount(30, $m['rows']);
+
+        // بستن: کلاس آزاد و (پس از پاسخ) هیچ تلاشی تصحیح‌نشده نمی‌ماند
+        $this->actingAs($teacher)->postJson(route('online.exam.control', $room), ['action' => 'close'])->assertOk();
+        $this->assertNull($room->fresh()->opt('exam'));
+        $this->assertNull($this->exam($room, $teacher));
+        $this->assertSame(0, SmartExamAttempt::where('online_exam_id', $oe->id)->whereIn('status', ['in_progress', 'grading'])->count());
+
+        // آزمونِ تازه بی‌درنگ
+        $this->actingAs($teacher)->postJson(route('online.exam.start', $room), ['mode' => 'sync', 'questions' => $this->questions()])->assertOk();
+        $this->assertSame('ready', $this->exam($room, $student)['phase']);
+    }
 }

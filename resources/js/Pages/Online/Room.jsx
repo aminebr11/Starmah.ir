@@ -1402,6 +1402,17 @@ export default function Room({ room, me, config, back }) {
     const newPoll = (d) => axios.post(R('poll'), d).then(() => { sync.current?.now(); send({ t: 'sync' }); }).catch(() => toast('سؤال فرستاده نشد.'));
     const closePoll = (id) => axios.post(R('poll.close', id)).then(() => { sync.current?.now(); send({ t: 'sync' }); }).catch(() => {});
     const examChanged = () => { sync.current?.now(); send({ t: 'sync' }); };
+    // «×» روی نشانِ پایانِ آزمون (معلم): کارتِ نتیجه برای همه بسته شود
+    const examCloseCard = async () => {
+        const id = exam?.id;
+        try {
+            await axios.post(R('exam.control'), { action: 'close' }, { timeout: 20000 });
+            setExam((x) => (x && x.id === id ? null : x));
+        } catch (e) {
+            if (e?.response?.status === 404 || e?.code === 'ECONNABORTED') setExam((x) => (x && x.id === id ? null : x));
+            else toast(e?.response?.data?.message || 'انجام نشد.', 'error');
+        } finally { examChanged(); }
+    };
     /** خطا در بخشِ آزمون فقط همان کارت را از کار می‌اندازد، نه کلِ کلاس را. */
     const examOops = (e, retry) => (
         <div className="oc-exh-oops">
@@ -1783,14 +1794,19 @@ export default function Room({ room, me, config, back }) {
                 {panel === 'chat' && <Chat msgs={msgs} me={me.id} chatOn={st?.settings?.chat !== false} isMod={isMod} onSend={chat} onHide={hideMsg} toggle={SW?.chat(true)} />}
                 {panel === 'people' && <People people={people} me={me.id} isMod={isMod} isHost={isHost} tiles={tiles} speaking={speaking} msOf={msOf} onPerm={perm} onStar={star} onKick={kick} onSpot={spot}
                     spotlight={st?.settings?.spotlight} onAll={allAct} openMics={!!st?.settings?.open_mics} toggles={SW && <>{SW.hands(true)}{SW.mics(true)}</>} removed={st?.removed || []} onReadmit={readmit} onLower={lowerHand} onCam={isMod ? setViewer : undefined} onActivity={isMod ? () => setActOpen(true) : undefined} />}
-                {panel === 'poll' && isMod && examOk && (
-                    <Suspense fallback={<div className="oc-empty">…</div>}>
-                        <ErrorBoundary name="exam-host" fallback={examOops}>
-                            <ExamHost ex={exam} skew={skew} R={R} isHost={isHost} smartlab={!!config.smartlab} ready={!!config.exam_ready} onChanged={examChanged} />
-                        </ErrorBoundary>
-                    </Suspense>
+                {panel === 'poll' && (
+                    // یک اسکرولِ مشترک: نتیجه‌ی آزمونِ کلاسِ بزرگ، کنترل‌ها و سؤالِ سریع را از دسترس بیرون نمی‌برد
+                    <div className="oc-pollwrap">
+                        {isMod && examOk && (
+                            <Suspense fallback={<div className="oc-empty">…</div>}>
+                                <ErrorBoundary name="exam-host" fallback={examOops}>
+                                    <ExamHost ex={exam} skew={skew} R={R} isHost={isHost} smartlab={!!config.smartlab} ready={!!config.exam_ready} onChanged={examChanged} />
+                                </ErrorBoundary>
+                            </Suspense>
+                        )}
+                        <PollPanel poll={poll} isMod={isMod} onCreate={newPoll} onClose={closePoll} onDelete={deletePoll} />
+                    </div>
                 )}
-                {panel === 'poll' && <PollPanel poll={poll} isMod={isMod} onCreate={newPoll} onClose={closePoll} onDelete={deletePoll} />}
             </div>
         </aside>
     );
@@ -1899,7 +1915,7 @@ export default function Room({ room, me, config, back }) {
                         <div className="oc-reacts" aria-hidden="true">
                             {reacts.map((r) => <span key={r.id} style={{ right: `${r.x}%` }}>{r.e}{r.name && <small>{r.name}</small>}</span>)}
                         </div>
-                        {isMod && exam && <ErrorBoundary name="exam-chip" fallback={null}><ExamChip ex={exam} skew={skew} onOpen={() => { setPanel('poll'); setSheet(true); }} /></ErrorBoundary>}
+                        {isMod && exam && <ErrorBoundary name="exam-chip" fallback={null}><ExamChip ex={exam} skew={skew} onOpen={() => { setPanel('poll'); setSheet(true); }} onClose={isHost ? examCloseCard : undefined} /></ErrorBoundary>}
                         {showPollCard && !showExam && <PollCard poll={poll} onAnswer={answer} onDismiss={() => setPollHidden(`${poll.id}:${poll.status}`)} />}
                         {busy && <div className="oc-busy"><Mascot mood="think" size={64} /><span>{busy}</span></div>}
                         {!busy && job && <div className="oc-job">⏳ {job}</div>}

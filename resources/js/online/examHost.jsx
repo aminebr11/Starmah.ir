@@ -384,6 +384,13 @@ export function ExamMonitor({ ex, skew, canControl, smartlab, onControl, onNew, 
         return (
             <div className="oc-exm">
                 <div className="oc-exm-h"><b>🏁 {ex.title}</b><span>تمام شد</span></div>
+                {/* کنترل‌ها بالای کارت: با کلاسِ بزرگ، جدول آن‌ها را از دید بیرون نمی‌برد */}
+                {canControl && (
+                    <div className="oc-exm-ctl">
+                        <button type="button" className="oc-btn" disabled={busy === 'close'} onClick={() => onControl('close')}>{busy === 'close' ? '⏳ در حالِ بستن…' : '✖ بستنِ کارتِ نتیجه برای همه'}</button>
+                        <button type="button" className="oc-btn" onClick={onNew}>📝 آزمونِ تازه</button>
+                    </div>
+                )}
                 {s ? (
                     <div className="oc-exm-sum">
                         <div className="oc-exm-kpi"><span>👥 شرکت‌کننده<b>{fa(s.count)}</b></span><span>📈 میانگین<b>{fa(s.avg)}٪</b></span></div>
@@ -393,18 +400,14 @@ export function ExamMonitor({ ex, skew, canControl, smartlab, onControl, onNew, 
                         {smartlab && s.report && <a className="oc-btn" href={s.report} target="_blank" rel="noreferrer">📊 گزارشِ کاملِ آزمون</a>}
                     </div>
                 ) : <div className="oc-empty">در حالِ تصحیح…</div>}
-                <table className="oc-exm-t">
-                    <thead><tr><th>نام</th><th>نمره</th><th>✅</th><th title="بیرون رفتن از صفحه">👀</th></tr></thead>
-                    <tbody>{[...rows].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)).map((r) => (
-                        <tr key={r.id}><td>{r.name}</td><td>{r.score === null ? '—' : `${fa(r.score)}/${fa(r.max)}`}</td><td>{fa(r.correct)}</td><td>{r.away ? fa(r.away) : ''}</td></tr>
-                    ))}</tbody>
-                </table>
-                {canControl && (
-                    <div className="oc-exm-ctl">
-                        <button type="button" className="oc-btn" disabled={busy === 'close'} onClick={() => onControl('close')}>{busy === 'close' ? '⏳ در حالِ بستن…' : '✖ بستنِ کارتِ نتیجه برای همه'}</button>
-                        <button type="button" className="oc-btn" onClick={onNew}>📝 آزمونِ تازه</button>
-                    </div>
-                )}
+                <div className="oc-exm-tw">
+                    <table className="oc-exm-t">
+                        <thead><tr><th>نام</th><th>نمره</th><th>✅</th><th title="بیرون رفتن از صفحه">👀</th></tr></thead>
+                        <tbody>{[...rows].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)).map((r) => (
+                            <tr key={r.id}><td>{r.name}</td><td>{r.score === null ? '—' : `${fa(r.score)}/${fa(r.max)}`}</td><td>{fa(r.correct)}</td><td>{r.away ? fa(r.away) : ''}</td></tr>
+                        ))}</tbody>
+                    </table>
+                </div>
             </div>
         );
     }
@@ -445,6 +448,7 @@ export function ExamMonitor({ ex, skew, canControl, smartlab, onControl, onNew, 
                     }) : q.correct && <div className="oc-exm-ans">✅ جواب: <b>{q.correct}</b></div>}
                 </div>
             )}
+            <div className="oc-exm-tw">
             <table className="oc-exm-t">
                 <thead><tr><th>نام</th><th>{ex.mode === 'free' ? 'سؤال' : 'جواب'}</th><th>✅</th><th title="بیرون رفتن از صفحه">👀</th></tr></thead>
                 <tbody>
@@ -459,6 +463,7 @@ export function ExamMonitor({ ex, skew, canControl, smartlab, onControl, onNew, 
                     {!rows.length && <tr><td colSpan={4} className="oc-empty">هنوز دانش‌آموزی در آزمون نیست.</td></tr>}
                 </tbody>
             </table>
+            </div>
         </div>
     );
 }
@@ -478,6 +483,8 @@ export default function ExamHost({ ex, skew, R, isHost, smartlab, ready, onChang
             if (action === 'close') setClosedId(ex?.id ?? null);
         } catch (e) {
             if (action === 'close' && e?.response?.status === 404) setClosedId(ex?.id ?? null);
+            // سرور کلاس را پیش از تصحیحِ باقی‌مانده آزاد می‌کند؛ پاسخِ دیررس یعنی «بسته شد، تصحیح ادامه دارد»
+            else if (action === 'close' && e?.code === 'ECONNABORTED') { setClosedId(ex?.id ?? null); toast('کارتِ نتیجه بسته شد؛ تصحیحِ باقی‌مانده در پس‌زمینه انجام می‌شود.', 'info'); }
             else toast(e?.response?.data?.message || (e?.code === 'ECONNABORTED' ? 'پاسخی از سرور نرسید؛ دوباره بزنید.' : 'انجام نشد.'), 'error');
         } finally {
             setBusy(null);
