@@ -92,15 +92,27 @@ ok "$TURN_DOMAIN → ${DNS_IP:-?}"
 
 # ── ۲) ماژولِ stream برای nginx ─────────────────────────────────────────
 say "۲/۶ آماده کردنِ nginx (ماژولِ stream)"
-if ! nginx -V 2>&1 | grep -q -- '--with-stream' && ! ls /usr/lib/nginx/modules/ngx_stream_module.so >/dev/null 2>&1; then
-  export DEBIAN_FRONTEND=noninteractive
-  apt-get update -y >/dev/null || true
-  apt-get install -y libnginx-mod-stream >/dev/null || die "ماژولِ stream نصب نشد (apt-get install libnginx-mod-stream)."
+# nginxِ اوبونتو stream را جدا دارد (--with-stream=dynamic)؛ «--with-stream_ssl_module» یعنی داخلی نیست.
+# فقط «--with-stream» به‌تنهایی یعنی داخلِ خودِ nginx است.
+if ! nginx -V 2>&1 | tr ' ' '\n' | grep -qx -- '--with-stream'; then
+  if [ ! -e /usr/lib/nginx/modules/ngx_stream_module.so ]; then
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -y >/dev/null || true
+    apt-get install -y libnginx-mod-stream >/dev/null || die "ماژولِ stream نصب نشد. دستی بزنید: apt-get update && apt-get install -y libnginx-mod-stream — بعد دوباره همین اسکریپت."
+  fi
+  if ! grep -Rqs ngx_stream_module "$NGX/modules-enabled/" "$NGX/nginx.conf"; then
+    mkdir -p "$NGX/modules-enabled"
+    echo 'load_module modules/ngx_stream_module.so;' > "$NGX/modules-enabled/50-mod-stream.conf"
+  fi
 fi
-if ls /usr/lib/nginx/modules/ngx_stream_module.so >/dev/null 2>&1 && ! grep -Rqs ngx_stream_module "$NGX/modules-enabled/" "$NGX/nginx.conf"; then
-  mkdir -p "$NGX/modules-enabled"
-  echo 'load_module modules/ngx_stream_module.so;' > "$NGX/modules-enabled/50-mod-stream.conf"
+# پیش از هر تغییری مطمئن شو nginx واقعاً «stream» و «ssl_preread» را می‌شناسد
+TST=$(mktemp)
+printf 'include %s/modules-enabled/*.conf;\nevents {}\nstream { server { listen 127.0.0.1:65011; ssl_preread on; return ok; } }\n' "$NGX" > "$TST"
+if ! nginx -t -q -c "$TST" 2>/tmp/starmah-stream-test.txt; then
+  cat /tmp/starmah-stream-test.txt; rm -f "$TST"
+  die "nginx ماژولِ stream را نمی‌شناسد (خطای بالا). هیچ تغییری داده نشد."
 fi
+rm -f "$TST"
 ok "stream آماده است"
 
 # ── پشتیبان ─────────────────────────────────────────────────────────────
