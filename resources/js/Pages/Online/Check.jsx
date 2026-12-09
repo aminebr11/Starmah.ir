@@ -87,8 +87,9 @@ export default function Check({ mode, wanted, url, ice, isAdmin, back }) {
                         const t0 = performance.now();
                         await withTimeout(room.connect(srv.url, srv.token, { autoSubscribe: false }), 25000, 'زمان تمام شد');
                         const how = await pathOf(room);
+                        m.current.ice = iceOf(room);   // برای آزمایشِ «فقط TLS» در قدمِ پشتیبان
                         m.current.rtc = { ok: true, sec: (performance.now() - t0) / 1000, how };
-                        set('rtc', 'ok', `وصل شد در ${fa((Math.round(performance.now() - t0) / 1000).toFixed(1))} ثانیه${how ? ` · مسیر: ${how}` : ''}`);
+                        set('rtc', 'ok', `وصل شد در ${f1((performance.now() - t0) / 1000)} ثانیه${how ? ` · مسیر: ${how}` : ''}`);
                     } catch (e) {
                         const m = String(e?.message || e).replace(/eyJ[\w.-]+/g, '…');
                         const hint = /signal|websocket|401|unauthori|token/i.test(m)
@@ -120,7 +121,7 @@ export default function Check({ mode, wanted, url, ice, isAdmin, back }) {
                     const t0 = performance.now();
                     // منبع باید گفته شود: توکنِ آزمایش (مثلِ دانش‌آموز) فقط «میکروفون» و «دوربین» را اجازه دارد
                     await withTimeout(room.localParticipant.publishTrack(mic, { source: LK.Track.Source.Microphone }), 20000, 'زمانِ ارسال تمام شد');
-                    set('mic', 'ok', `میکروفون اجازه داد و صدا به سرور فرستاده شد (${fa((Math.round(performance.now() - t0) / 1000).toFixed(1))} ثانیه).`);
+                    set('mic', 'ok', `میکروفون اجازه داد و صدا به سرور فرستاده شد (${f1((performance.now() - t0) / 1000)} ثانیه).`);
                 } else set('mic', 'ok', 'میکروفون اجازه داد.');
             } catch (e) {
                 const n = e?.name || '';
@@ -155,7 +156,7 @@ export default function Check({ mode, wanted, url, ice, isAdmin, back }) {
                 if (!srv?.token) set('turn', 'skip', 'چون مرحله‌ی سرور کامل نشد، آزمایش نشد.');
                 else {
                     set('turn', 'run');
-                    const t = await turnTest(LK, srv);
+                    const t = await turnTest(LK, srv, m.current.ice);
                     m.current.turn = t;
                     set('turn', t.level, t.text);
                 }
@@ -285,7 +286,7 @@ async function siteTest(progress) {
         }
         await sleep(250);
     }
-    let up = null; let down = null;
+    let up = null; let down = null; let stat = null;
     progress?.('سرعتِ آپلود…');
     try {
         const buf = new Uint8Array(500 * 1024);
@@ -301,25 +302,38 @@ async function siteTest(progress) {
         const r = await axios.get(route('online.check.down'), { params: { _: Date.now() }, responseType: 'arraybuffer', timeout: 60000 });
         down = mbps(r.data?.byteLength || 0, performance.now() - t0);
     } catch (e) { codes[`down-${e?.response?.status || (e?.code === 'ECONNABORTED' ? 'timeout' : 'net')}`] = 1; }
+    // همان حجم از فایلِ ساده (وب‌سرور مستقیم، بدونِ PHP): اگر این تند و آن کند است، سقفِ منابعِ هاست است نه اینترنت
+    progress?.('سرعتِ دانلودِ فایلِ ساده…');
+    try {
+        const t0 = performance.now();
+        const r = await axios.get('/speedtest.bin', { params: { _: Date.now() }, responseType: 'arraybuffer', timeout: 60000, headers: { 'Cache-Control': 'no-cache' } });
+        if ((r.data?.byteLength || 0) > 100000) stat = mbps(r.data.byteLength, performance.now() - t0);
+    } catch { /* فایل هنوز روی هاست نیست */ }
 
     const med = median(rt); const worst = rt.length ? Math.max(...rt) : null; const sMed = median(srv);
     const fails = 10 - rt.length;
     const limit = ['508', '503', '429'].filter((c) => codes[c]).map((c) => `${fa(c)}×${fa(codes[c])}`);
+    const slowDown = down != null && down < 1.5;
+    const hostCap = slowDown && stat != null && stat >= down * 3;   // فایلِ ساده خیلی تندتر: گلوگاه PHP/سقفِ هاست
     const level = fails >= 3 || limit.length || med == null || med > 2000 ? 'bad'
-        : fails || med > 700 || worst > 3000 || (sMed ?? 0) > 800 || (up != null && up < 0.5) || up == null ? 'warn' : 'ok';
+        : fails || med > 700 || worst > 2000 || (sMed ?? 0) > 800 || (up != null && up < 0.5) || up == null || slowDown ? 'warn' : 'ok';
     const parts = [
         med != null ? `تأخیرِ میانه ${fa(med)} و بدترین ${fa(worst)} میلی‌ثانیه` : 'هیچ درخواستی نرسید',
         sMed != null ? `پردازشِ خودِ سرور ${fa(sMed)} میلی‌ثانیه` : null,
         fails ? `${fa(fails)} از ۱۰ نرسید (${Object.entries(codes).filter(([k]) => !k.includes('-')).map(([k, n]) => `${k === 'timeout' ? 'زمان تمام شد' : k === 'net' ? 'شبکه' : fa(k)}×${fa(n)}`).join('، ')})` : '۱۰ از ۱۰ رسید',
         up != null ? `آپلود ${f1(up)} مگابیت` : 'آپلود انجام نشد',
-        down != null ? `دانلود ${f1(down)} مگابیت` : 'دانلود انجام نشد',
+        down != null ? `دانلود از راهِ برنامه ${f1(down)} مگابیت` : 'دانلود انجام نشد',
+        stat != null ? `دانلودِ فایلِ ساده ${f1(stat)} مگابیت` : null,
     ].filter(Boolean);
     let why = '';
     if (limit.length) why = ` ← خطای ${limit.join('، ')} یعنی سهمیه‌ی منابعِ هاستِ سایت (cPanel) پر شده؛ مشکل از اینترنتِ شما نیست.`;
     else if ((sMed ?? 0) > 800) why = ' ← خودِ سرورِ سایت کند جواب می‌دهد (هاست)، نه اینترنتِ شما.';
     else if (med != null && med > 700 && (sMed ?? 0) < 300) why = ' ← سرور سریع است ولی رفت‌وبرگشت کند است: اینترنتِ همین دستگاه.';
+    else if (hostCap) why = ' ← فایلِ ساده تند می‌رسد ولی آنچه از راهِ برنامه داده می‌شود (مثلِ عکس‌های تخته) کند است: سقفِ منابعِ هاستِ سایت (cPanel)، نه اینترنتِ شما.';
+    else if (slowDown) why = ` ← دانلودِ این اینترنت از سایت کم است: عکس‌های تخته کند می‌رسند (عکسِ ۳۰۰ کیلوبایتی حدودِ ${fa(Math.max(1, Math.round((300 * 8) / 1024 / down)))} ثانیه).`;
     else if (up != null && up < 0.5) why = ' ← سرعتِ آپلودِ این اینترنت کم است (برای دوربین و ارسالِ عکس کافی نیست).';
-    return { level, text: parts.join(' · ') + why, med, worst, srv: sMed, fails, codes, up, down };
+    else if (worst > 2000) why = ' ← نوسانِ شدید: بعضی درخواست‌ها چند ثانیه طول کشید (اینترنتِ ناپایدار).';
+    return { level, text: parts.join(' · ') + why, med, worst, srv: sMed, fails, codes, up, down, stat, slowDown, hostCap };
 }
 
 /** تصویرِ آزمایشیِ ۳۶۰p از canvas (چیزی که حرکت کند تا رمزگذار واقعاً داده بفرستد). */
@@ -375,20 +389,51 @@ async function qualityTest(room, progress) {
     return { level, text: (parts.length ? parts.join(' · ') : 'آماری خوانده نشد') + why, rtt: r, loss: l, up: u, q };
 }
 
-/** اتصالِ دوباره فقط از راهِ TURN — همان چیزی که روی اینترنتِ همراه یا شبکه‌ای که UDP را می‌بندد پیش می‌آید. */
-async function turnTest(LK, srv) {
+/**
+ * «🛟 مسیرِ پشتیبان»: فقط از راهِ TURN روی TLS (همان چیزی که روی اینترنتی که UDP را می‌بندد پیش می‌آید).
+ * با iceTransportPolicy=relay به‌تنهایی، مرورگر همیشه TURNِ UDP را برمی‌داشت و TLS هرگز آزموده نمی‌شد؛
+ * پس فقط نشانی‌های «turns:» (با همان نام/رمزِ اتصالِ اول — رمزِ TURN در LiveKit به اتصال وابسته نیست) داده می‌شود.
+ */
+async function turnTest(LK, srv, ice) {
+    const tls = (ice || []).map((s) => ({ ...s, urls: [].concat(s.urls || []).filter((u) => /^turns:/i.test(u)) })).filter((s) => s.urls.length);
+    const where = tls[0]?.urls[0]?.replace(/^turns:/i, '').replace(/\?.*$/, '');
+    if (ice && !tls.length) {
+        return { ok: false, level: 'warn', tlsTested: true,
+            text: 'سرورِ رسانه هیچ مسیرِ TURN روی TLS معرفی نمی‌کند (tls_port در تنظیماتِ LiveKit خاموش است) ← روی اینترنت‌هایی که UDP را می‌بندند کلاس وصل نمی‌شود. اسکریپتِ enable-turn-443.sh را روی VPS اجرا کنید.' };
+    }
     const room = new LK.Room({ adaptiveStream: false, dynacast: false });
     try {
         const t0 = performance.now();
-        await withTimeout(room.connect(srv.url, srv.token, { autoSubscribe: false, rtcConfig: { iceTransportPolicy: 'relay' } }), 20000, 'زمان تمام شد');
+        const rtcConfig = tls.length ? { iceTransportPolicy: 'relay', iceServers: tls } : { iceTransportPolicy: 'relay' };
+        await withTimeout(room.connect(srv.url, srv.token, { autoSubscribe: false, rtcConfig }), 20000, 'زمان تمام شد');
         const how = await pathOf(room);
-        const tls = /TLS|TCP/i.test(how);
-        return { ok: true, how, level: tls ? 'ok' : 'warn',
-            text: `از راهِ TURN هم وصل شد در ${fa((Math.round(performance.now() - t0) / 1000).toFixed(1))} ثانیه${how ? ` · ${how}` : ''}${tls ? '' : ' ← ولی فقط روی UDP؛ اگر اینترنتی UDP را ببندد، TURN روی TLS (پورتِ ۴۴۳) لازم است.'}` };
+        const sec = f1((performance.now() - t0) / 1000);
+        if (tls.length) {
+            return { ok: true, tls: true, level: 'ok', how,
+                text: `از راهِ TURN روی TLS (${where}) وصل شد در ${sec} ثانیه${how ? ` · ${how}` : ''} ← روی اینترنت‌هایی که UDP را می‌بندند هم کلاس وصل می‌شود.` };
+        }
+        const isTls = /TLS|TCP/i.test(how);
+        return { ok: true, tls: isTls, level: isTls ? 'ok' : 'warn', how,
+            text: `از راهِ TURN وصل شد در ${sec} ثانیه${how ? ` · ${how}` : ''}${isTls ? '' : ' ← فقط UDP آزمایش شد (نشانی‌های TURN خوانده نشد).'}` };
     } catch (e) {
-        return { ok: false, level: 'warn',
-            text: `فقط از راهِ TURN وصل نشد (${String(e?.message || e).slice(0, 80)}) ← روی اینترنت‌هایی که UDP را محدود می‌کنند (بیشترِ اینترنت‌های همراه) کلاس قطع‌ووصل می‌شود یا وصل نمی‌شود. در تنظیماتِ LiveKit روی VPS، بخشِ turn را با TLS روی پورتِ ۴۴۳ فعال کنید.` };
+        return { ok: false, level: tls.length ? 'bad' : 'warn', tlsTested: !!tls.length,
+            text: tls.length
+                ? `از راهِ TURN روی TLS (${where}) وصل نشد (${String(e?.message || e).slice(0, 80)}) ← روی اینترنت‌هایی که UDP را می‌بندند کلاس وصل نمی‌شود. روی VPS اسکریپتِ enable-turn-443.sh را دوباره اجرا کنید، رکوردِ A دامنه‌ی ${String(where || '').split(':')[0]} را بررسی کنید و پورتِ 443/TCP در فایروالِ پنلِ فروشنده باز باشد.`
+                : `فقط از راهِ TURN وصل نشد (${String(e?.message || e).slice(0, 80)}) ← روی اینترنت‌هایی که UDP را محدود می‌کنند کلاس قطع‌ووصل می‌شود. اسکریپتِ enable-turn-443.sh را روی VPS اجرا کنید.` };
     } finally { try { await room.disconnect(); } catch { /* */ } }
+}
+
+/** نشانی‌های STUN/TURN (با نام و رمز) که سرورِ رسانه برای همین اتصال داده است. */
+function iceOf(room) {
+    try {
+        const pm = room.engine?.pcManager;
+        for (const t of [pm?.publisher, pm?.subscriber]) {
+            const pc = t?._pc || t?.pc;
+            const list = pc?.getConfiguration?.().iceServers;
+            if (list?.length) return list.map((x) => ({ urls: x.urls, username: x.username, credential: x.credential }));
+        }
+    } catch { /* */ }
+    return null;
 }
 
 /** «🧭 نتیجه»: با عدد می‌گوید کدام حلقه ضعیف است. */
@@ -406,7 +451,9 @@ function conclude(x, lk, steps = []) {
         if (limit) lines.push({ level: 'bad', text: 'هاستِ سایت (cPanel) خطای سقفِ منابع داد. در cPanel ← Resource Usage بخشِ Faults را ببینید یا منابعِ هاست را بیشتر کنید. این را با عوض کردنِ اینترنت نمی‌شود حل کرد.' });
         else if ((s.srv ?? 0) > 800) lines.push({ level: 'bad', text: `سرورِ سایت خودش کند است (${fa(s.srv)} میلی‌ثانیه پردازش برای یک درخواستِ ساده) ← هاست، نه اینترنت.` });
         else if (s.level === 'bad') lines.push({ level: 'bad', text: 'اینترنتِ همین دستگاه تا سرورِ سایت ضعیف یا قطع‌ووصل است (سرور خودش سریع جواب می‌دهد).' });
-        else if (s.level === 'warn') lines.push({ level: 'warn', text: s.up != null && s.up < 0.5 ? `سرعتِ آپلودِ این اینترنت کم است (${f1(s.up)} مگابیت): ارسالِ عکس و دوربین کند می‌شود.` : 'اتصال به سرورِ سایت کمی کند است.' });
+        else if (s.hostCap) lines.push({ level: 'warn', text: `هاستِ سایت فایل‌هایی را که از راهِ برنامه می‌دهد (عکس‌های تخته) کند می‌فرستد (${f1(s.down)} در برابرِ ${f1(s.stat)} مگابیتِ فایلِ ساده) ← سقفِ منابعِ cPanel؛ در Resource Usage بخشِ IO را ببینید.` });
+        else if (s.slowDown) lines.push({ level: 'warn', text: `دانلود از سایت روی این اینترنت کم است (${f1(s.down)} مگابیت${s.stat != null ? `، فایلِ ساده هم ${f1(s.stat)}` : ''}) ← عکس‌های تخته برای این دستگاه دیر کامل می‌شوند. اینترنتِ دیگری (وای‌فای) را امتحان کنید.` });
+        else if (s.level === 'warn') lines.push({ level: 'warn', text: s.up != null && s.up < 0.5 ? `سرعتِ آپلودِ این اینترنت کم است (${f1(s.up)} مگابیت): ارسالِ عکس و دوربین کند می‌شود.` : s.worst > 2000 ? `اتصال به سایت نوسان دارد (بدترین ${fa(s.worst)} میلی‌ثانیه).` : 'اتصال به سرورِ سایت کمی کند است.' });
         else lines.push({ level: 'ok', text: `سرورِ سایت و اینترنت تا آن خوب است (تأخیر ${fa(s.med)} · پردازش ${fa(s.srv ?? 0)} میلی‌ثانیه · آپلود ${f1(s.up || 0)} مگابیت).` });
     }
     if (lk) {
@@ -418,7 +465,8 @@ function conclude(x, lk, steps = []) {
             else lines.push({ level: 'ok', text: 'کیفیتِ صدا و تصویر روی این اینترنت خوب است.' });
         }
         if ((x.drops || 0) > 0) lines.push({ level: 'bad', text: `در همین چند ثانیه‌ی آزمایش ${fa(x.drops)} بار اتصالِ رسانه افتاد ← اینترنتِ این دستگاه ناپایدار است.` });
-        if (x.turn && !x.turn.ok) lines.push({ level: 'warn', text: 'مسیرِ پشتیبانِ TURN کار نمی‌کند؛ روی اینترنت‌های سخت‌گیر قطعی پیش می‌آید (راه‌حل: TURN/TLS روی ۴۴۳ در LiveKit).' });
+        if (x.turn && !x.turn.ok) lines.push({ level: x.turn.level === 'bad' ? 'bad' : 'warn', text: 'مسیرِ پشتیبانِ TURN/TLS کار نمی‌کند؛ روی اینترنت‌هایی که UDP را می‌بندند (بیشترِ اینترنت‌های همراه) قطعی پیش می‌آید. راه‌حل در پیامِ قدمِ «مسیرِ پشتیبان» است.' });
+        else if (x.turn?.tls) lines.push({ level: 'ok', text: 'مسیرِ پشتیبان (TURN روی TLS، پورتِ ۴۴۳) آماده است: اگر اینترنتی UDP را ببندد هم کلاس وصل می‌شود.' });
     }
     const level = lines.some((l) => l.level === 'bad') ? 'bad' : lines.some((l) => l.level === 'warn') ? 'warn' : 'ok';
     const title = level === 'ok' ? 'این دستگاه و این اینترنت برای کلاس خوب است' : level === 'warn' ? 'کار می‌کند ولی یک حلقه ضعیف است' : 'حلقه‌ی ضعیف پیدا شد';
