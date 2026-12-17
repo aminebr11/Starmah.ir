@@ -261,7 +261,24 @@ class LiveContestController extends Controller
             'names' => $contest->phase === 'lobby' ? $ranking->pluck('name')->take(60)->values() : null,
             'top' => $contest->phase === 'lobby' ? null : $ranking->take($contest->phase === 'end' ? 50 : 6)->values(),
             'audience' => $contest->phase === 'lobby' ? count($contest->audienceIds()) : null,
+            // برای «👻 ثبت نشود»: همه‌ی بازیکن‌ها با برچسبِ سایه (فقط روی صفحه‌ی معلم)
+            'roster' => \App\Services\ShadowService::ready('live_contest_players')
+                ? $contest->players()->with('student:id,name')->orderBy('id')->limit(200)->get()
+                    ->map(fn ($p) => ['id' => (int) $p->student_id, 'name' => $p->student?->name ?? '—', 'score' => (int) $p->score, 'shadow' => (bool) $p->shadow])->values()
+                : null,
         ]);
+    }
+
+    /** «👻 ثبت نشود» برای یک بازیکن (روشن/خاموش؛ بعد از پایان: باطل). */
+    public function shadow(Request $request, LiveContest $contest): JsonResponse
+    {
+        $this->mine($request, $contest);
+        $data = $request->validate(['student_id' => ['required', 'integer'], 'on' => ['required', 'boolean']]);
+        $res = $contest->shadowPlayer((int) $data['student_id'], (bool) $data['on']);
+        $name = \App\Models\User::whereKey($data['student_id'])->value('name');
+        \App\Models\AuditLog::record($request->user(), '👻 ثبت نشود', "«{$name}» در مسابقه‌ی «{$contest->title}»: " . ($data['on'] ? (isset($res['voided']) ? 'باطل شد' : 'روشن') : 'خاموش'));
+
+        return response()->json($res);
     }
 
     /** فرمان‌های تخته: شروع، نمایشِ جواب، بعدی، پایان، از نو. */
@@ -394,7 +411,7 @@ class LiveContestController extends Controller
 
         return response()->json([
             'phase' => $contest->phase,
-            'ranking' => $contest->ranking()->map(fn ($r) => $r + [
+            'ranking' => $contest->ranking(null, true)->map(fn ($r) => $r + [
                 'accuracy' => (int) round(100 * $r['correct'] / $total),
                 'answered' => $answers->where('student_id', $r['id'])->count(),
             ])->values(),

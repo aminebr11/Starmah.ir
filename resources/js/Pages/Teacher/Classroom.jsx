@@ -6,6 +6,7 @@ import DashLayout, { teacherMenu } from '@/Layouts/DashLayout';
 import PersonCell from '@/Components/PersonCell';
 import ListSearch from '@/Components/ListSearch';
 import StudentRecord from '@/Components/StudentRecord';
+import ShadowDialog, { ShadowBadge } from '@/Components/ShadowDialog';
 import { useSort, SortTh, SortBar, firstName, lastName } from '@/lib/useSort';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
@@ -17,7 +18,11 @@ const norm = (s) => String(s ?? '')
     .toLowerCase().trim();
 
 export default function Classroom() {
-    const { classroom, students = [], themes = [], grades = [], flash } = usePage().props;
+    const { classroom, students = [], themes = [], grades = [], flash, shadowReady } = usePage().props;
+    // «👻 ثبت نشود» (وقتی والد به‌جای دانش‌آموز جواب می‌دهد)
+    const [shadowId, setShadowId] = useState(null);
+    const onShadow = shadowReady ? (s) => setShadowId(s.id) : null;
+    const shadowStudent = shadowId ? students.find((x) => x.id === shadowId) : null;
     const [banner, setBanner] = useState(null);
     useEffect(() => { if (flash?.flash) setBanner(typeof flash.flash === 'string' ? flash.flash : flash.flash.message); }, [flash]);
 
@@ -185,7 +190,7 @@ export default function Classroom() {
                             <div className="cls-cards">
                                 {g.list.map((s) => (
                                     <StudentCard key={s.id} s={s} rank={xpRank(g.list, s)} themes={themes}
-                                        onTeam={changeTeam} onOpen={openRec} onEdit={startEdit} onDel={del} />
+                                        onTeam={changeTeam} onOpen={openRec} onEdit={startEdit} onDel={del} onShadow={onShadow} />
                                 ))}
                             </div>
                         </section>
@@ -210,6 +215,7 @@ export default function Classroom() {
                                                     style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer', font: 'inherit', textAlign: 'start', color: 'inherit' }}>
                                                     <PersonCell name={s.name} avatar={s.avatar} sub={s.national_id || undefined} size={32} />
                                                 </button>
+                                                <ShadowBadge s={s} />
                                             </td>
                                             <td dir="ltr">{s.phone || '—'}</td>
                                             <td>
@@ -223,6 +229,7 @@ export default function Classroom() {
                                             <td><MasteryTag value={s.avg} title={s.mastery_level || undefined} /></td>
                                             <td style={{ textAlign: 'left', whiteSpace: 'nowrap' }}>
                                                 <button onClick={() => openRec(s)} className="btn btn-ghost btn-sm" title="پرونده‌ی کامل">📋</button>
+                                                {onShadow && <button onClick={() => onShadow(s)} className="btn btn-ghost btn-sm" title="👻 ثبت نشود (وقتی والد به‌جای دانش‌آموز جواب می‌دهد)" style={{ marginInlineStart: 4 }}>👻</button>}
                                                 <button onClick={() => startEdit(s)} className="btn btn-ghost btn-sm" title="ویرایش" style={{ marginInlineStart: 4 }}>✏️</button>
                                                 <button onClick={() => del(s)} className="btn btn-ghost btn-sm" title="حذف" style={{ color: '#e8505b', marginInlineStart: 4 }}>🗑️</button>
                                             </td>
@@ -233,6 +240,8 @@ export default function Classroom() {
                         </table>
                     </div>
                 )}
+
+                {shadowStudent && <ShadowDialog key={shadowStudent.id + String(!!shadowStudent.shadow)} s={shadowStudent} onClose={() => setShadowId(null)} />}
 
                 {recStudent && (
                     <StudentRecord key={`${rec.id}-${rec.mode}`} s={recStudent} themes={themes} grades={grades}
@@ -247,7 +256,7 @@ export default function Classroom() {
 const xpRank = (list, s) => 1 + [...list].sort((a, b) => (b.xp || 0) - (a.xp || 0)).indexOf(s);
 
 /* ─────────────────────────── کارتِ دانش‌آموز ─────────────────────────── */
-function StudentCard({ s, rank, themes, onTeam, onOpen, onEdit, onDel }) {
+function StudentCard({ s, rank, themes, onTeam, onOpen, onEdit, onDel, onShadow }) {
     const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : null;
     return (
         <article className="cls-card">
@@ -257,6 +266,7 @@ function StudentCard({ s, rank, themes, onTeam, onOpen, onEdit, onDel }) {
                     <PersonCell name={s.name} avatar={s.avatar} sub={s.phone || undefined} size={44} />
                 </button>
                 {medal && <span className="cls-medal" title={`رتبه ${rank} در گروه`}>{medal}</span>}
+                <ShadowBadge s={s} />
             </div>
 
             <div className="cls-card-stats">
@@ -275,6 +285,7 @@ function StudentCard({ s, rank, themes, onTeam, onOpen, onEdit, onDel }) {
                     {themes.map((t) => <option key={t.id} value={t.id}>{t.emoji} {t.name}</option>)}
                 </select>
                 <button onClick={() => onOpen(s)} className="btn btn-ghost btn-sm" title="پرونده‌ی کامل">📋</button>
+                {onShadow && <button onClick={() => onShadow(s)} className="btn btn-ghost btn-sm" title="👻 ثبت نشود (وقتی والد به‌جای دانش‌آموز جواب می‌دهد)">👻</button>}
                 <button onClick={() => onEdit(s)} className="btn btn-ghost btn-sm" title="ویرایش">✏️</button>
                 <button onClick={() => onDel(s)} className="btn btn-ghost btn-sm" style={{ color: '#e8505b' }} title="حذف">🗑️</button>
             </div>

@@ -392,11 +392,13 @@ class EduGameController extends Controller
     public function reportData(EduGame $eduGame): array
     {
         $eduGame->load('questions');
-        $attempts = $eduGame->attempts()->with('student:id,name')->get();
+        $all = $eduGame->attempts()->with('student:id,name')->get();
+        // «👻 ثبت نشود»: در جدول با برچسب، ولی بیرون از میانگین‌ها و سؤال‌های دشوار
+        $attempts = $all->reject(fn ($a) => \App\Services\ShadowService::is($a))->values();
         $completed = $attempts->where('status', 'completed');
 
-        $rows = $attempts->map(fn ($a) => [
-            'student_id' => $a->student_id,
+        $rows = $all->map(fn ($a) => [
+            'student_id' => $a->student_id, 'attempt_id' => $a->id, 'shadow' => \App\Services\ShadowService::is($a),
             'name' => $a->student?->name, 'score' => $a->score, 'max' => $a->max_score,
             'percent' => $a->max_score ? (int) round($a->score / $a->max_score * 100) : 0,
             'status' => $a->status, 'hints' => $a->hints_used,

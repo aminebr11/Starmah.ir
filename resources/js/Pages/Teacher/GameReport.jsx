@@ -8,6 +8,13 @@ import '@/../css/game-report.css';
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const mins = (s) => s >= 60 ? `${fa(Math.floor(s / 60))}د ${fa(s % 60)}ث` : `${fa(s)}ث`;
 
+/** «👻 ثبت نشود»: باطل‌کردنِ نتیجه‌ی یک دانش‌آموز (مثلاً وقتی والد به‌جایش جواب داده). */
+const voidOne = (routeName, r) => {
+    if (!r.attempt_id || r.shadow) return;
+    if (!window.confirm(`نتیجه‌ی «${r.name}» باطل شود؟\nامتیازش پس گرفته می‌شود و در میانگین و رتبه حساب نمی‌شود. خودِ دانش‌آموز و والد نمره را نمی‌بینند؛ در گزارشِ هفتگیِ والد «در انتظارِ آزمونِ جبرانی» می‌آید.`)) return;
+    router.post(route(routeName, r.attempt_id), {}, { preserveScroll: true });
+};
+
 export default function GameReport() {
     const { game = {}, summary = {}, rows = [], hardQuestions = [], errors = {} } = usePage().props;
     const D = 'desc';
@@ -52,13 +59,14 @@ export default function GameReport() {
                                     <tr key={i}>
                                         <td className="no-print"><input type="checkbox" checked={sel.includes(r.student_id)} onChange={() => toggle(r.student_id)} /></td>
                                         <td>{fa(i + 1)}</td>
-                                        <td style={{ fontWeight: 700 }}>{r.name}</td>
+                                        <td style={{ fontWeight: 700 }}>{r.name}{r.shadow && <span title="ثبت نشد: در میانگین، رتبه و امتیاز حساب نمی‌شود" style={{ marginInlineStart: 6, fontSize: 11.5, fontWeight: 800, background: '#efe9ff', color: '#5b34c9', borderRadius: 99, padding: '1px 7px' }}>👻 ثبت نشد</span>}</td>
                                         <td style={{ color: 'var(--gold-2)', fontWeight: 800 }}>{fa(r.score)}/{fa(r.max)}</td>
                                         <td><span className={`tag ${r.percent >= 50 ? 'tag-ok' : 'tag-warn'}`}>{fa(r.percent)}٪</span></td>
                                         <td>{r.status === 'completed' ? '✅ تکمیل' : '⏳ ناتمام'}</td>
                                         <td>{fa(r.hints)}</td>
                                         <td>{mins(r.duration || 0)}</td>
-                                        <td className="no-print"><button type="button" className="rs-one" disabled={restart.busy} onClick={() => restart.restart([r.student_id], `«${r.name}»`)}>🔁 دوباره</button></td>
+                                        <td className="no-print" style={{ whiteSpace: 'nowrap' }}><button type="button" className="rs-one" disabled={restart.busy} onClick={() => restart.restart([r.student_id], `«${r.name}»`)}>🔁 دوباره</button>
+                                            {!r.shadow && r.status === 'completed' && <button type="button" className="rs-one" onClick={() => voidOne('teacher.shadow.game', r)} title="👻 باطل: نتیجه ثبت نشود" style={{ marginInlineStart: 4 }}>🚫 باطل</button>}</td>
                                     </tr>
                                 ))}
                             </tbody>

@@ -776,7 +776,8 @@ class RoomController extends Controller
     {
         [$role] = $this->ctx($request, $room);
         abort_unless($role === 'host', 403);
-        $d = $request->validate(['action' => 'required|in:pause,resume,next,extend,end,close']);
+        $d = $request->validate(['action' => 'required|in:pause,resume,next,extend,end,close,shadow',
+            'user_id' => 'required_if:action,shadow|integer', 'on' => 'nullable|boolean']);
         $oe = $exams->active($room);
         if (! $oe && $d['action'] === 'close') {
             // بستنِ دوباره (مثلاً دو بار زدن یا پاسخِ دیررسیده) خطا نیست
@@ -785,6 +786,14 @@ class RoomController extends Controller
             return response()->json(['ok' => true]);
         }
         abort_unless($oe, 404, 'آزمونی در جریان نیست.');
+        if ($d['action'] === 'shadow') {
+            // «👻 ثبت نشود»: فقط برای دانش‌آموزِ همین کلاس
+            $uid = (int) $d['user_id'];
+            abort_unless(\App\Models\OnlineParticipant::where('room_id', $room->id)->where('user_id', $uid)->where('role', 'student')->exists()
+                || \App\Models\SmartExamAttempt::where('online_exam_id', $oe->id)->where('student_id', $uid)->exists(), 404);
+
+            return response()->json(['ok' => true] + $exams->shadow($oe, $uid, (bool) ($d['on'] ?? true)));
+        }
         $exams->control($oe, $d['action']);
 
         return response()->json(['ok' => true]);

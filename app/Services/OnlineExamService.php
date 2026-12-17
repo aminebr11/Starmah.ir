@@ -224,13 +224,46 @@ class OnlineExamService
         $n = SmartExamAttempt::where('smart_exam_id', $oe->smart_exam_id)->where('student_id', $user->id)->count();
         $order = collect($this->orderFor($oe, (int) $user->id));
 
-        return SmartExamAttempt::create([
+        $a = SmartExamAttempt::create([
             'smart_exam_id' => $oe->smart_exam_id, 'student_id' => $user->id, 'attempt_no' => $n + 1,
             'token' => (string) Str::uuid(), 'token_expires_at' => now()->addHours(3),
             'started_at' => now(), 'status' => 'in_progress', 'online_exam_id' => $oe->id,
             'max_score' => (int) $oe->exam->questions->sum('points'),
             'progress' => ['order' => $order->all(), 'cur' => 0, 'qs' => max(self::nowMs(), (int) $oe->started_ms), 'ans' => [], 'away' => 0],
         ]);
+        return $a;
+    }
+
+    /**
+     * «👻 ثبت نشود» برای یک دانش‌آموز در همین آزمون (فقط معلم).
+     * تا آزمون باز است روشن/خاموش می‌شود؛ بعد از تصحیح فقط «باطل» می‌شود (امتیازِ داده‌شده پس گرفته می‌شود).
+     *
+     * @return array{on: bool, voided?: int}
+     */
+    public function shadow(OnlineExam $oe, int $studentId, bool $on): array
+    {
+        abort_unless(ShadowService::ready('smart_exam_attempts'), 422, 'اول به‌روزرسانیِ پایگاه‌داده (migrate) را اجرا کنید.');
+        $a = SmartExamAttempt::where('online_exam_id', $oe->id)->where('student_id', $studentId)->first();
+        if (! $a) {
+            abort_if(! $on, 422);
+            abort_if($oe->status === 'ended', 422, 'این دانش‌آموز در آزمون شرکت نکرده است.');
+            $user = User::find($studentId);
+            abort_unless($user, 404);
+            $a = $this->attempt($oe, $user);
+        }
+        $graded = ! in_array($a->status, ['in_progress', 'grading'], true);
+        $out = ['on' => $on];
+        if ($graded) {
+            abort_if(! $on, 422, 'نمره‌ی باطل‌شده دوباره ثبت نمی‌شود.');
+            $out['voided'] = (bool) $a->shadow ? 0 : ShadowService::voidExam($a);
+        } else {
+            $a->forceFill(['shadow' => $on])->save();
+        }
+        if ($oe->status === 'ended') {
+            $this->storeFinal($oe);
+        }
+
+        return $out;
     }
 
     // ── زمان‌بندی ─────────────────────────────────────────────────────────
@@ -555,7 +588,7 @@ class OnlineExamService
             $oe->loadMissing('exam.questions');
             $prompt = (string) ($oe->exam?->questions->values()[$hard['i']]->prompt ?? '');
         }
-        $final = ['rank' => $rank->all(), 'wait' => $wait,
+        $final = ['rank' => $rank->where('sh', false)->values()->all(), 'shadow' => $rank->where('sh', true)->values()->all(), 'wait' => $wait,
             'hardest' => $hard ? ['prompt' => mb_substr($prompt, 0, 120), 'pct' => $hard['pct']] : null];
         $this->mergeSettings($oe, ['final' => $final]);
 
@@ -744,7 +777,7 @@ class OnlineExamService
                 'pos' => $pos, 'done' => $a->status !== 'in_progress' || ($pos !== null && $pos >= $n),
                 'away' => (int) ($pr['away'] ?? ($oe->opt('away')[$a->student_id] ?? 0)),
                 'score' => $a->status !== 'in_progress' ? (int) $a->score : null, 'max' => (int) $a->max_score,
-                'sec' => (int) $a->duration_sec];
+                'sec' => (int) $a->duration_sec, 'shadow' => ShadowService::is($a)];
         })->sortBy([['correct', 'desc'], ['name', 'asc']])->values();
 
         $out = ['rows' => $rows];
@@ -768,6 +801,12 @@ class OnlineExamService
     {
         $f = $this->final($oe);
         $rank = collect($f['rank'] ?? []);
+        // «👻»: برای خودش، جدول طوری چیده می‌شود که انگار او هم شمرده شده (بقیه او را نمی‌بینند)
+        $mine = collect($f['shadow'] ?? [])->first(fn ($r) => (int) $r['id'] === (int) $user->id);
+        if ($mine) {
+            $rank = $rank->push($mine)->sortBy([['score', 'desc'], ['sec', 'asc']])->values();
+        }
+        $rank = $rank->map(fn ($r) => collect($r)->except('sh')->all());
         $at = $rank->search(fn ($r) => (int) $r['id'] === (int) $user->id);
         if ($at === false) {
             // هنوز تصحیح نشده؟ («⏳ در حالِ تصحیح…»)؛ اگر اصلاً شرکت نکرده null
@@ -791,7 +830,7 @@ class OnlineExamService
             ->where('online_exam_id', $oe->id)->whereNotIn('status', ['in_progress', 'grading'])->get()
             ->map(fn ($a) => ['id' => (int) $a->student_id, 'name' => $a->student?->name ?? '—', 'score' => (int) $a->score,
                 'max' => (int) $a->max_score, 'pending' => $a->status === 'needs_review', 'sec' => (int) $a->duration_sec,
-                'correct' => (int) $a->correct_n])
+                'correct' => (int) $a->correct_n, 'sh' => ShadowService::is($a)])
             ->sortBy([['score', 'desc'], ['sec', 'asc']])->values();
     }
 
@@ -807,6 +846,7 @@ class OnlineExamService
             'avg' => $rank->isEmpty() ? 0 : (int) round(100 * $rank->avg('score') / $max),
             'top' => $rank->take(3)->values()->all(),
             'hardest' => $f['hardest'] ?? null,
+            'shadow' => collect($f['shadow'] ?? [])->map(fn ($r) => ['name' => $r['name'], 'score' => $r['score'], 'max' => $r['max']])->values()->all(),
             'report' => route('teacher.smart.report', $oe->smart_exam_id),
         ];
     }
@@ -822,6 +862,6 @@ class OnlineExamService
             ->map(fn ($oe) => ['id' => $oe->id, 'title' => $oe->opt('title', $oe->exam?->title), 'mode' => $oe->mode,
                 'report' => route('teacher.smart.report', $oe->smart_exam_id),
                 'rows' => $this->ranking($oe)->map(fn ($r) => ['name' => $r['name'], 'score' => $r['score'], 'max' => $r['max'],
-                    'pending' => $r['pending']])->values()])->values()->all();
+                    'pending' => $r['pending'], 'shadow' => $r['sh']])->values()])->values()->all();
     }
 }

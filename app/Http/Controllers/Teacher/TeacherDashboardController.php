@@ -158,7 +158,13 @@ class TeacherDashboardController extends Controller
 
         $list = $classroom->students()->with('theme:id,name,emoji')->withXp()->get();
         $masteryMap = app(\App\Services\MasteryService::class)->forStudents($list->pluck('id')->all());
+        // «👻 ثبت نشود»ِ روشنِ همین معلم (فقط روی صفحه‌ی معلم)
+        $marks = \App\Services\ShadowService::marksReady()
+            ? \App\Models\ShadowMark::active()->where('teacher_id', $request->user()->id)->whereIn('student_id', $list->pluck('id'))->get()->keyBy('student_id')
+            : collect();
         $students = $list->map(fn ($s) => \App\Support\StudentRecordData::row($s) + [
+            'shadow' => ($m = $marks->get($s->id)) ? ['id' => $m->id, 'kinds' => $m->kinds,
+                'until' => $m->until ? \App\Support\Jalali::format($m->until) : null] : null,
             'id'   => $s->id,
             'name' => $s->name,
             'phone' => $s->phone,
@@ -188,6 +194,7 @@ class TeacherDashboardController extends Controller
             'students'  => $students,
             'themes'    => $themes,
             'grades'    => \App\Http\Controllers\Teacher\StudentController::grades($request->user()),
+            'shadowReady' => \App\Services\ShadowService::marksReady(),
         ]);
     }
 

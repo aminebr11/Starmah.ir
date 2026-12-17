@@ -301,3 +301,18 @@
 
 .lvp-msg.lvp-weak { background: #f59e0b; color: #2b1d00; }
 .lvp-msg.lvp-missed { background: #3d7bf0; }
+
+/* «👻 ثبت نشود» — پنلِ معلم */
+.lvh-sh { position: fixed; inset-inline-end: 12px; top: 70px; z-index: 60; width: min(340px, calc(100vw - 24px)); max-height: calc(100vh - 90px); overflow: auto;
+    background: #fff; color: #24124f; border-radius: 18px; box-shadow: 0 20px 50px -10px rgba(0,0,0,.5); padding: 12px 14px; font-size: 14px; }
+.lvh-sh header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.lvh-sh header button { border: 0; background: #f1ecff; border-radius: 10px; width: 32px; height: 32px; cursor: pointer; }
+.lvh-sh p { margin: 0 0 8px; font-size: 12.5px; line-height: 1.9; color: #6a6488; }
+.lvh-sh ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lvh-sh li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; background: #f8f6ff; }
+.lvh-sh li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
+.lvh-sh li small { color: #8a83a8; }
+.lvh-sh li button { border: 1.5px solid #d9cffc; background: #fff; border-radius: 10px; padding: 4px 8px; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.lvh-sh li.on { background: #efe9ff; }
+.lvh-sh li.on button { background: #7c5cff; color: #fff; border-color: #7c5cff; }
+.lvh-sh li button:disabled { cursor: default; }

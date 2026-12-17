@@ -85,6 +85,13 @@ class SmartExamGrader
         $objOf = [];
         // مهمانِ کلاسِ آنلاینِ مستقل: فقط نمره؛ بی‌امتیاز، بی‌مرور و بی‌یادآوری (عضوِ مدرسه نیست)
         $guest = \App\Support\OnlineSpaces::of($user) !== null;
+        // «👻 ثبت نشود»: برای خودش عادی، ولی بی‌امتیاز، بی‌مرور و بی‌یادآوری (مثلِ مهمان)
+        if (! $attempt->online_exam_id) {
+            // علامتی که بعد از شروعِ آزمون گذاشته شده هم حساب شود (آزمونِ کلاسی را معلم زنده کنترل می‌کند)
+            ShadowService::stamp($attempt, (int) $exam->teacher_id, 'exam');
+        }
+        $shadow = ShadowService::is($attempt);
+        $guest = $guest || $shadow;
         rescue(function () use ($questions, $graded, $exam, $user, $attempt, &$objOf, $guest) {
             if ($guest || ! LearningService::bankReady()) {
                 return;
@@ -149,6 +156,6 @@ class SmartExamGrader
         }
 
         return ['auto' => $auto, 'autoMax' => $autoMax, 'score' => $score, 'xp' => $xp, 'hasDesc' => $hasDesc,
-            'alreadyRewarded' => $alreadyRewarded, 'remedial' => $remedial];
+            'alreadyRewarded' => $alreadyRewarded, 'remedial' => $remedial, 'shadow' => $shadow];
     }
 }

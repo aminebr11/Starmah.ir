@@ -309,6 +309,11 @@ Route::middleware(['auth', 'role:teacher'])->prefix('teacher')->name('teacher.')
     Route::get('/birthdays', [\App\Http\Controllers\Teacher\BirthdayController::class, 'index'])->name('birthdays');
     Route::post('/birthdays/{user}', [\App\Http\Controllers\Teacher\BirthdayController::class, 'send'])->name('birthdays.send');
     Route::post('/students/{user}/team', [TeacherDashboardController::class, 'setTeam'])->name('students.team');
+    // «👻 ثبت نشود» (وقتی والد به‌جای دانش‌آموز جواب می‌دهد)
+    Route::post('/shadow', [\App\Http\Controllers\Teacher\ShadowController::class, 'store'])->name('shadow.store');
+    Route::delete('/shadow/{mark}', [\App\Http\Controllers\Teacher\ShadowController::class, 'end'])->name('shadow.end');
+    Route::post('/shadow/exam/{attempt}', [\App\Http\Controllers\Teacher\ShadowController::class, 'voidExam'])->name('shadow.exam');
+    Route::post('/shadow/game/{attempt}', [\App\Http\Controllers\Teacher\ShadowController::class, 'voidGame'])->name('shadow.game');
     Route::post('/students', [\App\Http\Controllers\Teacher\StudentController::class, 'store'])->name('students.store');
     // «امتیازدهیِ گروهی» و «امتیازِ تیم‌ها» در «مرکزِ امتیاز» ادغام شدند
     Route::get('/activities', fn () => redirect('/teacher/points?tab=activities'))->name('activities');
@@ -419,6 +424,7 @@ Route::middleware(['auth', 'role:teacher'])->prefix('teacher')->name('teacher.')
     Route::get('/live/{contest}/results', [\App\Http\Controllers\Teacher\LiveContestController::class, 'results'])->name('live.results');
     Route::get('/live/{contest}/state', [\App\Http\Controllers\Teacher\LiveContestController::class, 'state'])->middleware('throttle:200,1')->name('live.state');
     Route::post('/live/{contest}/go', [\App\Http\Controllers\Teacher\LiveContestController::class, 'go'])->name('live.go');
+    Route::post('/live/{contest}/shadow', [\App\Http\Controllers\Teacher\LiveContestController::class, 'shadow'])->name('live.shadow');
     Route::put('/live/{contest}', [\App\Http\Controllers\Teacher\LiveContestController::class, 'update'])->name('live.update');
     Route::delete('/live/{contest}', [\App\Http\Controllers\Teacher\LiveContestController::class, 'destroy'])->name('live.destroy');
     Route::get('/audio', [\App\Http\Controllers\Teacher\AudioTaskController::class, 'index'])->name('audio');

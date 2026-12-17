@@ -72,6 +72,23 @@ export default function LiveHost({ contest }) {
         } catch { setErr('فرمان نرسید؛ دوباره بزنید.'); } finally { busy.current = false; }
     };
 
+    // «👻 ثبت نشود»: پنلِ پنهان (روی تخته باز نمی‌ماند) برای بازیکنی که والدش به‌جایش بازی می‌کند
+    const [shOpen, setShOpen] = useState(false);
+    const [shBusy, setShBusy] = useState(null);
+    const shadow = async (r) => {
+        const ended = now.current?.phase === 'end';
+        if (r.shadow && ended) return;
+        const msg = r.shadow ? `امتیازِ «${r.name}» دوباره ثبت شود؟`
+            : ended ? `نتیجه‌ی «${r.name}» باطل شود؟\nامتیازش پس گرفته می‌شود و از جدول بیرون می‌رود. این کار برگشت ندارد.`
+                : `👻 «${r.name}» ادامه می‌دهد ولی امتیاز و رتبه‌اش ثبت نشود؟\n(روی گوشیِ خودش چیزی عوض نمی‌شود؛ در جدولِ تخته دیده نمی‌شود.)`;
+        if (!window.confirm(msg)) return;
+        setShBusy(r.id);
+        try {
+            await axios.post(route('teacher.live.shadow', contest.id), { student_id: r.id, on: !r.shadow }, { timeout: 10000 });
+            await load();
+        } catch (e) { setErr(e?.response?.data?.message || 'انجام نشد؛ دوباره بزنید.'); } finally { setShBusy(null); }
+    };
+
     const playMusic = useCallback(() => {
         const a = music.current;
         if (!a || muted) return;
@@ -167,7 +184,26 @@ export default function LiveHost({ contest }) {
                 )}
                 <button type="button" className="lvh-pill" onClick={() => setSound(!sound)} title="صدای تیک‌تاک و جشن">{sound ? '🔔' : '🔕'}</button>
                 <button type="button" className="lvh-pill" onClick={full}>⛶ تمام‌صفحه</button>
+                {s?.roster && <button type="button" className="lvh-pill" onClick={() => setShOpen(!shOpen)} title="ثبت نشود (فقط معلم)">👻</button>}
             </header>
+            {shOpen && s?.roster && (
+                <aside className="lvh-sh">
+                    <header><b>👻 ثبت نشود</b><button type="button" onClick={() => setShOpen(false)} aria-label="بستن">✕</button></header>
+                    <p>{s.phase === 'end' ? 'باطل‌کردنِ نتیجه: امتیازش پس گرفته می‌شود و از جدول بیرون می‌رود.'
+                        : 'بازیکن ادامه می‌دهد ولی امتیاز و رتبه‌اش ثبت نمی‌شود و در جدولِ تخته نمی‌آید.'}</p>
+                    <ul>
+                        {s.roster.map((r) => (
+                            <li key={r.id} className={r.shadow ? 'on' : ''}>
+                                <span>{r.name}</span><small>{fa(r.score)}</small>
+                                <button type="button" disabled={shBusy === r.id || (r.shadow && s.phase === 'end')} onClick={() => shadow(r)}>
+                                    {r.shadow ? (s.phase === 'end' ? '👻 ثبت نشد' : '👻 برگردان') : s.phase === 'end' ? '🚫 باطل' : '👻 ثبت نشود'}
+                                </button>
+                            </li>
+                        ))}
+                        {!s.roster.length && <li><span>هنوز کسی وارد نشده است.</span></li>}
+                    </ul>
+                </aside>
+            )}
             {err && <div className="lvh-err">{err}</div>}
             {contest.music && <audio ref={music} src={contest.music.url} loop preload="auto" playsInline autoPlay={!muted} onPlay={() => setBlocked(false)} />}
 

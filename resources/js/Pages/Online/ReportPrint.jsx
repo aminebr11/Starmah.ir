@@ -94,7 +94,7 @@ export default function ReportPrint({ r, back }) {
                         <div key={x.id} className="rp-scroll">
                             <b>{x.title}</b>
                             <table className="rp-t"><thead><tr><th>#</th><th>نام</th><th>نمره</th></tr></thead>
-                                <tbody>{x.rows.map((y, i) => <tr key={i}><td>{fa(i + 1)}</td><td className="nm">{y.name}</td><td>{fa(y.score)} از {fa(y.max)}</td></tr>)}</tbody></table>
+                                <tbody>{x.rows.map((y, i) => <tr key={i}><td>{fa(i + 1)}</td><td className="nm">{y.name}</td><td>{fa(y.score)} از {fa(y.max)}{y.shadow ? ' 👻 ثبت نشد' : ''}</td></tr>)}</tbody></table>
                         </div>
                     ))}
                 </section>

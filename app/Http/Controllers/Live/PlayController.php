@@ -82,7 +82,7 @@ class PlayController extends Controller
         $q = $contest->current;
         $question = $contest->live() ? ($contest->questions[$q] ?? null) : null;
         $mine = $question ? LiveContestAnswer::where('live_contest_id', $contest->id)->where('student_id', $user->id)->where('q_index', $q)->first() : null;
-        $ranking = $player && in_array($contest->phase, ['reveal', 'end'], true) ? $contest->ranking() : null;
+        $ranking = $player && in_array($contest->phase, ['reveal', 'end'], true) ? $contest->ranking($user->id) : null;
         $row = $ranking?->firstWhere('id', $user->id);
         $above = $row && $row['rank'] > 1 ? $ranking[$row['rank'] - 2] : null;
         $online = $contest->live() ? LiveContestPlayer::where('live_contest_id', $contest->id)->where('last_seen_at', '>=', now()->subSeconds(20))->count() : null;
@@ -108,7 +108,7 @@ class PlayController extends Controller
             'online' => $online,
             'players' => $contest->phase === 'lobby' || $contest->phase === 'end' ? $contest->players()->count() : null,
             'names' => $contest->phase === 'lobby' ? $contest->players()->with('student:id,name')->latest('id')->limit(24)->get()->map(fn ($p) => $p->student?->name)->filter()->values() : null,
-            'podium' => $contest->phase === 'end' ? $ranking?->take(3)->values() ?? $contest->ranking()->take(3)->values() : null,
+            'podium' => $contest->phase === 'end' ? $ranking?->take(3)->values() ?? $contest->ranking($user->id)->take(3)->values() : null,
             'summary' => $contest->phase === 'end' && $row ? $contest->summaryFor($user->id, $row['rank']) : null,
         ]);
     }

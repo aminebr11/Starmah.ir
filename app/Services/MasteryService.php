@@ -234,6 +234,7 @@ class MasteryService
                 ->join('smart_exams as e', 'e.id', '=', 't.smart_exam_id')
                 ->leftJoin('smart_exam_questions as q', 'q.id', '=', 'a.question_id')
                 ->whereIn('t.student_id', $ids)
+                ->when(\App\Services\ShadowService::ready('smart_exam_attempts'), fn ($q) => $q->where('t.shadow', false))
                 ->select('t.student_id', 'e.subject', 'e.topic as etopic', 'e.chapter as echapter', 'e.chapter_id as echapter_id', 'q.topic', 'q.difficulty', 'q.points', 'a.correct', 'a.awarded', 'a.created_at', 't.finished_at')
                 ->when(\App\Support\DbSchema::hasColumn('smart_exam_questions', 'chapter_id'), fn ($q) => $q->addSelect('q.chapter_id'))
                 ->orderBy('a.id')->get()
@@ -247,7 +248,8 @@ class MasteryService
 
         // ۲) بازیِ آموزشی — پاسخِ هر سؤال در progress ذخیره است
         $attempts = DB::table('edu_game_attempts as a')->join('edu_games as g', 'g.id', '=', 'a.edu_game_id')
-            ->whereIn('a.student_id', $ids)->select('a.student_id', 'a.edu_game_id', 'a.progress', 'a.score', 'a.max_score', 'a.completed_at', 'a.updated_at', 'g.subject', 'g.topic', 'g.difficulty', 'g.chapter_id as gchapter_id', 'g.chapter as gchapter')->get();
+            ->whereIn('a.student_id', $ids)->when(\App\Services\ShadowService::ready('edu_game_attempts'), fn ($q) => $q->where('a.shadow', false))
+            ->select('a.student_id', 'a.edu_game_id', 'a.progress', 'a.score', 'a.max_score', 'a.completed_at', 'a.updated_at', 'g.subject', 'g.topic', 'g.difficulty', 'g.chapter_id as gchapter_id', 'g.chapter as gchapter')->get();
         $qCols = ['edu_game_id', 'topic', 'difficulty'];
         if (\App\Support\DbSchema::hasColumn('edu_game_questions', 'chapter_id')) $qCols[] = 'chapter_id';
         $qs = DB::table('edu_game_questions')->whereIn('edu_game_id', $attempts->pluck('edu_game_id')->unique())

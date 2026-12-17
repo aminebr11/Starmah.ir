@@ -93,7 +93,8 @@ class SmartExamController extends Controller
     /** داده‌ی خامِ کارنامه‌ی هوشمند — قابلِ استفاده در صفحه‌ی کارنامه‌ی یکپارچه. */
     public function performanceData(\App\Models\User $user, bool $withAi = true): array
     {
-        $attemptIds = SmartExamAttempt::where('student_id', $user->id)->where('status', '!=', 'in_progress')->pluck('id');
+        $attemptIds = SmartExamAttempt::where('student_id', $user->id)->where('status', '!=', 'in_progress')
+            ->when(\App\Services\ShadowService::ready('smart_exam_attempts'), fn ($q) => $q->where('shadow', false))->pluck('id');
 
         $rows = SmartExamAnswer::whereIn('attempt_id', $attemptIds)
             ->join('smart_exam_questions as q', 'q.id', '=', 'smart_exam_answers.question_id')
@@ -324,7 +325,7 @@ class SmartExamController extends Controller
 
         $msg = $hasDesc
             ? 'پاسخ‌هایت ثبت شد؛ بخشِ تشریحی توسط معلم بررسی می‌شود.'
-            : "آزمون تمام شد — نتیجه: {$auto} از {$autoMax}" . ($alreadyRewarded ? ' (XP قبلاً محاسبه شده)' : " (+{$xp} امتیاز)");
+            : "آزمون تمام شد — نتیجه: {$auto} از {$autoMax}" . (! empty($r['shadow']) ? '' : ($alreadyRewarded ? ' (XP قبلاً محاسبه شده)' : " (+{$xp} امتیاز)"));
         if ($remedial > 0) {
             $msg .= ' — 🔁 برای ' . \App\Support\Jalali::fa((string) $remedial) . ' اشتباه، مرور ساخته شد (منوی «مرورِ اشتباه‌های من»)';
         }

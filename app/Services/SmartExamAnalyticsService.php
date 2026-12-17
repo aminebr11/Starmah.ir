@@ -14,11 +14,15 @@ class SmartExamAnalyticsService
     {
         $exam->loadMissing('questions');
         $attempts = $exam->attempts()->with('student:id,name')->get();
-        $completed = $attempts->where('status', 'completed');
+        // «👻 ثبت نشود»: در جدول با برچسب می‌آید ولی در میانگین‌ها و آمارِ سؤال‌ها حساب نمی‌شود
+        $isShadow = fn ($a) => ShadowService::is($a);
+        $real = $attempts->reject($isShadow);
+        $completed = $real->where('status', 'completed');
 
-        $rows = $attempts->groupBy('student_id')->map(function ($g, $sid) {
-            $best = $g->sortByDesc('score')->first();
+        $rows = $attempts->groupBy('student_id')->map(function ($g, $sid) use ($isShadow) {
+            $best = $g->reject($isShadow)->sortByDesc('score')->first() ?? $g->sortByDesc('score')->first();
             return [
+                'attempt_id' => $best->id, 'shadow' => $isShadow($best),
                 'student_id' => $sid,
                 'name' => $best->student?->name,
                 'attempts' => $g->count(),
@@ -31,7 +35,7 @@ class SmartExamAnalyticsService
 
         // نگاشتِ تلاش→دانش‌آموز (برای نامِ کسانی که غلط زدند + جدولِ سؤال‌به‌سؤالِ هر دانش‌آموز)
         $attemptStudent = $attempts->pluck('student.name', 'id');
-        $allAnswers = \App\Models\SmartExamAnswer::whereIn('attempt_id', $attempts->pluck('id'))->get();
+        $allAnswers = \App\Models\SmartExamAnswer::whereIn('attempt_id', $real->pluck('id'))->get();
 
         // درصد پاسخ صحیح هر سؤال + نامِ اشتباه‌کنندگان + سؤال‌های دشوار
         $perQuestion = [];
@@ -51,7 +55,7 @@ class SmartExamAnalyticsService
         }
 
         // پاسخِ هر دانش‌آموز به هر سؤال (بهترین تلاش)
-        $bestAttemptIds = $attempts->groupBy('student_id')->map(fn ($g) => $g->sortByDesc('score')->first()->id);
+        $bestAttemptIds = $real->groupBy('student_id')->map(fn ($g) => $g->sortByDesc('score')->first()->id);
         $studentAnswers = $bestAttemptIds->map(function ($aid, $sid) use ($attemptStudent, $allAnswers, $exam) {
             $byIdx = $allAnswers->where('attempt_id', $aid)->keyBy('q_index');
             return [
@@ -70,11 +74,12 @@ class SmartExamAnalyticsService
             ->groupBy('topic')->map(fn ($g, $t) => ['topic' => $t, 'pct' => (int) round($g->avg('pct'))])
             ->filter(fn ($x) => $x['pct'] < 60)->sortBy('pct')->values();
 
-        $percents = $rows->pluck('percent');
+        $percents = $rows->where('shadow', false)->pluck('percent');
         return [
             'summary' => [
                 'targeted' => $this->targetCount($exam),
-                'started' => $rows->count(),
+                'started' => $rows->where('shadow', false)->count(),
+                'shadow' => $rows->where('shadow', true)->count(),
                 'completed' => $completed->groupBy('student_id')->count(),
                 'avg' => $percents->count() ? (int) round($percents->avg()) : 0,
                 'pass' => $percents->count() ? (int) round($percents->filter(fn ($p) => $p >= 50)->count() / $percents->count() * 100) : 0,

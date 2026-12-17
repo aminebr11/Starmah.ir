@@ -56,12 +56,14 @@ class CrossSubjectService
 
         // آزمون هوشمند
         SmartExamAttempt::whereIn('student_id', $studentIds)
+            ->when(\App\Services\ShadowService::ready('smart_exam_attempts'), fn ($q) => $q->where('shadow', false))
             ->where('status', 'completed')->where('max_score', '>', 0)
             ->with('exam:id,subject')->get()
             ->each(fn ($a) => $add(optional($a->exam)->subject, 'smart', (int) round($a->score / max(1, $a->max_score) * 100)));
 
         // بازی
         EduGameAttempt::whereIn('student_id', $studentIds)
+            ->when(\App\Services\ShadowService::ready('edu_game_attempts'), fn ($q) => $q->where('shadow', false))
             ->where('status', 'completed')->where('max_score', '>', 0)
             ->with('game:id,subject')->get()
             ->each(fn ($a) => $add(optional($a->game)->subject, 'game', (int) round($a->score / max(1, $a->max_score) * 100)));

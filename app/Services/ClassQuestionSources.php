@@ -141,6 +141,7 @@ class ClassQuestionSources
                 ->join('smart_exam_attempts as a', 'a.id', '=', 'smart_exam_answers.attempt_id')
                 ->join('smart_exams as e', 'e.id', '=', 'a.smart_exam_id')
                 ->where('e.teacher_id', $teacher->id)->whereIn('a.student_id', $students)->where('a.finished_at', '>=', $since)
+                ->when(\App\Services\ShadowService::ready('smart_exam_attempts'), fn ($q) => $q->where('a.shadow', false))
                 ->select('smart_exam_answers.question_id', 'smart_exam_answers.value', 'a.student_id', 'e.title', 'a.finished_at')->limit(5000)->get()
                 // بی‌جواب (وقت تمام شد / رد شد) اشتباه حساب نشود
                 ->filter(fn ($r) => trim((string) ((is_array($r->value) ? $r->value : (array) json_decode((string) $r->value, true))['value'] ?? '')) !== '')
@@ -153,6 +154,7 @@ class ClassQuestionSources
         }
         if (in_array('game', $kinds, true)) {
             EduGameAttempt::with('game.questions')->whereIn('student_id', $students)->where('updated_at', '>=', $since)
+                ->when(\App\Services\ShadowService::ready('edu_game_attempts'), fn ($q) => $q->where('shadow', false))
                 ->whereHas('game', fn ($g) => $g->where('teacher_id', $teacher->id))->limit(2000)->get()
                 ->each(function ($att) use ($add) {
                     $detail = (array) (($att->progress ?? [])['answers'] ?? []);

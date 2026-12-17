@@ -700,7 +700,7 @@ export function ReportModal({ url, onClose, tab: tab0 = 'att' }) {
                                     {x.report && <a href={x.report} target="_blank" rel="noreferrer">📊 گزارشِ کامل</a>}</div>
                                 <table className="oc-rep">
                                     <thead><tr><th>#</th><th>نام</th><th>نمره</th></tr></thead>
-                                    <tbody>{x.rows.map((r, i) => <tr key={i}><td>{fa(i + 1)}</td><td>{r.name}</td><td>{fa(r.score)} از {fa(r.max)}{r.pending ? ' ✍️' : ''}</td></tr>)}</tbody>
+                                    <tbody>{x.rows.map((r, i) => <tr key={i}><td>{fa(i + 1)}</td><td>{r.name}</td><td>{fa(r.score)} از {fa(r.max)}{r.pending ? ' ✍️' : ''}{r.shadow ? ' 👻 ثبت نشد' : ''}</td></tr>)}</tbody>
                                 </table>
                             </div>
                         ))}

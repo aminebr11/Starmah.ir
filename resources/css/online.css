@@ -1031,6 +1031,11 @@ html.oc-kb nav.oc-bar,html.oc-kb .oc-pages,html.oc-kb .oc-announce{display:none}
 .oc-exm-t th{font-size:12px;color:var(--oc-mut);text-align:start;padding:4px 6px;border-bottom:1px solid var(--oc-line)}
 .oc-exm-t td{padding:5px 6px;border-bottom:1px solid #f3effd;font-weight:700}
 .oc-exm-t tr.off td{opacity:.55}
+.oc-exm-t tr.sh td{background:#f6f2ff;color:#6b5aa6}
+.oc-exm-sh{border:1.5px solid var(--oc-line);background:#fff;border-radius:9px;width:30px;height:26px;padding:0;cursor:pointer;font-size:14px;line-height:1;opacity:.55;filter:grayscale(1)}
+.oc-exm-sh:hover{opacity:1;filter:none}
+.oc-exm-sh.on{opacity:1;filter:none;border-color:#9a7cff;background:#efe9ff}
+.oc-exm-sh:disabled{cursor:default}
 .oc-exm-t .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#cbd5e1;margin-inline-end:6px}
 .oc-exm-t .dot.on{background:#22c55e}
 .oc-exm-t .away{background:#fee2e2;color:#b91c1c;border-radius:99px;padding:0 7px}

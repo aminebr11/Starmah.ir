@@ -255,10 +255,20 @@ class LiveContest extends Model
         });
     }
 
-    /** رتبه‌بندی (امتیاز، بعد درست‌ها) با جابه‌جاییِ رتبه نسبت به پیش از سؤالِ جاری (▲/▼). */
-    public function ranking(): Collection
+    /**
+     * رتبه‌بندی (امتیاز، بعد درست‌ها) با جابه‌جاییِ رتبه نسبت به پیش از سؤالِ جاری (▲/▼).
+     *
+     * «👻 ثبت نشود»: بازیکنِ سایه در رتبه‌بندیِ عمومی (تخته، سکو، امتیاز) نیست؛
+     * فقط در رتبه‌بندیِ خودش ($forStudent) طوری می‌آید که انگار شمرده شده. $all برای گزارشِ معلم.
+     */
+    public function ranking(?int $forStudent = null, bool $all = false): Collection
     {
-        $players = $this->players()->with('student:id,name,avatar')->orderByDesc('score')->orderByDesc('correct')->orderBy('id')->get()->values();
+        $players = $this->players()->with('student:id,name,avatar')->orderByDesc('score')->orderByDesc('correct')->orderBy('id')->get();
+        $sh = \App\Services\ShadowService::ready('live_contest_players');
+        if ($sh && ! $all) {
+            $players = $players->reject(fn ($p) => $p->shadow && (int) $p->student_id !== (int) $forStudent);
+        }
+        $players = $players->values();
         $gained = in_array($this->phase, ['reveal', 'end'], true) && $this->current >= 0
             ? $this->answers()->where('q_index', $this->current)->pluck('points', 'student_id') : collect();
         $before = $players->sortBy([fn ($a, $b) => (($b->score - ($gained[$b->student_id] ?? 0)) <=> ($a->score - ($gained[$a->student_id] ?? 0))), fn ($a, $b) => $a->id <=> $b->id])
@@ -269,7 +279,7 @@ class LiveContest extends Model
             'correct' => (int) $p->correct, 'streak' => (int) $p->streak,
             'gained' => (int) ($gained[$p->student_id] ?? 0),
             'delta' => $gained->isEmpty() ? 0 : ($before[$p->student_id] ?? $i) - $i,
-        ]);
+        ] + ($all ? ['shadow' => $sh && (bool) $p->shadow] : []));
     }
 
     /** خلاصه‌ی شخصی برای پایان: دقت، میانگینِ سرعت، بهترین زنجیره و امتیازِ کارنامه. */
@@ -320,6 +330,44 @@ class LiveContest extends Model
     public static function xpFor(int $correct, int $rank): int
     {
         return 2 + 3 * $correct + ([1 => 15, 2 => 10, 3 => 5][$rank] ?? 0);
+    }
+
+    /**
+     * «👻 ثبت نشود» برای یک بازیکن. تا مسابقه تمام نشده روشن/خاموش می‌شود؛
+     * بعد از پایان فقط «باطل» می‌شود: امتیازش پس گرفته و سابقه‌اش حذف، و رتبه‌ی بقیه در سابقه درست می‌شود.
+     *
+     * @return array{on: bool, voided?: int}
+     */
+    public function shadowPlayer(int $studentId, bool $on): array
+    {
+        abort_unless(\App\Services\ShadowService::ready('live_contest_players'), 422, 'اول به‌روزرسانیِ پایگاه‌داده (migrate) را اجرا کنید.');
+        $p = LiveContestPlayer::where('live_contest_id', $this->id)->where('student_id', $studentId)->firstOrFail();
+        if ($this->phase !== 'end') {
+            $p->forceFill(['shadow' => $on])->save();
+
+            return ['on' => $on];
+        }
+        abort_if(! $on, 422, 'نمره‌ی باطل‌شده دوباره ثبت نمی‌شود.');
+        if ($p->shadow) {
+            return ['on' => true, 'voided' => 0];
+        }
+
+        return DB::transaction(function () use ($p, $studentId) {
+            $p->forceFill(['shadow' => true])->save();
+            $xp = \App\Models\XpEntry::where('source_type', 'live_contest')->where('source_id', $this->id)->where('student_id', $studentId);
+            $removed = (int) (clone $xp)->sum('amount');
+            $xp->delete();
+            if (LiveContestResult::ready()) {
+                $round = (int) ($this->round ?: 1);
+                LiveContestResult::where('live_contest_id', $this->id)->where('round', $round)->where('student_id', $studentId)->delete();
+                $rest = LiveContestResult::where('live_contest_id', $this->id)->where('round', $round)->orderBy('rank')->get();
+                foreach ($rest->values() as $i => $r) {
+                    $r->forceFill(['rank' => $i + 1, 'players' => $rest->count()])->save();
+                }
+            }
+
+            return ['on' => true, 'voided' => $removed];
+        });
     }
 
     /** پخشِ پاسخ‌ها روی گزینه‌های یک سؤال (برای نمودار). */

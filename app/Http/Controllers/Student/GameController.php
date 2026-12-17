@@ -122,6 +122,11 @@ class GameController extends Controller
         $already = ActivityAward::where('class_activity_id', $classActivity->id)
             ->where('student_id', $user->id)->exists();
 
+        // «👻 ثبت نشود»: نتیجه را می‌بیند، ولی امتیاز و جایزه ثبت نمی‌شود
+        if (\App\Services\ShadowService::marked((int) $user->id, (int) $classActivity->teacher_id, 'game')) {
+            return back()->with('flash', "آفرین! {$correct} از {$total} درست 🎉");
+        }
+
         if (! $already && $earned > 0) {
             DB::transaction(function () use ($classActivity, $user, $earned, $game) {
                 $award = ActivityAward::create([

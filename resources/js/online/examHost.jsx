@@ -378,6 +378,24 @@ export function ExamMonitor({ ex, skew, canControl, smartlab, onControl, onNew, 
     const q = ex.q;
     const totalAns = q ? Object.values(q.counts || {}).reduce((a, b) => a + b, 0) : 0;
     const confirmEnd = () => { if (window.confirm('آزمون برای همه تمام شود؟ جواب‌های ثبت‌شده تصحیح می‌شوند.')) onControl('end'); };
+    // «👻 ثبت نشود»: صفحه‌ی دانش‌آموز عادی می‌ماند، ولی نمره/رتبه/امتیازش ثبت نمی‌شود (مثلاً وقتی والد جواب می‌دهد)
+    const shadowBtn = (r) => {
+        if (!canControl) return null;
+        const ended = ex.phase === 'end';
+        const toggle = () => {
+            if (r.shadow && ended) return;
+            const msg = r.shadow ? `نمره‌ی «${r.name}» دوباره ثبت شود؟`
+                : ended ? `نمره‌ی «${r.name}» در این آزمون باطل شود؟\nامتیازی که گرفته پس گرفته می‌شود و از رتبه‌بندی بیرون می‌رود. این کار برگشت ندارد.`
+                    : `👻 «${r.name}» ادامه می‌دهد ولی نمره، رتبه و امتیازش ثبت نشود؟\n(خودش چیزی نمی‌بیند؛ بقیه او را در رتبه‌بندی نمی‌بینند.)`;
+            if (window.confirm(msg)) onControl('shadow', { user_id: r.id, on: !r.shadow });
+        };
+        return (
+            <button type="button" className={`oc-exm-sh ${r.shadow ? 'on' : ''}`} disabled={busy === 'shadow' || (r.shadow && ended)} onClick={toggle}
+                title={r.shadow ? (ended ? 'ثبت نشد' : 'ثبت نمی‌شود — برای ثبتِ دوباره بزنید') : ended ? 'باطل‌کردنِ نمره' : '👻 ثبت نشود'}>
+                {r.shadow ? '👻' : ended ? '🚫' : '👻'}
+            </button>
+        );
+    };
 
     if (ex.phase === 'end') {
         const s = ex.summary;
@@ -397,14 +415,15 @@ export function ExamMonitor({ ex, skew, canControl, smartlab, onControl, onNew, 
                         {s.wait > 0 && <div className="oc-empty">⏳ تصحیحِ {fa(s.wait)} نفر در جریان است…</div>}
                         {s.top?.length > 0 && <ol className="oc-ex-top">{s.top.map((t, i) => <li key={i}><span>{['🥇', '🥈', '🥉'][i]}</span>{t.name}<b>{fa(t.score)}/{fa(t.max)}</b></li>)}</ol>}
                         {s.hardest && <div className="oc-exm-hard">😓 سخت‌ترین سؤال ({fa(s.hardest.pct)}٪ درست): {s.hardest.prompt}</div>}
+                        {s.shadow?.length > 0 && <div className="oc-exm-hard">👻 ثبت نشد (در رتبه‌بندی و میانگین نیست): {s.shadow.map((t) => `${t.name} (${fa(t.score)}/${fa(t.max)})`).join('، ')}</div>}
                         {smartlab && s.report && <a className="oc-btn" href={s.report} target="_blank" rel="noreferrer">📊 گزارشِ کاملِ آزمون</a>}
                     </div>
                 ) : <div className="oc-empty">در حالِ تصحیح…</div>}
                 <div className="oc-exm-tw">
                     <table className="oc-exm-t">
-                        <thead><tr><th>نام</th><th>نمره</th><th>✅</th><th title="بیرون رفتن از صفحه">👀</th></tr></thead>
+                        <thead><tr><th>نام</th><th>نمره</th><th>✅</th><th title="بیرون رفتن از صفحه">👀</th>{canControl && <th title="ثبت نشود / باطل">👻</th>}</tr></thead>
                         <tbody>{[...rows].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)).map((r) => (
-                            <tr key={r.id}><td>{r.name}</td><td>{r.score === null ? '—' : `${fa(r.score)}/${fa(r.max)}`}</td><td>{fa(r.correct)}</td><td>{r.away ? fa(r.away) : ''}</td></tr>
+                            <tr key={r.id} className={r.shadow ? 'sh' : ''}><td>{r.name}</td><td>{r.score === null ? '—' : `${fa(r.score)}/${fa(r.max)}`}</td><td>{fa(r.correct)}</td><td>{r.away ? fa(r.away) : ''}</td>{canControl && <td>{shadowBtn(r)}</td>}</tr>
                         ))}</tbody>
                     </table>
                 </div>
@@ -450,17 +469,18 @@ export function ExamMonitor({ ex, skew, canControl, smartlab, onControl, onNew, 
             )}
             <div className="oc-exm-tw">
             <table className="oc-exm-t">
-                <thead><tr><th>نام</th><th>{ex.mode === 'free' ? 'سؤال' : 'جواب'}</th><th>✅</th><th title="بیرون رفتن از صفحه">👀</th></tr></thead>
+                <thead><tr><th>نام</th><th>{ex.mode === 'free' ? 'سؤال' : 'جواب'}</th><th>✅</th><th title="بیرون رفتن از صفحه">👀</th>{canControl && <th title="ثبت نشود">👻</th>}</tr></thead>
                 <tbody>
                     {rows.map((r) => (
-                        <tr key={r.id} className={r.online ? '' : 'off'}>
+                        <tr key={r.id} className={`${r.online ? '' : 'off'} ${r.shadow ? 'sh' : ''}`}>
                             <td><i className={`dot ${r.online ? 'on' : ''}`} />{r.name}</td>
                             <td>{r.done ? '🏁' : ex.mode === 'free' ? `${fa(Math.min(ex.n, (r.pos ?? 0) + 1))}/${fa(ex.n)}` : fa(r.answered)}</td>
                             <td>{fa(r.correct)}</td>
                             <td>{r.away ? <span className="away">{fa(r.away)}</span> : ''}</td>
+                            {canControl && <td>{shadowBtn(r)}</td>}
                         </tr>
                     ))}
-                    {!rows.length && <tr><td colSpan={4} className="oc-empty">هنوز دانش‌آموزی در آزمون نیست.</td></tr>}
+                    {!rows.length && <tr><td colSpan={5} className="oc-empty">هنوز دانش‌آموزی در آزمون نیست.</td></tr>}
                 </tbody>
             </table>
             </div>
@@ -474,13 +494,15 @@ export default function ExamHost({ ex, skew, R, isHost, smartlab, ready, onChang
     const [busy, setBusy] = useState(null);
     // کارتی که معلم بسته، بی‌درنگ کنار می‌رود (منتظرِ همگام‌سازیِ بعدی نمی‌ماند)
     const [closedId, setClosedId] = useState(null);
-    const control = async (action) => {
+    const control = async (action, extra = {}) => {
         if (busy) return;
         setBusy(action);
         try {
             // اینترنتِ کند/سرورِ شلوغ: دکمه هرگز برای همیشه قفل نمی‌ماند
-            await axios.post(R('exam.control'), { action }, { timeout: 20000 });
+            const { data } = await axios.post(R('exam.control'), { action, ...extra }, { timeout: 20000 });
             if (action === 'close') setClosedId(ex?.id ?? null);
+            if (action === 'shadow') toast(data?.voided !== undefined ? `👻 نمره باطل شد${data.voided ? ` و ${fa(data.voided)} امتیاز پس گرفته شد` : ''}.`
+                : extra.on ? '👻 از این به بعد نمره‌ی او ثبت نمی‌شود؛ خودش چیزی نمی‌بیند.' : '✅ نمره‌اش دوباره ثبت می‌شود.', 'info');
         } catch (e) {
             if (action === 'close' && e?.response?.status === 404) setClosedId(ex?.id ?? null);
             // سرور کلاس را پیش از تصحیحِ باقی‌مانده آزاد می‌کند؛ پاسخِ دیررس یعنی «بسته شد، تصحیح ادامه دارد»

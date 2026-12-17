@@ -160,6 +160,7 @@ class StudentInsight
 
         return SmartExamAttempt::with('exam:id,title,subject')
             ->where('student_id', $s->id)->where('status', 'completed')->where('max_score', '>', 0)
+            ->when(\App\Services\ShadowService::ready('smart_exam_attempts'), fn ($q) => $q->where('shadow', false))
             ->latest()->limit(6)->get()
             ->map(fn ($a) => [
                 'title'   => $a->exam?->title ?? 'آزمون',

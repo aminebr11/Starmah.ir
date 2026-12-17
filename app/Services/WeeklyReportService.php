@@ -85,13 +85,20 @@ class WeeklyReportService
 
         $acts = [
             'missions' => $safe(fn () => DB::table('mission_completions')->where('student_id', $id)->whereBetween('play_date', [$from->toDateString(), $to->toDateString()])->count()),
-            'games' => $safe(fn () => DB::table('edu_game_attempts')->where('student_id', $id)->whereBetween('completed_at', $between)->count()),
-            'exams' => $safe(fn () => DB::table('smart_exam_attempts')->where('student_id', $id)->whereBetween('finished_at', $between)->count()),
+            'games' => $safe(fn () => DB::table('edu_game_attempts')->where('student_id', $id)->whereBetween('completed_at', $between)
+                ->when(\App\Services\ShadowService::ready('edu_game_attempts'), fn ($q) => $q->where('shadow', false))->count()),
+            'exams' => $safe(fn () => DB::table('smart_exam_attempts')->where('student_id', $id)->whereBetween('finished_at', $between)
+                ->when(\App\Services\ShadowService::ready('smart_exam_attempts'), fn ($q) => $q->where('shadow', false))->count()),
             'worksheets' => $safe(fn () => DB::table('worksheet_submissions')->where('student_id', $id)->whereBetween('submitted_at', $between)->count()),
             'audio' => $safe(fn () => DbSchema::hasTable('audio_submissions') ? DB::table('audio_submissions')->where('student_id', $id)->whereBetween('submitted_at', $between)->count() : 0),
             'reviews' => $safe(fn () => DbSchema::hasTable('review_completions') ? DB::table('review_completions')->where('student_id', $id)->whereBetween('play_date', [$from->toDateString(), $to->toDateString()])->count() : 0),
-            'contests' => $safe(fn () => DbSchema::hasTable('live_contest_players') ? DB::table('live_contest_players')->where('student_id', $id)->whereBetween('created_at', $between)->count() : 0),
+            'contests' => $safe(fn () => DbSchema::hasTable('live_contest_players') ? DB::table('live_contest_players')->where('student_id', $id)->whereBetween('created_at', $between)
+                ->when(\App\Services\ShadowService::ready('live_contest_players'), fn ($q) => $q->where('shadow', false))->count() : 0),
         ];
+        // «👻 ثبت نشود»: والد فقط می‌بیند که در انتظارِ آزمونِ جبرانی است (بی‌نمره و بی‌دلیل)
+        $makeup = (int) $safe(fn () => (\App\Services\ShadowService::ready('smart_exam_attempts') ? DB::table('smart_exam_attempts')->where('student_id', $id)->where('shadow', true)->whereBetween('finished_at', $between)->count() : 0)
+            + (\App\Services\ShadowService::ready('edu_game_attempts') ? DB::table('edu_game_attempts')->where('student_id', $id)->where('shadow', true)->whereBetween('completed_at', $between)->count() : 0)
+            + (\App\Services\ShadowService::ready('live_contest_players') ? DB::table('live_contest_players')->where('student_id', $id)->where('shadow', true)->whereBetween('created_at', $between)->count() : 0));
 
         $answers = $safe(fn () => DbSchema::hasTable('practice_answers') ? DB::table('practice_answers')->where('practice_answers.student_id', $id)
             ->whereBetween('practice_answers.created_at', $between)
@@ -128,6 +135,7 @@ class WeeklyReportService
             'attendance' => $att, 'grades' => $grades,
             'discipline' => ['pos' => (int) ($disc->pos ?? 0), 'neg' => (int) ($disc->neg ?? 0)],
             'minutes' => $minutes,
+            'makeup' => $makeup,
         ];
     }
 
@@ -152,6 +160,7 @@ class WeeklyReportService
         if ($abs) $out[] = '📅 ' . $fa($abs) . ' روز غیبت داشت.';
         elseif (array_sum($d['attendance'])) $out[] = '📅 حضورِ کامل در کلاس 👌';
         if ($d['discipline']['pos']) $out[] = '🌟 ' . $fa($d['discipline']['pos']) . ' بار تشویق شد.';
+        if (! empty($d['makeup'])) $out[] = '⏳ ' . $fa($d['makeup']) . ' فعالیت در انتظارِ آزمونِ جبرانی است.';
 
         return $out;
     }

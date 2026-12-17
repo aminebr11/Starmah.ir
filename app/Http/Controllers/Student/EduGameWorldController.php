@@ -190,6 +190,13 @@ class EduGameWorldController extends Controller
             ['max_score' => $max]
         );
         $firstCompletion = $att->status !== 'completed';
+        // «👻 ثبت نشود»: نتیجه برای خودش عادی، ولی بی‌امتیاز، بی‌مرور و بی‌یادآوری
+        if ($firstCompletion) {
+            // علامتی که بعد از شروعِ بازی گذاشته شده هم حساب شود
+            \App\Services\ShadowService::stamp($att, (int) $eduGame->teacher_id, 'game');
+        }
+        $shadow = \App\Services\ShadowService::is($att);
+        $record = $firstCompletion && ! $shadow;
         $bestScore = max((int) $att->score, $score); // تلاشِ تازه هنوز score ندارد (null) — max(null, 0) خودش null می‌شد
 
         $att->update([
@@ -202,7 +209,7 @@ class EduGameWorldController extends Controller
 
         // زمان‌بندیِ مرورِ فاصله‌دار — فقط بارِ اول (بازی پاسخ‌ها را به مرورگر می‌فرستد، تکرار شاهدِ واقعی نیست)
         $objOf = [];
-        if ($firstCompletion) {
+        if ($record) {
             rescue(function () use ($eduGame, $detail, $user, $att, &$objOf) {
                 if (! \App\Services\LearningService::bankReady()) {
                     return;
@@ -223,7 +230,7 @@ class EduGameWorldController extends Controller
 
         // XP فقط بار اولِ تکمیل (idempotent با منبعِ Attempt)
         $gotXp = 0;
-        if ($firstCompletion && $bestScore > 0) {
+        if ($record && $bestScore > 0) {
             // قاعده‌ی امتیازِ مدرسه (ضریب یا خاموش)
             $gotXp = (int) $game->awardRule('edu_game', $user, $bestScore, '🎮 بازی — ' . $eduGame->title,
                 $eduGame->teacher, EduGameAttempt::class, $att->id)?->amount;
@@ -231,7 +238,7 @@ class EduGameWorldController extends Controller
 
         // یادآوریِ جبرانی برای سؤال‌هایی که اشتباه زده (فقط بارِ اول که امتیاز داده می‌شود)
         $remedial = 0;
-        if ($firstCompletion) {
+        if ($record) {
             $remedial = (int) rescue(function () use ($eduGame, $detail, $objOf, $user, $att) {
                 $items = [];
                 foreach ($eduGame->questions->values() as $i => $q) {
@@ -252,6 +259,10 @@ class EduGameWorldController extends Controller
         $total = $eduGame->questions->count();
         $reviewNote = $remedial ? ' — 🔁 برای ' . $fa($remedial) . ' اشتباه، مرور ساخته شد (منوی «مرورِ اشتباه‌های من»)' : '';
         $head = $correctCount === 0 ? 'این بار پاسخِ درستی نبود 💪' : ($total && $correctCount / $total >= 0.5 ? 'آفرین!' : 'خوب بود!');
+
+        if ($shadow) {
+            return back()->with('flash', "{$head} {$fa($correctCount)} از {$fa($total)} درست");
+        }
 
         return back()->with('flash', $firstCompletion
             ? "{$head} {$fa($correctCount)} از {$fa($total)} درست — " . ($gotXp > 0 ? '+' . $fa($gotXp) . ' امتیاز' . ($correctCount / max(1, $total) >= 0.5 ? ' 🎉' : '') : 'امتیازی نگرفتی') . $reviewNote

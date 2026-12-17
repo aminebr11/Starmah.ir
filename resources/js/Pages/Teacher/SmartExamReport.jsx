@@ -7,6 +7,13 @@ import { useRestart, RestartBar } from '@/Components/RestartTools';
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const mins = (s) => s >= 60 ? `${fa(Math.floor(s / 60))}د` : `${fa(s)}ث`;
 
+/** «👻 ثبت نشود»: باطل‌کردنِ نتیجه‌ی یک دانش‌آموز (مثلاً وقتی والد به‌جایش جواب داده). */
+const voidOne = (routeName, r) => {
+    if (!r.attempt_id || r.shadow) return;
+    if (!window.confirm(`نتیجه‌ی «${r.name}» باطل شود؟\nامتیازش پس گرفته می‌شود و در میانگین و رتبه حساب نمی‌شود. خودِ دانش‌آموز و والد نمره را نمی‌بینند؛ در گزارشِ هفتگیِ والد «در انتظارِ آزمونِ جبرانی» می‌آید.`)) return;
+    router.post(route(routeName, r.attempt_id), {}, { preserveScroll: true });
+};
+
 export default function SmartExamReport() {
     const { exam = {}, summary = {}, rows = [], perQuestion = [], studentAnswers = [], hard = [], weakTopics = [], buckets = {}, printedAt, gamesEnabled } = usePage().props;
     const maxB = Math.max(1, ...Object.values(buckets));
@@ -27,6 +34,7 @@ export default function SmartExamReport() {
                     </div>
                     <div className="smart-kpis" style={{ marginTop: 14 }}>
                         <div className="smart-kpi" style={{ background: 'linear-gradient(135deg,#3d7bf0,#2555c0)' }}><b>{fa(summary.started)}/{fa(summary.targeted || summary.started)}</b><span>شرکت‌کننده</span></div>
+                        {summary.shadow > 0 && <div className="smart-kpi" style={{ background: 'linear-gradient(135deg,#8b6cf0,#5b34c9)' }}><b>{fa(summary.shadow)}</b><span>👻 ثبت‌نشده</span></div>}
                         <div className="smart-kpi" style={{ background: 'linear-gradient(135deg,#2bb673,#1a8a52)' }}><b>{fa(summary.completed)}</b><span>تکمیل‌شده</span></div>
                         <div className="smart-kpi" style={{ background: 'linear-gradient(135deg,#6d28d9,#4c1d95)' }}><b>{fa(summary.avg)}٪</b><span>میانگین</span></div>
                         <div className="smart-kpi" style={{ background: 'linear-gradient(135deg,#0ea5b7,#0a7d8a)' }}><b>{fa(summary.pass)}٪</b><span>قبولی</span></div>
@@ -127,12 +135,13 @@ function ReleaseTable({ rows, exam }) {
                         {rs.sorted.map((r, i) => (
                             <tr key={i}>
                                 <td><input type="checkbox" checked={sel.includes(r.student_id)} onChange={() => toggle(r.student_id)} /></td>
-                                <td>{fa(i + 1)}</td><td style={{ fontWeight: 700 }}>{r.name}</td>
+                                <td>{fa(i + 1)}</td><td style={{ fontWeight: 700 }}>{r.name}{r.shadow && <span title="ثبت نشد: در میانگین، رتبه و امتیاز حساب نمی‌شود" style={{ marginInlineStart: 6, fontSize: 11.5, fontWeight: 800, background: '#efe9ff', color: '#5b34c9', borderRadius: 99, padding: '1px 7px' }}>👻 ثبت نشد</span>}</td>
                                 <td>{fa(r.score)}/{fa(r.max)}</td>
                                 <td><span className={`tag ${r.percent >= 50 ? 'tag-ok' : 'tag-warn'}`}>{fa(r.percent)}٪</span></td>
                                 <td>{fa(r.attempts)}</td><td>{mins(r.duration || 0)}</td>
                                 <td>{r.status === 'completed' ? '✅' : r.status === 'needs_review' ? '📝 بررسی' : '⏳'}</td>
-                                <td><button type="button" onClick={() => restart.restart([r.student_id], `«${r.name}»`)} disabled={busy} className="rs-one">🔁 دوباره</button></td>
+                                <td style={{ whiteSpace: 'nowrap' }}><button type="button" onClick={() => restart.restart([r.student_id], `«${r.name}»`)} disabled={busy} className="rs-one">🔁 دوباره</button>
+                                    {!r.shadow && r.status !== 'in_progress' && <button type="button" onClick={() => voidOne('teacher.shadow.exam', r)} className="rs-one" title="👻 باطل: نمره ثبت نشود (مثلاً وقتی والد به‌جای دانش‌آموز جواب داده)" style={{ marginInlineStart: 4 }}>🚫 باطل</button>}</td>
                             </tr>
                         ))}
                     </tbody>
