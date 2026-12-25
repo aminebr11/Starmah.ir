@@ -1,4 +1,5 @@
 import { usePage, useForm, router, Link } from '@inertiajs/react';
+import { onlyDigits } from '@/lib/digits';
 import MasteryPanel from '@/Components/MasteryPanel';
 import { useState, useEffect } from 'react';
 import ThemedDash from '@/Layouts/ThemedDash';
@@ -37,7 +38,7 @@ function LockScreen({ hasPin }) {
                 </p>
                 {hasPin ? (
                     <form onSubmit={submit} style={{ marginTop: 14 }}>
-                        <input value={data.pin} onChange={(e) => setData('pin', e.target.value.replace(/\D/g, '').slice(0, 8))}
+                        <input value={data.pin} onChange={(e) => setData('pin', onlyDigits(e.target.value, 8))}
                             dir="ltr" inputMode="numeric" placeholder="• • • • •" autoFocus
                             style={{ width: 190, textAlign: 'center', fontSize: 24, letterSpacing: 8, fontWeight: 900, padding: '10px 12px', borderRadius: 14, border: '2px solid rgba(255,255,255,.25)', background: 'rgba(0,0,0,.25)', color: '#fff', fontFamily: 'inherit' }} />
                         {errors.pin && <div style={{ color: '#ffb3b3', fontSize: 12.5, marginTop: 8 }}>{errors.pin}</div>}
@@ -50,7 +51,7 @@ function LockScreen({ hasPin }) {
                         هنوز رمزِ والدین برای این حساب تنظیم نشده — از مدیرِ مدرسه بخواهید رمز را تنظیم کند.
                     </div>
                 )}
-                <div style={{ marginTop: 14, fontSize: 12, opacity: .7 }}>رمز را فراموش کرده‌اید؟ مدیرِ مدرسه می‌تواند آن را ببیند و عوض کند.</div>
+                <div style={{ marginTop: 14, fontSize: 12, opacity: .7 }}>رمز را فراموش کرده‌اید؟ معلم یا مدیرِ مدرسه می‌تواند رمزِ تازه بگذارد.</div>
             </div>
         </div>
     );

@@ -59,6 +59,7 @@ class ManagementController extends Controller
         $actor = $request->user();
         abort_unless($this->canManageUser($actor, $user), 403);
 
+        \App\Support\FaText::cleanInput($request, ['national_id', 'parent_pin'], ['phone', 'parent_phone']);
         $isTeacherActor = $actor->hasRole(Roles::TEACHER);
         $level = $user->school?->level;
 
@@ -81,10 +82,10 @@ class ManagementController extends Controller
             $user->password = Hash::make($data['password']);
             $user->must_change_password = true;
         }
-        // رمزِ «بخشِ والدین» — مدیر می‌تواند ببیند/عوض کند
+        // رمزِ «بخشِ والدین» — مدیر می‌تواند عوض کند (دیدنی نیست؛ درهم‌شده ذخیره می‌شود)
         if (array_key_exists('parent_pin', $data) && $data['parent_pin'] !== null && $data['parent_pin'] !== '') {
             $settings = $user->settings ?? [];
-            $settings['guardian'] = array_merge($settings['guardian'] ?? [], ['pin' => (string) $data['parent_pin']]);
+            $settings['guardian'] = array_merge($settings['guardian'] ?? [], ['pin' => \App\Support\ParentPin::make((string) $data['parent_pin'])]);
             $user->settings = $settings;
         }
         $user->save();
@@ -118,6 +119,7 @@ class ManagementController extends Controller
     {
         $actor = $request->user();
         abort_unless($this->canManageUser($actor, $user) && $user->hasRole(Roles::STUDENT), 403);
+        \App\Support\FaText::cleanInput($request, ['national_id', 'parent_pin'], ['phone', 'parent_phone']);
         $level = $user->school?->level;
 
         $data = $request->validate([
@@ -161,7 +163,7 @@ class ManagementController extends Controller
             }
         }
         if (! empty($data['parent_pin'])) {
-            $guardian['pin'] = (string) $data['parent_pin'];
+            $guardian['pin'] = \App\Support\ParentPin::make((string) $data['parent_pin']);
         }
         $settings['guardian'] = $guardian;
         $settings['gender'] = $data['gender'] ?: null;

@@ -23,7 +23,7 @@ class TimeUpController extends Controller
 
         return Inertia::render('Student/TimeUp', [
             'status' => $status,
-            'hasPin' => filled(data_get($user->settings, 'guardian.pin')),
+            'hasPin' => \App\Support\ParentPin::isSet($user),
         ]);
     }
 
@@ -41,8 +41,7 @@ class TimeUpController extends Controller
         if (RateLimiter::tooManyAttempts($key, 5)) {
             return back()->withErrors(['pin' => 'تلاشِ زیاد — چند دقیقه صبر کنید.']);
         }
-        $pin = (string) data_get($user->settings, 'guardian.pin', '');
-        if ($pin === '' || ! hash_equals($pin, trim($data['pin']))) {
+        if (! \App\Support\ParentPin::check($user, $data['pin'])) {
             RateLimiter::hit($key, 300);
 
             return back()->withErrors(['pin' => 'رمزِ والدین درست نیست.']);

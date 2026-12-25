@@ -1,4 +1,5 @@
 import { useForm } from '@inertiajs/react';
+import { onlyDigits } from '@/lib/digits';
 import { useState } from 'react';
 import JalaliDatePicker from '@/Components/JalaliDatePicker';
 
@@ -113,7 +114,7 @@ export default function StudentRecord({ s, themes = [], grades = [], onClose, in
                             ['نسبتِ سرپرست', s.parent_relation],
                             ['موبایلِ سرپرست', s.guardian_phone],
                             ['نشانی', s.address],
-                            ['🔐 رمزِ بخشِ والدین', s.parent_pin],
+                            ['🔐 رمزِ بخشِ والدین', s.has_pin ? 'تنظیم شده (برای عوض‌کردن، ویرایش را بزنید)' : 'تنظیم نشده'],
                         ]} />
                         <Sec t="🏫 تحصیلی" rows={[
                             ['کلاس', s.class],
@@ -163,8 +164,8 @@ export default function StudentRecord({ s, themes = [], grades = [], onClose, in
                         <Head t="🔑 دسترسی‌ها" />
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(165px,1fr))', gap: 12 }}>
                             <F label="رمزِ تازه (خالی = بدونِ تغییر)"><input className="input" dir="ltr" value={form.data.password} onChange={(e) => form.setData('password', e.target.value)} placeholder="بدون تغییر" /></F>
-                            <F label={`🔐 رمزِ بخشِ والدین${s.parent_pin ? ` (فعلی: ${s.parent_pin})` : ''}`} err={form.errors.parent_pin}>
-                                <input className="input" dir="ltr" value={form.data.parent_pin} onChange={(e) => form.setData('parent_pin', e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="بدون تغییر" style={{ letterSpacing: 3, fontWeight: 700 }} />
+                            <F label={`🔐 رمزِ بخشِ والدین${s.has_pin ? ' (خالی = همان قبلی)' : ''}`} err={form.errors.parent_pin}>
+                                <input className="input" dir="ltr" value={form.data.parent_pin} onChange={(e) => form.setData('parent_pin', onlyDigits(e.target.value, 8))} placeholder="بدون تغییر" style={{ letterSpacing: 3, fontWeight: 700 }} />
                             </F>
                         </div>
 

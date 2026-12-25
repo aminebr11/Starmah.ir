@@ -159,7 +159,7 @@ class EduGameWorldController extends Controller
     }
 
     /** پایان بازی: امتیازدهیِ معتبرِ سمت سرور + XP (یک‌بار). */
-    public function finish(Request $request, EduGame $eduGame, GamificationService $game): RedirectResponse
+    public function finish(Request $request, EduGame $eduGame, GamificationService $game): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         $user = $request->user();
         $eduGame->load('questions');
@@ -261,10 +261,10 @@ class EduGameWorldController extends Controller
         $head = $correctCount === 0 ? 'این بار پاسخِ درستی نبود 💪' : ($total && $correctCount / $total >= 0.5 ? 'آفرین!' : 'خوب بود!');
 
         if ($shadow) {
-            return back()->with('flash', "{$head} {$fa($correctCount)} از {$fa($total)} درست");
+            return $this->savedMessage($request, "{$head} {$fa($correctCount)} از {$fa($total)} درست");
         }
 
-        return back()->with('flash', $firstCompletion
+        return $this->savedMessage($request, $firstCompletion
             ? "{$head} {$fa($correctCount)} از {$fa($total)} درست — " . ($gotXp > 0 ? '+' . $fa($gotXp) . ' امتیاز' . ($correctCount / max(1, $total) >= 0.5 ? ' 🎉' : '') : 'امتیازی نگرفتی') . $reviewNote
             : "دوباره بازی کردی؛ بهترین نتیجه‌ات ثبت است ({$fa($correctCount)} از {$fa($total)}).");
     }

@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Support\FaText;
+use App\Support\Roles;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -45,8 +47,18 @@ class LoginRequest extends FormRequest
 
         $login = (string) $this->input('login');
         $field = filter_var($login, FILTER_VALIDATE_EMAIL) ? 'email' : 'phone';
+        $pass = (string) $this->input('password');
 
-        if (! Auth::attempt([$field => $login, 'password' => $this->input('password')], $this->boolean('remember'))) {
+        // اول دقیقاً همان که تایپ شده؛ بعد همان با رقمِ لاتین («۰۹۱۲…» و رمزِ «۱۲۳۴۵۶» از صفحه‌کلیدِ فارسی)
+        $ok = false;
+        foreach (array_unique([$login, $field === 'phone' ? FaText::phone($login) : trim($login)]) as $l) {
+            foreach (array_unique([$pass, FaText::digits($pass)]) as $p) {
+                if ($ok = Auth::attempt([$field => $l, 'password' => $p], $this->boolean('remember'))) {
+                    break 2;
+                }
+            }
+        }
+        if (! $ok) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
@@ -55,6 +67,12 @@ class LoginRequest extends FormRequest
         }
 
         RateLimiter::clear($this->throttleKey());
+
+        // رمزِ نمونه («password») در راهنمای عمومی نوشته شده بود؛ کادرِ مدرسه با آن کار را ادامه نمی‌دهد
+        $user = Auth::user();
+        if ($pass === 'password' && $user->hasAnyRole([Roles::SUPER_ADMIN, Roles::SCHOOL_ADMIN, Roles::TEACHER])) {
+            $user->forceFill(['must_change_password' => true])->save();
+        }
     }
 
     /**
@@ -85,6 +103,6 @@ class LoginRequest extends FormRequest
      */
     public function throttleKey(): string
     {
-        return Str::transliterate(Str::lower($this->string('login')).'|'.$this->ip());
+        return Str::transliterate(Str::lower(FaText::phone((string) $this->input('login'))).'|'.$this->ip());
     }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\SmsService;
+use App\Support\FaText;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -32,7 +33,7 @@ class PhoneResetController extends Controller
     public function send(Request $request, SmsService $sms): RedirectResponse
     {
         $request->validate(['phone' => ['required', 'string', 'max:20']]);
-        $phone = preg_replace('/\D/', '', $request->phone);
+        $phone = FaText::phone((string) $request->phone);
 
         $key = 'otp-send:'.$phone;
         if (RateLimiter::tooManyAttempts($key, 3)) {
@@ -58,10 +59,10 @@ class PhoneResetController extends Controller
     {
         $data = $request->validate([
             'phone'    => ['required', 'string', 'max:20'],
-            'code'     => ['required', 'string', 'max:6'],
+            'code'     => ['required', 'string', 'max:20'],
             'password' => ['required', 'string', 'min:6', 'confirmed'],
         ], ['password.confirmed' => 'تکرارِ رمز یکی نیست.']);
-        $phone = preg_replace('/\D/', '', $data['phone']);
+        $phone = FaText::phone($data['phone']);
 
         $key = 'otp-verify:'.$phone;
         if (RateLimiter::tooManyAttempts($key, 6)) {
@@ -69,7 +70,7 @@ class PhoneResetController extends Controller
         }
 
         $expected = Cache::get('otp:'.$phone);
-        if (! $expected || ! hash_equals($expected, trim($data['code']))) {
+        if (! $expected || ! hash_equals($expected, trim(FaText::digits($data['code'])))) {
             RateLimiter::hit($key, 300);
 
             return back()->withErrors(['code' => 'کد نادرست یا منقضی است.']);

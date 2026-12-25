@@ -4,7 +4,7 @@ import { pushOverlay } from './overlayBack';
 
 /**
  * وسطِ بازی/آزمون: پیش از بیرون رفتن (منو، پیوند، دکمه‌ی بازگشتِ گوشی، بستنِ برگه) می‌پرسد،
- * چون کارِ نیمه‌تمام با امتیازِ صفر ثبت می‌شود. وقتی active=false شد (کار تمام شد)، دیگر نمی‌پرسد.
+ * چون نتیجه‌ی کارِ نیمه‌تمام ثبت نمی‌شود. وقتی active=false شد (کار تمام شد)، دیگر نمی‌پرسد.
  */
 export default function useLeaveGuard(active, message) {
     const on = useRef(active);

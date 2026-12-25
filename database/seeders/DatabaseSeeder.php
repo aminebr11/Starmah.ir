@@ -16,7 +16,12 @@ class DatabaseSeeder extends Seeder
             GameTemplateSeeder::class,
             GameBoardSeeder::class,
             CurriculumSeeder::class,
-            DemoSeeder::class,
         ]);
+
+        // مدرسه و کاربرانِ نمونه رمزِ ساده و عمومی دارند؛ فقط روی کامپیوترِ توسعه ساخته می‌شوند.
+        // نصبِ واقعی: php artisan admin:create 09xxxxxxxxx
+        if (app()->environment('local', 'testing')) {
+            $this->call(DemoSeeder::class);
+        }
     }
 }

@@ -402,9 +402,51 @@ class SmartExamController extends Controller
                 'closed' => $smartExam->status !== 'published' || ($smartExam->closes_at && $smartExam->closes_at->isPast()),
                 'closes' => $smartExam->closes_at ? \App\Support\Jalali::format($smartExam->closes_at) : null],
             ...$analytics->examReport($smartExam),
+            'grading' => $this->gradingList($smartExam),
             'printedAt' => Jalali::format(now(), true),
             'gamesEnabled' => SmartLab::flag('smart_games_enabled'),
         ]);
+    }
+
+    /** برگه‌هایی که سؤالِ تشریحی دارند: اول منتظرها، بعد تصحیح‌شده‌ها (برای اصلاحِ نمره). */
+    private function gradingList(SmartExam $exam): array
+    {
+        $exam->loadMissing('questions');
+        $desc = $exam->questions->values()->filter(fn ($q) => $q->type === 'desc');
+        if ($desc->isEmpty()) {
+            return [];
+        }
+
+        return $exam->attempts()->whereIn('status', SmartExamAttempt::DONE)->with(['student:id,name', 'answers'])->get()
+            ->map(fn ($a) => [
+                'id' => $a->id, 'name' => $a->student?->name ?? '—', 'no' => (int) $a->attempt_no, 'pending' => $a->status === 'needs_review',
+                'auto' => (int) $a->auto_score, 'max' => (int) $a->max_score,
+                'items' => $a->answers->filter(fn ($x) => $desc->has($x->q_index))->sortBy('q_index')->map(fn ($x) => [
+                    'id' => $x->id, 'i' => (int) $x->q_index, 'prompt' => $desc[$x->q_index]->prompt, 'points' => (int) $desc[$x->q_index]->points,
+                    'model' => is_array($desc[$x->q_index]->answer) ? ($desc[$x->q_index]->answer[0] ?? null) : $desc[$x->q_index]->answer,
+                    'text' => (string) (is_array($x->value) ? ($x->value['value'] ?? '') : $x->value), 'mark' => (float) $x->awarded,
+                ])->values(),
+            ])->filter(fn ($a) => count($a['items']))
+            ->sortBy([['pending', 'desc'], ['name', 'asc']])->values()->all();
+    }
+
+    /** ثبتِ نمره‌ی سؤال‌های تشریحیِ یک برگه. */
+    public function gradeAttempt(Request $request, SmartExamAttempt $attempt, \App\Services\SmartExamGrader $grader): RedirectResponse
+    {
+        $exam = $attempt->exam()->withoutGlobalScopes()->first();
+        abort_unless($exam && (int) $exam->teacher_id === (int) $request->user()->id, 403);
+        abort_unless(in_array($attempt->status, SmartExamAttempt::DONE, true), 422, 'این برگه هنوز تمام نشده است.');
+        $data = $request->validate(['marks' => ['required', 'array'], 'marks.*' => ['required', 'numeric', 'min:0', 'max:1000']],
+            ['marks.*.required' => 'نمره‌ی همه‌ی سؤال‌های تشریحی را بنویسید.', 'marks.*.numeric' => 'نمره باید عدد باشد.']);
+
+        $r = $grader->gradeDescriptive($exam, $attempt, array_map('floatval', $data['marks']));
+        \App\Models\OnlineExam::forgetFinal($attempt->online_exam_id);
+        $score = Jalali::fa((string) $r['score']) . ' از ' . Jalali::fa((string) $r['max']);
+        if ($r['first'] && ($exam->rules['show_result'] ?? true)) {
+            \App\Support\ActivityNotifier::examGraded($exam, (int) $attempt->student_id, "معلمت جواب‌های تشریحی را خواند. نمره‌ی آزمونِ «{$exam->title}»: {$score}." . ($r['xp'] > 0 ? ' ' . Jalali::fa((string) $r['xp']) . ' امتیاز گرفتی 🎉' : ''));
+        }
+
+        return back()->with('flash', "✅ نمره‌ی «{$attempt->student?->name}» ثبت شد: {$score}" . ($r['first'] ? '' : ' (امتیازِ قبلی تغییر نکرد)'));
     }
 
     /** برگه‌ی چاپیِ نتایجِ آزمون (A4) — تمیز، بدونِ منو و دکمه، در اپ هم چاپ می‌شود. */

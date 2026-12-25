@@ -18,7 +18,7 @@ export default function SmartExamResult() {
                         <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginTop: 16, flexWrap: 'wrap' }}>
                             <M v={`${fa(attempt.score)}/${fa(attempt.max)}`} l="نمره" />
                             <M v={`${fa(attempt.percent)}٪`} l="درصد" />
-                            <M v={attempt.xp ? `⚡${fa(attempt.xp)}` : '—'} l={attempt.xp ? 'امتیاز' : 'XP قبلاً گرفته'} />
+                            <M v={attempt.xp ? `⚡${fa(attempt.xp)}` : '—'} l="امتیاز" />
                         </div>
                     )}
             </div>
@@ -77,7 +77,7 @@ export default function SmartExamResult() {
                                             <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
                                                 <span style={{ fontWeight: 800, opacity: .8 }}>سؤال {fa(q.i + 1)}</span>
                                                 {q.type === 'desc'
-                                                    ? <span style={{ fontSize: 12, fontWeight: 700, color: '#ffd27a' }}>✍️ تشریحی</span>
+                                                    ? <span style={{ fontSize: 12, fontWeight: 700, color: '#ffd27a' }}>✍️ تشریحی{q.mark != null ? ` · نمره: ${fa(q.mark)} از ${fa(q.points)}` : ' · معلم هنوز تصحیح نکرده'}</span>
                                                     : <span style={{ fontSize: 12, fontWeight: 800, color: ok ? '#7be05a' : '#ff8f9a' }}>{ok ? '✅ درست' : '❌ نادرست'}</span>}
                                             </div>
                                             <div style={{ fontWeight: 700, lineHeight: 1.9 }}>{q.prompt}</div>

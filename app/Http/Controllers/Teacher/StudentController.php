@@ -36,6 +36,7 @@ class StudentController extends Controller
         $teacher = $request->user();
         $classroom = Classroom::where('teacher_id', $teacher->id)->firstOrFail();
 
+        \App\Support\FaText::cleanInput($request, ['national_id', 'parent_pin'], ['phone', 'parent_phone']);
         $data = $request->validate([
             'first_name'   => ['required', 'string', 'max:60'],
             'last_name'    => ['required', 'string', 'max:60'],
@@ -98,7 +99,7 @@ class StudentController extends Controller
                         'relation'    => $data['parent_relation'] ?? null,
                         'phone'       => $data['parent_phone'] ?? null,
                         'address'     => $data['address'] ?? null,
-                        'pin'         => $pin,
+                        'pin'         => \App\Support\ParentPin::make($pin),
                     ], fn ($v) => $v !== null && $v !== ''),
                 ],
             ]);

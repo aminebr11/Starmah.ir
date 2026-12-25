@@ -1,4 +1,5 @@
 import { useForm, Link, usePage, Head } from '@inertiajs/react';
+import { onlyDigits } from '@/lib/digits';
 import { useMemo, useState } from 'react';
 import JalaliDatePicker from '@/Components/JalaliDatePicker';
 import PhotoField from '@/Components/PhotoField';
@@ -12,7 +13,7 @@ export default function RegisterStudent() {
 
     const { data, setData, post, processing, errors } = useForm({
         first_name: '', last_name: '', gender: '', national_id: '', birth_date: '', grade: '',
-        school_id: '', classroom_id: '', theme_id: '',
+        school_id: '', classroom_id: '', join_code: '', theme_id: '',
         father_name: '', mother_name: '', parent_relation: 'پدر', parent_phone: '', address: '',
         parent_pin: String(Math.floor(10000 + Math.random() * 90000)),
         phone: '', password: '', password_confirmation: '',
@@ -97,7 +98,7 @@ export default function RegisterStudent() {
                                     <JalaliDatePicker value={data.birth_date} onChange={(v) => setData('birth_date', v)} placeholder="۱۳۹۰/۰۱/۰۱" />
                                 </Field>
                                 <Field label="کدِ ملی" error={errors.national_id}>
-                                    <input className="input" value={data.national_id} onChange={(e) => setData('national_id', e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="۱۰ رقم" dir="ltr" inputMode="numeric" />
+                                    <input className="input" value={data.national_id} onChange={(e) => setData('national_id', onlyDigits(e.target.value, 10))} placeholder="۱۰ رقم" dir="ltr" inputMode="numeric" />
                                 </Field>
                             </div>
                             <Field label="پایه‌ی تحصیلی" error={errors.grade}>
@@ -122,6 +123,10 @@ export default function RegisterStudent() {
                                     <option value="">{data.school_id ? '— انتخاب معلم —' : 'ابتدا مدرسه را انتخاب کن'}</option>
                                     {classes.map((c) => <option key={c.classroom_id} value={c.classroom_id}>{c.teacher_name} — {c.class_name}</option>)}
                                 </select>
+                            </Field>
+                            <Field label="کدِ کلاس" error={errors.join_code} req>
+                                <input className="input" value={data.join_code} onChange={(e) => setData('join_code', e.target.value)} placeholder="مثلاً STAR4A" dir="ltr" autoComplete="off" autoCapitalize="characters" maxLength={20} />
+                                <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.9, marginTop: 4 }}>این کد را معلم به شما می‌دهد. اگر ندارید، از معلم یا مدیرِ مدرسه بپرسید.</div>
                             </Field>
                             <div className="field">
                                 <label>دنیای دلخواهت را انتخاب کن 🌟</label>
@@ -168,7 +173,7 @@ export default function RegisterStudent() {
                             <div style={{ background: '#fff8e8', border: '1px solid rgba(245,181,63,.5)', borderRadius: 14, padding: '12px 14px' }}>
                                 <Field label="🔐 رمزِ بخشِ والدین (این رمز را فقط والدین بدانند)" error={errors.parent_pin}>
                                     <input className="input" value={data.parent_pin} dir="ltr" inputMode="numeric" style={{ letterSpacing: 4, fontWeight: 800, maxWidth: 180 }}
-                                        onChange={(e) => setData('parent_pin', e.target.value.replace(/\D/g, '').slice(0, 8))} />
+                                        onChange={(e) => setData('parent_pin', onlyDigits(e.target.value, 8))} />
                                 </Field>
                                 <div style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.9 }}>
                                     والدین با این رمز، از داخلِ حسابِ دانش‌آموز واردِ «بخشِ والدین» می‌شوند و

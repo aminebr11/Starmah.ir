@@ -73,7 +73,7 @@ class MahooActions
 
             return ['reply' => "🧩 **چیستان:** {$q}\n\nفکر کن، بعد دکمه‌ی «جواب» را بزن!", 'action' => ['type' => 'riddle', 'answer' => $a]];
         }
-        if (preg_match('/(انرژی|انگیزه|حوصله ندارم|خسته ام|خسته‌ام|ناامید)/u', $m) && MahooAbilities::allowed($user, 'fun')) {
+        if (preg_match('/(انرژی|انگیزه|حوصله ندارم|خسته ام|خسته‌ام)/u', $m) && MahooAbilities::allowed($user, 'fun')) {
             return ['reply' => self::BOOSTS[array_rand(self::BOOSTS)]];
         }
 

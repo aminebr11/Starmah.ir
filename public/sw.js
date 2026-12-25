@@ -6,23 +6,23 @@
    راهبردِ کش، عمداً «شبکه‌اول» برای صفحه‌هاست:
      • هر بار که کاربر صفحه‌ای باز می‌کند، نسخه‌ی تازه از سرور گرفته می‌شود؛
        پس هر تغییری که روی سایت می‌دهید، بی‌درنگ در اپ هم دیده می‌شود.
-     • اگر اینترنت قطع باشد، آخرین نسخه‌ی کش‌شده نمایش داده می‌شود.
+     • خودِ صفحه‌ها ذخیره نمی‌شوند: روی گوشیِ مشترک نباید صفحه‌ی نفرِ قبلی باز شود.
+       اینترنت که قطع باشد، صفحه‌ی «آفلاین» می‌آید.
      • فایل‌های build نامِ هَش‌دار دارند (app-XxYy.js)، پس با هر انتشارِ
        تازه نشانیِ تازه می‌گیرند و کشِ قدیمی خودبه‌خود بی‌اثر می‌شود.
    ===================================================================== */
 
 // با هر تغییرِ راهبردِ کش این عدد بالا می‌رود تا کشِ قدیمی پاک شود.
 // v2: فونت‌ها محلی شدند و باید مثلِ دارایی‌های build کش‌اول باشند.
-const VERSION = 'v4';   // v4: صدا و ویدیو از سرویس‌ورکر رد نمی‌شوند
+const VERSION = 'v5';   // v5: صفحه‌ها دیگر ذخیره نمی‌شوند؛ عکس‌ها با خروج پاک می‌شوند
 const SHELL_CACHE = `starmah-shell-${VERSION}`;
 const ASSET_CACHE = `starmah-assets-${VERSION}`;
-const PAGE_CACHE = `starmah-pages-${VERSION}`;
+const MEDIA_CACHE = `starmah-media-${VERSION}`;
 
 /** حداقلِ چیزی که برای نمایشِ صفحه‌ی آفلاین لازم است. */
 const SHELL = [
     '/offline.html',
     '/brand/icon-192.png',
-    '/brand/icon-512.png',
     '/manifest.webmanifest',
 ];
 
@@ -61,6 +61,12 @@ self.addEventListener('fetch', (event) => {
     const { request } = event;
     const url = new URL(request.url);
 
+    // ورود و خروج: عکس‌های نفرِ قبلی از این گوشی پاک شود
+    if (request.method === 'POST' && /^\/(login|logout)$/.test(url.pathname)) {
+        event.waitUntil(caches.delete(MEDIA_CACHE));
+        return;
+    }
+
     if (!isCacheable(request, url)) return;
 
     // صدا/ویدیو مستقیم از شبکه: پخش روی آیفون درخواستِ Range (۲۰۶) می‌خواهد و پاسخِ کش‌شده‌ی کامل
@@ -88,36 +94,27 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    /* ---- ۲) عکس‌های آپلودی: کش‌اول با به‌روزرسانیِ پس‌زمینه ---- */
+    /* ---- ۲) عکس‌های آپلودی: کش‌اول با به‌روزرسانیِ پس‌زمینه (فقط عکس، نه فایل و فیلم) ---- */
     if (url.pathname.startsWith('/storage/')) {
+        if (request.destination !== 'image') return;
         event.respondWith((async () => {
             const cached = await caches.match(request);
             const fetching = fetch(request).then((res) => {
                 if (res && res.ok) {
-                    caches.open(ASSET_CACHE).then((c) => c.put(request, res.clone()));
+                    // رونوشت باید همین‌جا گرفته شود؛ بعد از فرستادنِ پاسخ به صفحه دیگر نمی‌شود
+                    const copy = res.clone();
+                    caches.open(MEDIA_CACHE).then((c) => c.put(request, copy)).catch(() => undefined);
                 }
                 return res;
-            }).catch(() => cached);
+            }).catch(() => cached || Response.error());
             return cached || fetching;
         })());
         return;
     }
 
-    /* ---- ۳) صفحه‌ها: شبکه‌اول، تا تغییراتِ سایت بی‌درنگ دیده شود ---- */
-    if (request.mode === 'navigate' || request.headers.get('accept')?.includes('text/html')) {
-        event.respondWith((async () => {
-            try {
-                const res = await fetch(request);
-                if (res && res.ok) {
-                    const c = await caches.open(PAGE_CACHE);
-                    c.put(request, res.clone());
-                }
-                return res;
-            } catch {
-                const cached = await caches.match(request);
-                return cached || caches.match('/offline.html');
-            }
-        })());
+    /* ---- ۳) صفحه‌ها: همیشه از شبکه؛ آفلاین فقط صفحه‌ی راهنما ---- */
+    if (request.mode === 'navigate') {
+        event.respondWith(fetch(request).catch(async () => (await caches.match('/offline.html')) || Response.error()));
     }
 });
 

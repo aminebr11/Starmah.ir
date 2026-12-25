@@ -34,9 +34,24 @@ class PrintController extends Controller
             'school_city' => $school?->city,
             'school_logo' => $school?->logo ? Storage::url($school->logo) : null,
             'today'       => Jalali::format(now()),
-            'back'        => $request ? ($request->query('back') ?: url()->previous()) : url('/'),
+            'back'        => $request ? $this->safeBack((string) $request->query('back')) : url('/'),
             'orient'      => $orient,
         ];
+    }
+
+    /** لینکِ بازگشت فقط به همین سایت؛ «javascript:» و نشانیِ بیرونی پذیرفته نمی‌شود. */
+    private function safeBack(string $back): string
+    {
+        foreach ([$back, url()->previous()] as $u) {
+            if (preg_match('#^/(?![/\\\\])[^\x00-\x1f\\\\]*$#', $u)) {
+                return $u;
+            }
+            if (preg_match('#^https?://#i', $u) && parse_url($u, PHP_URL_HOST) === request()->getHost()) {
+                return $u;
+            }
+        }
+
+        return url('/');
     }
 
     /** آیا کاربرِ جاری اجازه‌ی دیدنِ کارنامه‌ی این دانش‌آموز را دارد؟ */
@@ -101,8 +116,6 @@ class PrintController extends Controller
         return view('print.student-card', [
             ...$this->head($user->school_id, $request),
             'title' => 'شناسنامه‌ی دانش‌آموز',
-            // رمزِ بخشِ والدین فقط برای مدیر/ادمین چاپ می‌شود، نه معلم و نه خودِ خانواده
-            'showPin' => $viewer->hasRole(Roles::SUPER_ADMIN) || $viewer->hasRole(Roles::SCHOOL_ADMIN),
             's' => [
                 'name'        => $user->name,
                 'avatar'      => $user->avatar ? Storage::disk('public')->url($user->avatar) : null,
@@ -121,7 +134,6 @@ class PrintController extends Controller
                 'parent_relation' => $g['relation'] ?? null,
                 'guardian_phone'  => $g['phone'] ?? ($settings['guardian_phone'] ?? null),
                 'address'     => $g['address'] ?? ($settings['address'] ?? null),
-                'parent_pin'  => $g['pin'] ?? null,
             ],
         ]);
     }

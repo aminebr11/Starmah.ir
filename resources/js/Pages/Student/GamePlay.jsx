@@ -1,20 +1,20 @@
-import { Link, usePage, useForm, router } from '@inertiajs/react';
-import { useState, useEffect } from 'react';
+import { Link, usePage } from '@inertiajs/react';
+import { useState } from 'react';
+import SendState, { useSendResult } from '@/Components/SendState';
 import ThemedDash from '@/Layouts/ThemedDash';
 import useLeaveGuard from '@/lib/useLeaveGuard';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 
 export default function GamePlay() {
-    const { game = {}, alreadyPlayed, flash } = usePage().props;
+    const { game = {}, alreadyPlayed } = usePage().props;
     const questions = game.questions || [];
     const [step, setStep] = useState(0);
     const [answers, setAnswers] = useState({});
     const [done, setDone] = useState(false);
     const [result, setResult] = useState(null);
-    useLeaveGuard(!done && !alreadyPlayed && (questions?.length || 0) > 0, '⚠️ بازی هنوز تمام نشده! اگر الان بیرون بروی، نیمه‌کاره می‌ماند و امتیازت صفر ثبت می‌شود.\n\nبیرون می‌روی؟');
-
-    useEffect(() => { if (flash?.flash) setResult(typeof flash.flash === 'string' ? flash.flash : flash.flash.message); }, [flash]);
+    const { state, send } = useSendResult();
+    useLeaveGuard(state !== 'saved' && state !== 'failed' && !alreadyPlayed && (questions?.length || 0) > 0, 'بازی هنوز تمام نشده و نتیجه‌اش ثبت نشده. هر وقت برگشتی می‌توانی دوباره بازی کنی.\n\nبیرون می‌روی؟');
 
     const q = questions[step];
     const pick = (ci) => setAnswers({ ...answers, [step]: ci });
@@ -22,7 +22,7 @@ export default function GamePlay() {
 
     const finish = () => {
         setDone(true);
-        router.post(route('games.submit', game.id), { answers }, { preserveScroll: true });
+        send(route('games.submit', game.id), { answers }, (d) => setResult(d.message));
     };
 
     const answered = answers[step] != null;
@@ -74,8 +74,9 @@ export default function GamePlay() {
 
             {done && (
                 <div className="k3-card" style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: 54 }}>🎉</div>
-                    <div style={{ fontWeight: 900, fontSize: 20, marginTop: 6 }}>{result || 'نتیجه ثبت شد!'}</div>
+                    <div style={{ fontSize: 54 }}>{state === 'saved' ? '🎉' : '🏁'}</div>
+                    <div style={{ fontWeight: 900, fontSize: 20, marginTop: 6 }}>{result || (state === 'saved' ? 'نتیجه ثبت شد!' : 'بازی تمام شد!')}</div>
+                    <SendState state={state} />
                     <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 18, flexWrap: 'wrap' }}>
                         <Link href={route('games')} className="k3-btn">🎮 بازی‌های دیگر</Link>
                         <Link href="/dashboard" className="k3-btn ghost">🏠 خانه</Link>

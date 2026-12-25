@@ -93,7 +93,7 @@ class GameController extends Controller
     }
 
     /** ثبت پاسخ‌ها، محاسبه‌ی نمره و اعطای XP (یک‌بار، متناسب با درست‌ها). */
-    public function submit(Request $request, ClassActivity $classActivity, GamificationService $game): RedirectResponse
+    public function submit(Request $request, ClassActivity $classActivity, GamificationService $game): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         $user = $request->user();
         abort_unless($classActivity->type === 'game', 404);
@@ -124,7 +124,7 @@ class GameController extends Controller
 
         // «👻 ثبت نشود»: نتیجه را می‌بیند، ولی امتیاز و جایزه ثبت نمی‌شود
         if (\App\Services\ShadowService::marked((int) $user->id, (int) $classActivity->teacher_id, 'game')) {
-            return back()->with('flash', "آفرین! {$correct} از {$total} درست 🎉");
+            return $this->savedMessage($request, "آفرین! {$correct} از {$total} درست 🎉");
         }
 
         if (! $already && $earned > 0) {
@@ -147,7 +147,7 @@ class GameController extends Controller
             });
         }
 
-        return back()->with('flash', $already
+        return $this->savedMessage($request, $already
             ? "این بازی را قبلاً انجام داده‌ای؛ نتیجه‌ی این دور: {$correct} از {$total} ✅"
             : "آفرین! {$correct} از {$total} درست — +{$earned} امتیاز 🎉");
     }

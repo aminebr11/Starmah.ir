@@ -1,8 +1,9 @@
-import { Link, usePage, router } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { useState, useRef, useEffect } from 'react';
 import ThemedDash from '@/Layouts/ThemedDash';
 import useLeaveGuard from '@/lib/useLeaveGuard';
 import Confetti from '@/Components/Confetti';
+import SendState, { useSendResult } from '@/Components/SendState';
 import useGameSound from '@/hooks/useGameSound';
 import ReadAloud from '@/Components/ReadAloud';
 
@@ -11,7 +12,7 @@ const CHEER = ['آفرین! 🎉', 'عالی بود! 🌟', 'ایول! 💪', '�
 const NUDGE = ['اشکالی نداره، ادامه بده! 💛', 'دفعه‌ی بعد می‌گیریش! 🙂', 'یاد گرفتن مهم‌تره! 🌱'];
 
 export default function GamePlayer() {
-    const { game = {}, attempt = {}, flash, preview = null, a11y = null } = usePage().props;
+    const { game = {}, attempt = {}, preview = null, a11y = null } = usePage().props;
     const skin = game.theme?.skin || {};
     const questions = game.questions || [];
     const rules = game.rules || {};
@@ -40,14 +41,14 @@ export default function GamePlayer() {
     const startRef = useRef(Date.now());
     const moveTimer = useRef(null);
 
-    useEffect(() => { if (flash?.flash && done) setResult(typeof flash.flash === 'string' ? flash.flash : flash.flash.message); }, [flash, done]);
     useEffect(() => () => clearTimeout(moveTimer.current), []);
 
     const q = questions[step];
     const correctIdx = q ? q.choices.findIndex((c) => c.correct) : -1;
     // بازیِ بدونِ سؤال (در پیش‌نمایشِ پیش‌نویس ممکن است) نباید صفحه را بشکند
     const emptyGame = total === 0;
-    useLeaveGuard(!done && !preview && !alreadyDone && !emptyGame, '⚠️ بازی هنوز تمام نشده! اگر الان بیرون بروی، نیمه‌کاره می‌ماند و امتیازت صفر ثبت می‌شود.\n\nبیرون می‌روی؟');
+    const { state: sent, send } = useSendResult();
+    useLeaveGuard(sent !== 'saved' && sent !== 'failed' && !preview && !alreadyDone && !emptyGame, 'بازی هنوز تمام نشده و نتیجه‌اش ثبت نشده. هر وقت برگشتی می‌توانی دوباره بازی کنی.\n\nبیرون می‌روی؟');
 
     // حرکتِ نرمِ مهره: از موقعیتِ فعلی تا correctCount، یک خانه در هر تیک با صدای قدم
     const stepToken = (target) => {
@@ -101,7 +102,7 @@ export default function GamePlayer() {
         // در پیش‌نمایشِ معلم هیچ‌چیز به سرور نمی‌رود: نه تلاشی ثبت می‌شود نه امتیازی
         if (preview) return;
         const duration = Math.round((Date.now() - startRef.current) / 1000);
-        router.post(route('gameworld.finish', game.id), { answers, hints_used: hintsUsed, duration_sec: duration }, { preserveScroll: true });
+        send(route('gameworld.finish', game.id), { answers, hints_used: hintsUsed, duration_sec: duration }, (d) => setResult(d.message));
     };
 
     const useHint = () => { if (hintN < 2) { sound.play('tick'); setHintN(hintN + 1); setHintsUsed(hintsUsed + 1); } };
@@ -221,7 +222,7 @@ export default function GamePlayer() {
                 {done && (
                     <div style={{ position: 'relative' }}>
                         <Confetti fire={confetti} big disabled={noAnim} />
-                        <Finish score={score} total={total} correct={correctCount} result={result} rules={rules} gameId={game.id} noXp={alreadyDone} preview={preview} />
+                        <Finish score={score} total={total} correct={correctCount} result={result} rules={rules} gameId={game.id} noXp={alreadyDone} preview={preview} sent={sent} />
                     </div>
                 )}
             </div>
@@ -343,7 +344,7 @@ function TreasureBoard({ total, pos, char }) {
     );
 }
 
-function Finish({ score, total, correct, result, rules, gameId, noXp, preview }) {
+function Finish({ score, total, correct, result, rules, gameId, noXp, preview, sent }) {
     const passPct = total ? Math.round((correct / total) * 100) : 0;
     const passed = passPct >= (rules.pass ?? 50);
     return (
@@ -355,6 +356,7 @@ function Finish({ score, total, correct, result, rules, gameId, noXp, preview })
                 <Metric v={`${fa(passPct)}٪`} l="دقت" />
                 <Metric v={`⚡${fa(score)}`} l={preview ? 'امتیازی که دانش‌آموز می‌گیرد' : noXp ? 'XP (قبلاً گرفته‌ای)' : 'امتیاز'} />
             </div>
+            <SendState state={sent} />
             {/* در پیش‌نمایش هیچ‌چیز ثبت نشده، پس نباید ادعای ثبتِ نشان یا امتیازِ تیمی شود */}
             {preview && (
                 <div style={{ marginTop: 12, fontSize: 13, background: 'rgba(245,181,63,.25)', border: '1px solid rgba(245,181,63,.55)', borderRadius: 12, padding: '9px 13px', display: 'inline-block' }}>
@@ -362,8 +364,8 @@ function Finish({ score, total, correct, result, rules, gameId, noXp, preview })
                 </div>
             )}
             {!preview && noXp && <div style={{ marginTop: 12, fontSize: 13, background: 'rgba(240,149,46,.25)', border: '1px solid rgba(240,149,46,.5)', borderRadius: 12, padding: '9px 13px', display: 'inline-block' }}>ℹ️ امتیاز (XP) این بازی را قبلاً گرفته‌ای — این دور فقط تمرین بود.</div>}
-            {!preview && passed && !noXp && <div style={{ marginTop: 14, fontSize: 14 }}>🏅 نشانِ «قهرمانِ این بازی» برایت ثبت شد!</div>}
-            {!preview && rules.group_race && !noXp && score > 0 && <div style={{ marginTop: 12, fontSize: 13.5, background: 'rgba(43,182,115,.22)', border: '1px solid rgba(43,182,115,.5)', borderRadius: 12, padding: '9px 13px', display: 'inline-block' }}>🏆 امتیازِ تو به مجموعِ امتیازِ تیمت اضافه شد و جایگاهِ تیمت را در رقابتِ گروهی بالا برد!</div>}
+            {sent === 'saved' && passed && !noXp && <div style={{ marginTop: 14, fontSize: 14 }}>🏅 نشانِ «قهرمانِ این بازی» برایت ثبت شد!</div>}
+            {sent === 'saved' && rules.group_race && !noXp && score > 0 && <div style={{ marginTop: 12, fontSize: 13.5, background: 'rgba(43,182,115,.22)', border: '1px solid rgba(43,182,115,.5)', borderRadius: 12, padding: '9px 13px', display: 'inline-block' }}>🏆 امتیازِ تو به مجموعِ امتیازِ تیمت اضافه شد و جایگاهِ تیمت را در رقابتِ گروهی بالا برد!</div>}
             <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 18, flexWrap: 'wrap' }}>
                 {preview
                     ? <>

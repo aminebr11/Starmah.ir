@@ -33,7 +33,7 @@ class StudentRecordData
             // سازگاری با داده‌های قدیمی که guardian_name مستقیم در settings بود
             'guardian_name' => $g['father_name'] ?? $g['mother_name'] ?? ($settings['guardian_name'] ?? null),
             'guardian_phone' => $g['phone'] ?? ($settings['guardian_phone'] ?? $s->parent_phone),
-            'parent_pin' => $g['pin'] ?? null,
+            'has_pin' => filled($g['pin'] ?? null),
             'theme_id' => $s->theme_id,
             'team' => $s->theme ? "{$s->theme->emoji} {$s->theme->name}" : null,
             'classroom_id' => $class?->id, 'class' => $class?->name, 'teacher' => $class?->teacher?->name,

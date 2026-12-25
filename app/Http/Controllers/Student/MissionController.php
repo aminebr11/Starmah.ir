@@ -548,6 +548,18 @@ class MissionController extends Controller
     public function submit(Request $request, GamificationService $game, LearningService $learning): JsonResponse
     {
         $data = $request->validate(['token' => ['required', 'string']]);
+        // پاسخِ ارسالِ قبلی در شبکه گم شده بود → همان نتیجه، بدونِ ثبت و امتیازِ دوباره
+        if ($done = $request->session()->get("mission_done.{$data['token']}")) {
+            return response()->json($done);
+        }
+        $res = $this->submitOnce($request, $data, $game, $learning);
+        $request->session()->put('mission_done', [$data['token'] => $res->getData(true)]);
+
+        return $res;
+    }
+
+    private function submitOnce(Request $request, array $data, GamificationService $game, LearningService $learning): JsonResponse
+    {
         $sess = $request->session()->pull("mission.{$data['token']}");
         abort_if(! $sess || empty($sess['items']), 419, 'جلسه‌ی مأموریت منقضی شده');
 

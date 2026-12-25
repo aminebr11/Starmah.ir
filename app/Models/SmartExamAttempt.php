@@ -12,6 +12,15 @@ class SmartExamAttempt extends Model
     ];
     protected $casts = ['progress' => 'array', 'rewarded' => 'boolean', 'started_at' => 'datetime', 'finished_at' => 'datetime', 'token_expires_at' => 'datetime', 'shadow' => 'boolean'];
 
+    /** تلاشِ تمام‌شده از دیدِ دانش‌آموز (تشریحیِ منتظرِ تصحیح هم تمام‌شده است). */
+    public const DONE = ['completed', 'needs_review'];
+
+    /**
+     * نسخه‌ی پاسخ‌های ذخیره‌شده: از ۲ به بعد پاسخ‌ها با شماره‌ی خودِ سؤال ذخیره می‌شوند.
+     * تلاش‌های قدیمی (بدونِ v) در آزمونِ تطبیقی/تصادفی با جای سؤال روی صفحه ذخیره شده‌اند.
+     */
+    public const PROGRESS_V = 2;
+
     /** «👻 ثبت نشود» هرگز به دانش‌آموز/والد فرستاده نشود (فقط کدِ سمتِ معلم آن را می‌خواند). */
     protected $hidden = ['shadow'];
 

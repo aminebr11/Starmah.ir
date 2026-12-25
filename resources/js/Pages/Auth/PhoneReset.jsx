@@ -1,4 +1,5 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { onlyDigits } from '@/lib/digits';
 import { useState, useEffect } from 'react';
 
 /** بازیابیِ رمز با کدِ پیامکی — دو گام: ارسالِ کد، سپس تأیید و رمزِ جدید. */
@@ -62,7 +63,7 @@ export default function PhoneReset() {
                             </div>
                             <div className="field">
                                 <label>کدِ پیامک‌شده</label>
-                                <input className="input" value={resetForm.data.code} onChange={(e) => resetForm.setData('code', e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="۶ رقم" dir="ltr" inputMode="numeric" style={{ letterSpacing: 6, fontWeight: 800 }} />
+                                <input className="input" value={resetForm.data.code} onChange={(e) => resetForm.setData('code', onlyDigits(e.target.value, 6))} placeholder="۶ رقم" dir="ltr" inputMode="numeric" style={{ letterSpacing: 6, fontWeight: 800 }} />
                                 {resetForm.errors.code && <div style={{ color: '#e8505b', fontSize: 12, marginTop: 4 }}>{resetForm.errors.code}</div>}
                             </div>
                             <div className="field">

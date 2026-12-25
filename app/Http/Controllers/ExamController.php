@@ -160,12 +160,16 @@ class ExamController extends Controller
             'answers' => ['required', 'array'],
         ]);
         $user = $request->user();
-        $sess = $request->session()->pull("exam.{$data['token']}");
+        $sess = $request->session()->get("exam.{$data['token']}");
         abort_if(! $sess, 419, 'جلسه منقضی شد');
 
         // ── توکن فقط برای همین آزمون و همین دانش‌آموز معتبر است ──
         abort_unless(($sess['assignment_id'] ?? null) === $assignment->id, 403, 'توکن برای این آزمون معتبر نیست.');
         abort_unless(($sess['student_id'] ?? null) === $user->id, 403);
+        // نتیجه ثبت شده ولی پاسخش در شبکه گم شده بود → همان نتیجه، بدونِ ثبتِ دوباره
+        if (isset($sess['result'])) {
+            return response()->json($sess['result']);
+        }
         abort_if(now()->timestamp > ($sess['expires_at'] ?? 0), 419, 'مهلت پاسخ‌گویی تمام شد.');
         $key = $sess['key'] ?? [];
 
@@ -221,6 +225,9 @@ class ExamController extends Controller
         ]);
         $ann->recipients()->sync([$user->id]);
 
-        return response()->json(['correct' => $correct, 'total' => $auto, 'points' => $points, 'desc' => $descCount]);
+        $result = ['correct' => $correct, 'total' => $auto, 'points' => $points, 'desc' => $descCount];
+        $request->session()->put("exam.{$data['token']}", ['result' => $result] + array_diff_key($sess, ['key' => 1]));
+
+        return response()->json($result);
     }
 }

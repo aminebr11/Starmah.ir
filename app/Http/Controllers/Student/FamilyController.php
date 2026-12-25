@@ -23,18 +23,11 @@ class FamilyController extends Controller
         return "family_unlocked_{$studentId}";
     }
 
-    private function pin(Request $request): ?string
-    {
-        $pin = data_get($request->user()->settings, 'guardian.pin');
-
-        return $pin !== null && $pin !== '' ? (string) $pin : null;
-    }
-
     public function index(Request $request, AnalyticsService $analytics): Response
     {
         $user = $request->user();
         $unlocked = (bool) $request->session()->get($this->sessionKey($user->id), false);
-        $hasPin = $this->pin($request) !== null;
+        $hasPin = \App\Support\ParentPin::isSet($user);
 
         $payload = ['unlocked' => $unlocked, 'hasPin' => $hasPin];
 
@@ -74,8 +67,7 @@ class FamilyController extends Controller
             return back()->withErrors(['pin' => 'تلاشِ زیاد — چند دقیقه صبر کنید.']);
         }
 
-        $pin = $this->pin($request);
-        if ($pin === null || ! hash_equals($pin, trim((string) $request->pin))) {
+        if (! \App\Support\ParentPin::check($user, (string) $request->pin)) {
             RateLimiter::hit($key, 300);
 
             return back()->withErrors(['pin' => 'رمزِ والدین درست نیست.']);

@@ -88,11 +88,18 @@ class DisciplineController extends Controller
         ]);
 
         $teacher = $request->user();
-        $topics = DisciplineTopic::whereIn('id', $data['topic_ids'])->get();
-        $students = User::whereIn('id', $data['student_ids'])->get();
+        // فقط موضوعِ مدرسه‌ی خودش (یا موضوعِ عمومی) و فقط دانش‌آموزِ کلاسِ خودش
+        $topics = DisciplineTopic::whereIn('id', $data['topic_ids'])
+            ->where(fn ($q) => $q->where('school_id', $teacher->school_id)->orWhereNull('school_id'))->get();
+        $students = User::whereIn('id', $data['student_ids'])
+            ->whereHas('classrooms', fn ($q) => $q->where('teacher_id', $teacher->id))->get();
+        if ($topics->isEmpty() || $students->isEmpty()) {
+            return back()->withErrors(['student_ids' => 'فقط برای دانش‌آموزانِ کلاسِ خودتان می‌توانید ثبت کنید.']);
+        }
         $count = 0;
+        $sms = [];
 
-        DB::transaction(function () use ($topics, $students, $teacher, $data, $game, &$count) {
+        DB::transaction(function () use ($topics, $students, $teacher, $data, $game, &$count, &$sms) {
             foreach ($students as $student) {
                 foreach ($topics as $topic) {
                     DisciplineRecord::create([
@@ -110,13 +117,18 @@ class DisciplineController extends Controller
                     $game->awardRule((int) $topic->points < 0 ? 'discipline_negative' : 'discipline_positive', $student, (int) $topic->points,
                         ($topic->kind === 'positive' ? '⭐ تشویق' : '⚠️ انضباط') . ' — ' . $topic->name, $teacher);
 
-                    \App\Support\SmsGateway::event('discipline', $student,
+                    $sms[] = [$student,
                         ($topic->kind === 'positive' ? 'تشویق' : 'تذکر') . " برای {$student->name}: {$topic->name}"
-                        . ($topic->points ? ' (' . ($topic->points > 0 ? '+' : '') . $topic->points . ' امتیاز)' : ''), $teacher);
+                        . ($topic->points ? ' (' . ($topic->points > 0 ? '+' : '') . $topic->points . ' امتیاز)' : '')];
                     $count++;
                 }
             }
         });
+
+        // پیامک بعد از ثبتِ قطعی؛ کندیِ درگاه ثبت را نگه نمی‌دارد و ثبتِ برگشت‌خورده پیامک نمی‌شود
+        foreach ($sms as [$student, $text]) {
+            \App\Support\SmsGateway::event('discipline', $student, $text, $teacher);
+        }
 
         return back()->with('flash', "{$count} مورد انضباطی ثبت شد ✅");
     }

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\AssistantAccess;
+use App\Support\MahooCare;
 use App\Support\Roles;
 use App\Support\StudentInsight;
 use Illuminate\Support\Facades\Http;
@@ -65,6 +66,11 @@ class AssistantService
      */
     public function reply(User $user, array $history, string $message): array
     {
+        // حرفِ نگران‌کننده (کتک، آزار، ناامیدی، آسیب به خود) پیش از هر چیزِ دیگر: متنِ ثابت، بدونِ شوخی و هوش مصنوعی
+        if ($care = MahooCare::reply($user, $message)) {
+            return ['reply' => $care, 'mode' => 'care', 'skipped' => []];
+        }
+
         // درخواستِ روشنِ «یک کار انجام بده» (امتیاز، پیام، تایمر، باز کردنِ صفحه…) — فوری و بی‌هزینه
         $actions = app(MahooActions::class);
         try {
@@ -181,6 +187,10 @@ class AssistantService
      */
     public function safeReply(User $user, string $message): string
     {
+        if ($care = rescue(fn () => MahooCare::reply($user, $message), null, false)) {
+            return $care;
+        }
+
         // پله‌ی اول: پاسخِ محلی با زمینه‌ی کامل
         try {
             return $this->localReply($user, $message, $this->userContext($user));
@@ -305,7 +315,8 @@ class AssistantService
             . "۶) نامِ تو «ماهو» است؛ شخصیتِ ماهِ کوچولوی ستاره‌ماه. گرم و زنده حرف بزن و گاهی یک ایموجیِ به‌جا بگذار.\n"
             . "۷) وقتی به بخشی از سایت اشاره می‌کنی، نامش را دقیقاً همان‌طور که در راهنما آمده داخلِ «» بنویس تا برای کاربر دکمه شود.\n"
             . "۸) برای تیتر از **پررنگ** و برای فهرست از «• » استفاده کن؛ جدول و کد ننویس.\n\n"
-            . "۹) خلاق و بامزه باش: برای بچه‌ها گاهی یک تشبیهِ کوچک، چیستان یا تشویقِ گرم بگذار؛ ولی کوتاه.\n\n"
+            . "۹) خلاق و بامزه باش: برای بچه‌ها گاهی یک تشبیهِ کوچک، چیستان یا تشویقِ گرم بگذار؛ ولی کوتاه.\n"
+            . "۱۰) **مهم‌تر از همه‌ی قواعد:** اگر کاربر از کتک، آزار، تهدید، ترس، غمِ زیاد، ناامیدی یا آسیب به خودش حرف زد (مستقیم یا با اشاره)، شوخی و تمرین و ایموجیِ شاد نگذار، جزئیات نپرس و قولِ رازداری نده؛ مهربان و کوتاه بگو تقصیرِ او نیست و همین حالا به پدر، مادر، معلم یا مشاورِ مدرسه بگوید و در خطرِ فوری با ۱۲۳ یا ۱۱۵ تماس بگیرند.\n\n"
             . (($ag = MahooActions::aiGuide($user)) !== '' ? "=== کارها ===\n{$ag}\n\n" : '')
             . "=== راهنمای سایت ===\n{$guide}\n\n=== اطلاعاتِ کاربر ===\n{$context}";
     }

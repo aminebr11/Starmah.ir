@@ -77,9 +77,7 @@ class ShadowController extends Controller
             $xp = $attempt->shadow ? 0 : ShadowService::voidExam($attempt);
         }
         // رتبه‌بندیِ ذخیره‌شده‌ی آزمونِ کلاسی هم تازه شود
-        if ($attempt->online_exam_id && ($oe = \App\Models\OnlineExam::find($attempt->online_exam_id)) && $oe->status === 'ended') {
-            rescue(fn () => \App\Models\OnlineExam::whereKey($oe->id)->update(['settings' => json_encode(array_diff_key($oe->settings ?? [], ['final' => 1]), JSON_UNESCAPED_UNICODE)]), null, true);
-        }
+        \App\Models\OnlineExam::forgetFinal($attempt->online_exam_id);
         $name = $attempt->student?->name;
         AuditLog::record($request->user(), '👻 ثبت نشود', "«{$name}» در آزمونِ «{$exam->title}»: باطل شد");
 

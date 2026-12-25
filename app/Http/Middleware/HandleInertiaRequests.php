@@ -47,7 +47,8 @@ class HandleInertiaRequests extends Middleware
             'ui' => \App\Support\Ui::current($request),
             'toast' => fn () => $request->session()->get('toast'),
             'auth' => [
-                'user'  => $user,
+                // فقط همین چهار فیلد: بقیه (کدِ ملی، نشانی، رمزِ والدین…) در کدِ صفحه دیده می‌شد
+                'user'  => $user?->only(['id', 'name', 'email', 'email_verified_at']),
                 'roles' => $user ? $user->getRoleNames() : [],
             ],
             // عکسِ کاربر و برندِ مدرسه — در همه‌ی داشبوردها (سایدبار/تاپ‌بار) استفاده می‌شود

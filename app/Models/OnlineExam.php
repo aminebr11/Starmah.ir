@@ -19,6 +19,14 @@ class OnlineExam extends Model
 
     public function room(): BelongsTo { return $this->belongsTo(OnlineRoom::class, 'room_id'); }
 
+    /** رتبه‌بندیِ ذخیره‌شده پاک شود تا با نمره‌ی تازه از نو حساب شود (بعد از باطل‌کردن یا تصحیحِ تشریحی). */
+    public static function forgetFinal(?int $id): void
+    {
+        if ($id && ($oe = self::find($id)) && $oe->status === 'ended') {
+            rescue(fn () => self::whereKey($oe->id)->update(['settings' => json_encode(array_diff_key($oe->settings ?? [], ['final' => 1]), JSON_UNESCAPED_UNICODE)]), null, true);
+        }
+    }
+
     public static function ready(): bool
     {
         return \App\Support\DbSchema::hasTable('online_exams') && \App\Support\DbSchema::hasColumn('smart_exam_attempts', 'online_exam_id');

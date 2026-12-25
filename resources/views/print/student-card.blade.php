@@ -57,16 +57,6 @@
         <div style="grid-column:span 2"><b>نشانی:</b> {{ $dash($s['address']) }}</div>
     </div>
 
-    @if($showPin && $s['parent_pin'])
-        <div class="advice" style="margin-top:10px">
-            🔐 <b>رمزِ ورودِ بخشِ والدین:</b> {{ $fa($s['parent_pin']) }}
-            <div style="color:var(--muted);font-size:10.5px;margin-top:2px">
-                این رمز محرمانه است و فقط باید به سرپرستِ همین دانش‌آموز داده شود.
-                اگر برگه را در پرونده بایگانی می‌کنید، این بخش را جدا کنید.
-            </div>
-        </div>
-    @endif
-
     <div class="sig">
         <div>امضای سرپرست</div>
         <div>امضای معلمِ کلاس</div>

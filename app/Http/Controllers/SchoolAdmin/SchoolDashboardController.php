@@ -182,6 +182,9 @@ class SchoolDashboardController extends Controller
                 ->whereIn('id', $data['recipient_ids'])->pluck('id')->all();
             $announcement->recipients()->sync($ids);
             $smsTargets = User::whereIn('id', $ids)->get();
+        } elseif ($data['audience'] === 'teachers') {
+            // «فقط معلم‌ها» به خانواده‌ها پیامک نمی‌شود؛ معلم آن را در پنل و بات می‌بیند
+            $smsTargets = collect();
         } else {
             // اطلاعیه‌ی عمومی → همه‌ی دانش‌آموزانِ مدرسه (یا همان پایه)
             $smsTargets = User::role(\App\Support\Roles::STUDENT)

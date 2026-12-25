@@ -3,6 +3,7 @@ import { usePage, router, Link } from '@inertiajs/react';
 import DashLayout, { teacherMenu } from '@/Layouts/DashLayout';
 import { useSort, SortTh, SortBar, firstName, lastName } from '@/lib/useSort';
 import { useRestart, RestartBar } from '@/Components/RestartTools';
+import { enDigits } from '@/lib/digits';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const mins = (s) => s >= 60 ? `${fa(Math.floor(s / 60))}د` : `${fa(s)}ث`;
@@ -15,7 +16,7 @@ const voidOne = (routeName, r) => {
 };
 
 export default function SmartExamReport() {
-    const { exam = {}, summary = {}, rows = [], perQuestion = [], studentAnswers = [], hard = [], weakTopics = [], buckets = {}, printedAt, gamesEnabled } = usePage().props;
+    const { exam = {}, summary = {}, rows = [], perQuestion = [], studentAnswers = [], hard = [], weakTopics = [], buckets = {}, printedAt, gamesEnabled, grading = [] } = usePage().props;
     const maxB = Math.max(1, ...Object.values(buckets));
     const qs = useSort(perQuestion, { num: 'i', pct: 'pct' }, { id: 'teacher-smart-report-q', firstDir: { pct: 'desc' } });
     const ans = useSort(studentAnswers, { name: (r) => firstName(r.name), family: (r) => lastName(r.name), ok: (r) => (r.perQuestion || []).filter((q) => q.ok).length },
@@ -66,6 +67,8 @@ export default function SmartExamReport() {
                         {weakTopics.length > 0 && <div style={{ marginTop: 10 }}><b style={{ fontSize: 13 }}>مباحث ضعیف: </b>{weakTopics.map((w, i) => <span key={i} className="smart-tag sample" style={{ marginInlineEnd: 4 }}>{w.topic} ({fa(w.pct)}٪)</span>)}</div>}
                     </div>
                 </div>
+
+                {grading.length > 0 && <Grading list={grading} />}
 
                 <div className="smart-panel">
                     <div className="smart-h" style={{ fontSize: 15 }}>👥 عملکرد دانش‌آموزان</div>
@@ -137,9 +140,9 @@ function ReleaseTable({ rows, exam }) {
                                 <td><input type="checkbox" checked={sel.includes(r.student_id)} onChange={() => toggle(r.student_id)} /></td>
                                 <td>{fa(i + 1)}</td><td style={{ fontWeight: 700 }}>{r.name}{r.shadow && <span title="ثبت نشد: در میانگین، رتبه و امتیاز حساب نمی‌شود" style={{ marginInlineStart: 6, fontSize: 11.5, fontWeight: 800, background: '#efe9ff', color: '#5b34c9', borderRadius: 99, padding: '1px 7px' }}>👻 ثبت نشد</span>}</td>
                                 <td>{fa(r.score)}/{fa(r.max)}</td>
-                                <td><span className={`tag ${r.percent >= 50 ? 'tag-ok' : 'tag-warn'}`}>{fa(r.percent)}٪</span></td>
+                                <td>{r.status === 'completed' ? <span className={`tag ${r.percent >= 50 ? 'tag-ok' : 'tag-warn'}`}>{fa(r.percent)}٪</span> : '—'}</td>
                                 <td>{fa(r.attempts)}</td><td>{mins(r.duration || 0)}</td>
-                                <td>{r.status === 'completed' ? '✅' : r.status === 'needs_review' ? '📝 بررسی' : '⏳'}</td>
+                                <td>{r.status === 'completed' ? '✅' : r.status === 'needs_review' ? '✍️ منتظرِ تصحیح' : '⏳ نیمه‌کاره'}</td>
                                 <td style={{ whiteSpace: 'nowrap' }}><button type="button" onClick={() => restart.restart([r.student_id], `«${r.name}»`)} disabled={busy} className="rs-one">🔁 دوباره</button>
                                     {!r.shadow && r.status !== 'in_progress' && <button type="button" onClick={() => voidOne('teacher.shadow.exam', r)} className="rs-one" title="👻 باطل: نمره ثبت نشود (مثلاً وقتی والد به‌جای دانش‌آموز جواب داده)" style={{ marginInlineStart: 4 }}>🚫 باطل</button>}</td>
                             </tr>
@@ -149,6 +152,60 @@ function ReleaseTable({ rows, exam }) {
             </div>
             </>}
         </>
+    );
+}
+
+/** تصحیحِ سؤال‌های تشریحی: تا معلم نمره ندهد، نتیجه و امتیازِ دانش‌آموز نهایی نمی‌شود. */
+function Grading({ list }) {
+    const waiting = list.filter((a) => a.pending);
+    const done = list.filter((a) => !a.pending);
+    const [showDone, setShowDone] = useState(false);
+    return (
+        <div className="smart-panel" style={waiting.length ? { borderInlineStart: '5px solid #f0b32e' } : undefined}>
+            <div className="smart-h" style={{ fontSize: 15 }}>✍️ تصحیحِ سؤال‌های تشریحی {waiting.length > 0 && <span className="smart-badge">{fa(waiting.length)} برگه منتظر</span>}</div>
+            <p className="smart-muted">{waiting.length ? 'برای هر جواب نمره بدهید و «ثبتِ نمره» را بزنید. همان لحظه نتیجه نهایی می‌شود و به دانش‌آموز خبر می‌رسد.' : 'همه‌ی برگه‌ها تصحیح شده‌اند.'}</p>
+            <div style={{ display: 'grid', gap: 12, marginTop: 8 }}>
+                {waiting.map((a) => <Sheet key={a.id} a={a} />)}
+                {showDone && done.map((a) => <Sheet key={a.id} a={a} />)}
+            </div>
+            {done.length > 0 && <button type="button" onClick={() => setShowDone(!showDone)} className="smart-btn ghost sm" style={{ marginTop: 10 }}>{showDone ? 'بستنِ تصحیح‌شده‌ها' : `اصلاحِ نمره‌ی ${fa(done.length)} برگه‌ی تصحیح‌شده`}</button>}
+        </div>
+    );
+}
+
+function Sheet({ a }) {
+    const [marks, setMarks] = useState(() => Object.fromEntries(a.items.map((q) => [q.id, a.pending ? '' : String(q.mark)])));
+    const [busy, setBusy] = useState(false);
+    const [err, setErr] = useState('');
+    const save = () => {
+        const out = Object.fromEntries(Object.entries(marks).map(([k, v]) => [k, enDigits(v).replace(/[٫/]/g, '.').trim()]));
+        const bad = a.items.find((q) => out[q.id] === '' || Number.isNaN(Number(out[q.id])) || Number(out[q.id]) < 0 || Number(out[q.id]) > q.points);
+        if (bad) { setErr(`برای سؤال ${fa(bad.i + 1)} نمره‌ای بین ۰ و ${fa(bad.points)} بنویسید.`); return; }
+        setErr(''); setBusy(true);
+        router.post(route('teacher.smart.grade', a.id), { marks: out }, { preserveScroll: true, onError: (e) => setErr(Object.values(e)[0] || 'ثبت نشد.'), onFinish: () => setBusy(false) });
+    };
+    return (
+        <div style={{ border: '1px solid var(--sm-line, #eee)', borderRadius: 12, padding: 12 }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <b>{a.name}</b>{a.no > 1 && <span className="smart-tag sample" style={{ fontSize: 12 }}>تلاشِ {fa(a.no)}</span>}
+                <span className="smart-muted" style={{ marginInlineStart: 'auto' }}>بخشِ خودکار: {fa(a.auto)} · کلِ بارم: {fa(a.max)}</span>
+            </div>
+            {a.items.map((q) => (
+                <div key={q.id} style={{ marginTop: 10, paddingTop: 10, borderTop: '1px dashed var(--sm-line, #eee)' }}>
+                    <div style={{ fontWeight: 700, fontSize: 13.5, lineHeight: 1.9 }}>{fa(q.i + 1)}. {q.prompt}</div>
+                    <div style={{ background: '#f6f4fd', color: '#2b2440', borderRadius: 10, padding: '8px 12px', marginTop: 6, fontSize: 14, lineHeight: 2, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{q.text || <span style={{ opacity: .6 }}>جوابی ننوشته است.</span>}</div>
+                    {q.model && <div className="smart-muted" style={{ marginTop: 4 }}>پاسخِ نمونه: {q.model}</div>}
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
+                        <input inputMode="decimal" dir="ltr" aria-label={`نمره‌ی سؤال ${fa(q.i + 1)}`} value={marks[q.id]} onChange={(e) => setMarks({ ...marks, [q.id]: e.target.value })}
+                            style={{ width: 72, fontSize: 16, textAlign: 'center', borderRadius: 10, border: '1.5px solid #cfc8ea', padding: '7px 6px', color: '#2b2440', background: '#fff' }} />
+                        <span style={{ fontSize: 13 }}>از {fa(q.points)}</span>
+                        {[[q.points, 'کامل'], [q.points / 2, 'نصف'], [0, 'صفر']].map(([v, l]) => <button key={l} type="button" onClick={() => setMarks({ ...marks, [q.id]: String(v) })} className="smart-btn ghost sm">{l}</button>)}
+                    </div>
+                </div>
+            ))}
+            {err && <div role="alert" style={{ color: '#c0303c', fontWeight: 700, fontSize: 13, marginTop: 8 }}>{err}</div>}
+            <button type="button" onClick={save} disabled={busy} className="smart-btn sm" style={{ marginTop: 10 }}>{busy ? 'در حالِ ثبت…' : '✅ ثبتِ نمره'}</button>
+        </div>
     );
 }
 

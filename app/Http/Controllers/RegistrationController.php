@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -117,6 +118,7 @@ class RegistrationController extends Controller
 
     public function studentStore(Request $request): RedirectResponse
     {
+        \App\Support\FaText::cleanInput($request, ['national_id', 'parent_pin'], ['phone', 'parent_phone']);
         $data = $request->validate([
             'first_name'   => ['required', 'string', 'max:60'],
             'last_name'    => ['required', 'string', 'max:60'],
@@ -127,6 +129,7 @@ class RegistrationController extends Controller
             'phone'        => ['required', 'string', 'max:20'],
             'password'     => ['required', 'string', 'min:6', 'confirmed'],
             'classroom_id' => ['required', 'exists:classrooms,id'],
+            'join_code'    => ['required', 'string', 'max:20'],
             'theme_id'     => ['required', 'exists:themes,id'],
             // اطلاعاتِ سرپرست/والدین
             'father_name'    => ['nullable', 'string', 'max:80'],
@@ -140,12 +143,26 @@ class RegistrationController extends Controller
             'avatar'         => ['nullable', 'file', 'max:4096'],
         ], [
             'password.confirmed' => 'تکرارِ رمزِ عبور با رمز یکی نیست.',
+            'join_code.required' => 'کدِ کلاس را وارد کنید؛ معلم این کد را به شما می‌دهد.',
             'parent_phone.required' => 'شماره‌ی موبایلِ والد/سرپرست را وارد کنید.',
             'national_id.digits'    => 'کدِ ملی باید ۱۰ رقم باشد.',
             'avatar.max'            => 'حجمِ عکس بیش از حد است. دوباره عکس بگیرید تا خودکار فشرده شود.',
         ]);
 
         $classroom = Classroom::findOrFail($data['classroom_id']);
+
+        // کدِ کلاس را فقط معلم به خانواده می‌دهد؛ غریبه بدونِ آن عضو نمی‌شود. فقط کدِ غلط شمرده می‌شود
+        // تا ثبت‌نامِ یک کلاس از اینترنتِ مشترکِ مدرسه گیر نکند.
+        $key = 'join-code:' . $request->ip();
+        if (RateLimiter::tooManyAttempts($key, 20)) {
+            return back()->withErrors(['join_code' => 'کدِ اشتباه زیاد وارد شد؛ ده دقیقه صبر کنید و کد را از معلم بپرسید.']);
+        }
+        $typed = strtoupper(preg_replace('/\s+/u', '', \App\Support\FaText::digits($data['join_code'])));
+        if (! hash_equals(strtoupper((string) $classroom->join_code), $typed)) {
+            RateLimiter::hit($key, 600);
+
+            return back()->withErrors(['join_code' => 'کدِ کلاس درست نیست. کد را از معلم یا مدیرِ مدرسه بگیرید.']);
+        }
 
         // محدودیت طرح: انقضای اشتراک و سقف دانش‌آموز در هر کلاس
         $school = $classroom->school;
@@ -163,6 +180,7 @@ class RegistrationController extends Controller
             return back()->withErrors(['phone' => 'این شماره قبلاً در این مدرسه ثبت شده است.']);
         }
 
+        $pin = ! empty($data['parent_pin']) ? $data['parent_pin'] : (string) random_int(10000, 99999);
         $student = User::create([
             'school_id'   => $classroom->school_id,
             'name'        => trim($data['first_name'] . ' ' . $data['last_name']),
@@ -185,7 +203,7 @@ class RegistrationController extends Controller
                     'phone'       => $data['parent_phone'] ?? null,
                     'address'     => $data['address'] ?? null,
                     // رمزِ «بخشِ والدین» — اگر در فرم داده نشد، خودکار ساخته می‌شود
-                    'pin'         => $data['parent_pin'] ?? (string) random_int(10000, 99999),
+                    'pin'         => \App\Support\ParentPin::make($pin),
                 ], fn ($v) => $v !== null && $v !== ''),
             ],
         ]);
@@ -202,7 +220,7 @@ class RegistrationController extends Controller
         // پیامکِ خوش‌آمد به دانش‌آموز و ولی (رمزی که خودش انتخاب کرده فرستاده نمی‌شود)
         \App\Support\SmsGateway::welcome($student, [
             'classroom' => $classroom, 'teacher' => $classroom->teacher,
-            'pin' => $student->settings['guardian']['pin'] ?? null,
+            'pin' => $pin,
         ]);
 
         Auth::login($student);

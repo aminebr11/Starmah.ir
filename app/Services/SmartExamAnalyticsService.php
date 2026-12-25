@@ -17,7 +17,7 @@ class SmartExamAnalyticsService
         // «👻 ثبت نشود»: در جدول با برچسب می‌آید ولی در میانگین‌ها و آمارِ سؤال‌ها حساب نمی‌شود
         $isShadow = fn ($a) => ShadowService::is($a);
         $real = $attempts->reject($isShadow);
-        $completed = $real->where('status', 'completed');
+        $completed = $real->whereIn('status', SmartExamAttempt::DONE);
 
         $rows = $attempts->groupBy('student_id')->map(function ($g, $sid) use ($isShadow) {
             $best = $g->reject($isShadow)->sortByDesc('score')->first() ?? $g->sortByDesc('score')->first();
@@ -38,19 +38,23 @@ class SmartExamAnalyticsService
         $allAnswers = \App\Models\SmartExamAnswer::whereIn('attempt_id', $real->pluck('id'))->get();
 
         // درصد پاسخ صحیح هر سؤال + نامِ اشتباه‌کنندگان + سؤال‌های دشوار
+        $marked = $real->where('status', 'completed')->pluck('id')->flip();
         $perQuestion = [];
         foreach ($exam->questions->values() as $i => $q) {
             $ans = $allAnswers->where('q_index', $i);
             $answered = $ans->count();
             $correct = $ans->where('correct', true)->count();
-            $wrongNames = $ans->where('correct', false)
+            $wrongNames = $ans->filter(fn ($a) => $a->correct === false)
                 ->map(fn ($a) => $attemptStudent[$a->attempt_id] ?? null)->filter()->unique()->values()->all();
+            // تشریحی: سهمِ نمره‌ی معلم؛ جوابِ تصحیح‌نشده در درصد حساب نمی‌شود
+            $parts = $ans->map(fn ($a) => $a->correct !== null ? (float) $a->correct
+                : ($marked->has($a->attempt_id) && $q->points > 0 ? $a->awarded / $q->points : null))->filter(fn ($v) => $v !== null);
             $perQuestion[] = [
                 'i' => $i, 'prompt' => $q->prompt, 'topic' => $q->topic, 'type' => $q->type,
                 'answered' => $answered, 'correct' => $correct,
                 'wrong' => max(0, $answered - $correct - $ans->whereNull('correct')->count()),
                 'wrongNames' => $wrongNames,
-                'pct' => $answered ? (int) round($correct / $answered * 100) : null,
+                'pct' => $parts->isNotEmpty() ? (int) round($parts->avg() * 100) : null,
             ];
         }
 
@@ -74,12 +78,14 @@ class SmartExamAnalyticsService
             ->groupBy('topic')->map(fn ($g, $t) => ['topic' => $t, 'pct' => (int) round($g->avg('pct'))])
             ->filter(fn ($x) => $x['pct'] < 60)->sortBy('pct')->values();
 
-        $percents = $rows->where('shadow', false)->pluck('percent');
+        // میانگین و توزیع فقط از نمره‌های نهایی؛ نیمه‌کاره یا منتظرِ تصحیح «صفر» حساب نمی‌شود
+        $percents = $rows->where('shadow', false)->where('status', 'completed')->pluck('percent');
         return [
             'summary' => [
                 'targeted' => $this->targetCount($exam),
                 'started' => $rows->where('shadow', false)->count(),
                 'shadow' => $rows->where('shadow', true)->count(),
+                'pending' => $real->where('status', 'needs_review')->count(),
                 'completed' => $completed->groupBy('student_id')->count(),
                 'avg' => $percents->count() ? (int) round($percents->avg()) : 0,
                 'pass' => $percents->count() ? (int) round($percents->filter(fn ($p) => $p >= 50)->count() / $percents->count() * 100) : 0,
@@ -105,12 +111,15 @@ class SmartExamAnalyticsService
         $byTopic = [];
         foreach ($attempt->answers as $a) {
             $q = $qByIndex[$a->q_index] ?? null;
+            if ($a->correct === null && $attempt->status !== 'completed') {
+                continue;   // تشریحیِ منتظرِ تصحیح: نه درست، نه غلط
+            }
+            $part = $a->correct !== null ? (float) $a->correct : ($q && $q->points > 0 ? $a->awarded / $q->points : 0.0);
             $topic = $q?->topic ?: ($exam->topic ?: 'عمومی');
             $byTopic[$topic] ??= ['correct' => 0, 'total' => 0];
             $byTopic[$topic]['total']++;
-            if ($a->correct) {
-                $byTopic[$topic]['correct']++;
-            } elseif ($q) {
+            $byTopic[$topic]['correct'] += $part;
+            if ($part < 0.5 && $q) {
                 $wrong[] = ['prompt' => $q->prompt, 'explanation' => $q->explanation, 'topic' => $topic];
             }
         }
@@ -121,7 +130,7 @@ class SmartExamAnalyticsService
 
         // پاسخنامه‌ی کامل: هر سؤال، پاسخِ دانش‌آموز و پاسخِ درست
         $ansByIndex = $attempt->answers->keyBy('q_index');
-        $review = $qByIndex->map(function ($q, $i) use ($ansByIndex) {
+        $review = $qByIndex->map(function ($q, $i) use ($ansByIndex, $attempt) {
             $a = $ansByIndex->get($i);
             $mine = $a ? (is_array($a->value) ? ($a->value['value'] ?? '') : $a->value) : '';
             $type = $q->type;
@@ -137,7 +146,9 @@ class SmartExamAnalyticsService
                 'choices' => collect($q->choices ?? [])->map(fn ($c) => (string) ($c['value'] ?? ''))->all(),
                 'mine' => (string) ($mine ?? ''),
                 'correct' => $type === 'desc' ? null : (string) $correctVal,
-                'is_correct' => $a ? (bool) $a->correct : null,
+                'is_correct' => $a && $a->correct !== null ? (bool) $a->correct : null,
+                // نمره‌ی تشریحی فقط بعد از تصحیحِ معلم
+                'mark' => $type === 'desc' && $a && $attempt->status === 'completed' ? (float) $a->awarded : null, 'points' => (int) $q->points,
                 'explanation' => $q->explanation,
             ];
         })->values();

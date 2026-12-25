@@ -1,5 +1,5 @@
-import { usePage, router } from '@inertiajs/react';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { Link, usePage, router } from '@inertiajs/react';
+import { useState, useEffect, useRef } from 'react';
 import useLeaveGuard from '@/lib/useLeaveGuard';
 import axios from 'axios';
 import ThemedDash from '@/Layouts/ThemedDash';
@@ -7,51 +7,96 @@ import ReadAloud from '@/Components/ReadAloud';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 
+/** نسخه‌ی پشتیبانِ جواب‌ها روی همین گوشی (تا وقتی نتیجه ثبت شود). */
+const readBox = (k) => { try { return (k && JSON.parse(localStorage.getItem(k))) || {}; } catch { return {}; } };
+const writeBox = (k, v) => { try { if (!k) return; if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch { /* حافظه‌ی پر یا بسته */ } };
+
+/** درخواستی که با بسته‌شدنِ صفحه نیمه‌کاره نمی‌ماند. */
+const beacon = (url, data) => {
+    const x = decodeURIComponent((document.cookie.match(/XSRF-TOKEN=([^;]+)/) || [])[1] || '');
+    try { fetch(url, { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': x }, body: JSON.stringify(data) }).catch(() => {}); } catch { /* مرورگرِ قدیمی */ }
+};
+
 export default function SmartExamTake() {
-    const { exam = {}, token, questions = [], saved = {}, preview = null, a11y = null } = usePage().props;
+    const { exam = {}, token, attemptId, leftSec = null, questions = [], saved = {}, preview = null, a11y = null } = usePage().props;
     const rules = exam.rules || {};
     const onePer = exam.onePerPage;
     const total = questions.length;
 
-    const [answers, setAnswers] = useState(saved.answers || {});
+    // پاسخ‌ها با شماره‌ی خودِ سؤال (question.i) نگه داشته می‌شوند، نه جای آن روی صفحه؛
+    // وگرنه در آزمونِ «ترتیبِ تصادفی» و «تطبیقی» جواب به پای سؤالِ دیگری نوشته می‌شود.
+    const boxKey = preview ? null : `smart-exam-${attemptId}`;
+    const [answers, setAnswers] = useState(() => ({ ...(saved.answers || {}), ...readBox(boxKey) }));
     const [idx, setIdx] = useState(0);
     const [submitting, setSubmitting] = useState(false);
     // نتیجه‌ی محلیِ پیش‌نمایش — هیچ‌چیز به سرور نمی‌رود
     const [pv, setPv] = useState(null);
-    const startRef = useRef(Date.now());
-    const durationSec = (rules.duration || 60) * 60;
-    const [left, setLeft] = useState(durationSec);
-    useLeaveGuard(!submitting && !pv && !preview, '⚠️ آزمون هنوز تمام نشده! اگر الان بیرون بروی، نیمه‌کاره می‌ماند و امتیازت صفر ثبت می‌شود.\n\nبیرون می‌روی؟');
+    // زمانِ باقی‌مانده را سرور می‌گوید؛ تازه‌کردنِ صفحه تایمر را از نو شروع نمی‌کند
+    const totalSec = leftSec ?? (Number(rules.duration) || 60) * 60;
+    const endsAt = useRef(Date.now() + totalSec * 1000);
+    const [left, setLeft] = useState(totalSec);
+    const [net, setNet] = useState('saved');   // saved | saving | offline
+    useLeaveGuard(!submitting && !pv && !preview, 'آزمون هنوز تمام نشده. جواب‌هایت ذخیره می‌شود و می‌توانی برگردی، ولی زمان همین‌طور می‌گذرد.\n\nبیرون می‌روی؟');
 
-    // تایمر واقعی
+    // تایمر و ارسالِ خودکار همیشه آخرین جواب‌ها را می‌خوانند (نه جواب‌های لحظه‌ی بازشدنِ صفحه)
+    const live = useRef({});
+    live.current = { answers, submit: (auto) => doSubmit(auto) };
+    const sending = useRef(false);
+    const alive = useRef(true);
+    useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+
     useEffect(() => {
         const t = setInterval(() => {
-            const elapsed = Math.floor((Date.now() - startRef.current) / 1000);
-            const rem = durationSec - elapsed;
+            const rem = Math.round((endsAt.current - Date.now()) / 1000);
             setLeft(rem);
-            if (rem <= 0) { clearInterval(t); doSubmit(true); }
+            if (rem <= 0) { clearInterval(t); live.current.submit(true); }
         }, 1000);
         return () => clearInterval(t);
     }, []);
 
-    // ذخیره‌ی خودکار هر ۱۵ ثانیه (ادامه بعد از قطع اینترنت)
-    const saveProgress = useCallback(() => {
-        if (preview) return;   // در پیش‌نمایش چیزی ذخیره نمی‌شود
-        axios.post(route('student.smart.save', exam.id), { token, progress: { answers } }).catch(() => {});
-    }, [answers, preview]);
-    useEffect(() => { const t = setInterval(saveProgress, 15000); return () => clearInterval(t); }, [saveProgress]);
+    // ذخیره‌ی خودکار: همان لحظه روی گوشی، و حدودِ ۲ ثانیه بعد روی سرور (قطع شد → هر ۸ ثانیه دوباره)
+    const saver = useRef({ busy: false, dirty: false, timer: null });
+    const push = () => {
+        const s = saver.current;
+        clearTimeout(s.timer);
+        if (preview || s.busy || sending.current || !alive.current) return;
+        s.busy = true; s.dirty = false;
+        axios.post(route('student.smart.save', exam.id), { token, progress: { answers: live.current.answers } }, { timeout: 15000 })
+            .then(() => { if (!s.dirty) setNet('saved'); })
+            .catch(() => { s.dirty = true; setNet('offline'); })
+            .finally(() => { s.busy = false; if (s.dirty && alive.current) s.timer = setTimeout(push, 8000); });
+    };
+    const first = useRef(true);
+    useEffect(() => {
+        if (preview) return;
+        if (first.current) { first.current = false; if (!Object.keys(readBox(boxKey)).length) return; }
+        writeBox(boxKey, answers);
+        saver.current.dirty = true;
+        setNet((n) => (n === 'offline' ? n : 'saving'));
+        clearTimeout(saver.current.timer);
+        saver.current.timer = setTimeout(push, 2000);
+    }, [answers]);
+    useEffect(() => {
+        // بستنِ برنامه یا رفتن به برنامه‌ی دیگر: آخرین جواب همان لحظه فرستاده می‌شود
+        const flush = () => { if (document.visibilityState === 'hidden' && saver.current.dirty && !sending.current) beacon(route('student.smart.save', exam.id), { token, progress: { answers: live.current.answers } }); };
+        const online = () => { if (saver.current.dirty) push(); };
+        document.addEventListener('visibilitychange', flush);
+        window.addEventListener('online', online);
+        return () => { clearTimeout(saver.current.timer); document.removeEventListener('visibilitychange', flush); window.removeEventListener('online', online); };
+    }, []);
 
-    const setAns = (i, value) => setAnswers((a) => ({ ...a, [i]: { i, value } }));
-    const answeredCount = Object.values(answers).filter((a) => a?.value != null && a.value !== '').length;
+    const setAns = (i, value) => { if (!sending.current) setAnswers((a) => ({ ...a, [i]: { i, value } })); };
+    const isAnswered = (qq) => { const v = answers[qq.i]?.value; return v != null && v !== ''; };
+    const answeredCount = questions.filter(isAnswered).length;
 
     const doSubmit = (auto = false) => {
-        if (submitting) return;
+        if (sending.current) return;
         if (!auto && answeredCount < total && !confirm(`${fa(total - answeredCount)} سؤال بی‌پاسخ مانده. ارسال نهایی؟`)) return;
 
         // پیش‌نمایشِ معلم: تصحیح همین‌جا انجام می‌شود، نه روی سرور
         if (preview) {
             const rows = questions.map((qq, i) => {
-                const given = answers[i]?.value ?? null;
+                const given = answers[qq.i ?? i]?.value ?? null;
                 const right = (qq.choices || []).find((c) => c.correct)?.value
                     ?? (Array.isArray(qq.answer) ? qq.answer[0] : qq.answer) ?? null;
                 const auto2 = qq.type === 'mc' || qq.type === 'tf';
@@ -75,21 +120,32 @@ export default function SmartExamTake() {
             return;
         }
 
+        sending.current = true;
+        clearTimeout(saver.current.timer);
         setSubmitting(true);
-        const duration = Math.round((Date.now() - startRef.current) / 1000);
-        router.post(route('student.smart.submit', exam.id), { token, answers: Object.values(answers), duration_sec: duration }, {
-            onFinish: () => setSubmitting(false),
-        });
+        const send = () => {
+            if (!alive.current) return;
+            axios.post(route('student.smart.submit', exam.id), { token, answers: Object.values(live.current.answers) }, { timeout: 25000 })
+                .then((res) => { writeBox(boxKey, null); setNet('saved'); router.visit(res.data.url, { replace: true }); })
+                .catch((e) => {
+                    const st = e.response?.status;
+                    if (st === 419 || st === 401) { window.location.reload(); return; }   // نشست تمام شده؛ جواب‌ها روی گوشی مانده‌اند
+                    if (st === 403 || st === 404) { setNet('gone'); return; }
+                    setNet('offline');
+                    setTimeout(send, 5000);
+                });
+        };
+        send();
     };
 
     const mm = String(Math.max(0, Math.floor(left / 60))).padStart(2, '0');
     const ss = String(Math.max(0, left % 60)).padStart(2, '0');
     const q = questions[idx];
 
-    const Question = (question, i) => (
+    const Question = (question, pos) => { const i = question.i ?? pos; return (
         <div key={i} className="k3-card" style={{ marginBottom: onePer ? 0 : 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
-                <span style={{ fontSize: 12.5, opacity: .75 }}>سؤال {fa(i + 1)} از {fa(total)} · بارم {fa(question.points)}</span>
+                <span style={{ fontSize: 12.5, opacity: .75 }}>سؤال {fa(pos + 1)} از {fa(total)} · بارم {fa(question.points)}</span>
                 {a11y?.readAloud !== false && <ReadAloud text={question.prompt} />}
             </div>
             {question.media && <img src={question.media} alt="" style={{ maxWidth: '100%', borderRadius: 12, marginBottom: 10 }} />}
@@ -112,7 +168,7 @@ export default function SmartExamTake() {
                 </div>
             )}
         </div>
-    );
+    ); };
 
     if (preview && pv) return <PreviewResult pv={pv} exam={exam} preview={preview} onRetry={() => { setPv(null); setAnswers({}); setIdx(0); }} />;
 
@@ -141,8 +197,16 @@ export default function SmartExamTake() {
                 <div style={{ height: 10, borderRadius: 6, background: 'rgba(255,255,255,.18)', overflow: 'hidden', marginTop: 10 }}>
                     <div style={{ width: `${(answeredCount / total) * 100}%`, height: '100%', background: 'linear-gradient(90deg,#a78bfa,#7c3aed)', transition: 'width .3s' }} />
                 </div>
-                <div style={{ fontSize: 11.5, opacity: .85, marginTop: 5 }}>پاسخ‌داده: {fa(answeredCount)} از {fa(total)} · {preview ? 'پیش‌نمایش — چیزی ذخیره نمی‌شود' : 'ذخیره‌ی خودکار فعال 💾'}</div>
+                <div style={{ fontSize: 11.5, opacity: .85, marginTop: 5 }}>پاسخ‌داده: {fa(answeredCount)} از {fa(total)} · {preview ? 'پیش‌نمایش — چیزی ذخیره نمی‌شود' : net === 'saved' ? 'ذخیره شد 💾' : net === 'offline' ? '📶 اینترنت ضعیف است؛ جواب‌هایت روی همین گوشی مانده' : 'در حالِ ذخیره…'}</div>
             </div>
+
+            {submitting && (
+                <div className="k3-card" role="status" style={{ marginTop: 14, textAlign: 'center', fontWeight: 800, lineHeight: 2 }}>
+                    {net === 'gone' ? <>معلم این آزمون را از نو باز کرده یا بسته است. <Link href={route('student.smart.index')} style={{ color: '#ffd27a' }}>بازگشت به آزمون‌ها</Link></>
+                        : net === 'offline' ? '📶 اینترنت قطع است. نگران نباش؛ جواب‌هایت مانده و تا وصل شود خودمان دوباره می‌فرستیم. این صفحه را نبند.'
+                            : left <= 0 ? '⏱ وقت تمام شد. داریم جواب‌هایت را می‌فرستیم…' : 'داریم جواب‌هایت را می‌فرستیم…'}
+                </div>
+            )}
 
             <div style={{ marginTop: 14 }}>
                 {onePer ? Question(q, idx) : questions.map((qq, i) => Question(qq, i))}
@@ -158,7 +222,7 @@ export default function SmartExamTake() {
                     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginInlineStart: 'auto' }}>
                         {questions.map((_, i) => (
                             <button key={i} onClick={() => setIdx(i)} style={{ width: 30, height: 30, borderRadius: 8, border: 0, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 800, fontSize: 12,
-                                background: i === idx ? '#7c3aed' : answers[i]?.value != null && answers[i]?.value !== '' ? '#2bb673' : 'rgba(255,255,255,.12)', color: '#fff' }}>{fa(i + 1)}</button>
+                                background: i === idx ? '#7c3aed' : isAnswered(questions[i]) ? '#2bb673' : 'rgba(255,255,255,.12)', color: '#fff' }}>{fa(i + 1)}</button>
                         ))}
                     </div>
                 </div>

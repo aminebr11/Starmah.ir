@@ -127,6 +127,12 @@ class ActivityNotifier
         return count($ids);
     }
 
+    /** «تصحیح شد» — فقط برای همان دانش‌آموز. */
+    public static function examGraded(SmartExam $exam, int $studentId, string $body): void
+    {
+        rescue(fn () => self::send((int) $exam->school_id, (int) $exam->teacher_id, '✍️ آزمونت تصحیح شد — ' . $exam->title, $body, self::examLink($exam->id), [$studentId]), null, true);
+    }
+
     /* ─────────── بازی ─────────── */
 
     /**
@@ -183,7 +189,7 @@ class ActivityNotifier
 
             if ($contentChanged) {
                 // فقط کسانی که هنوز آزمون را تمام نکرده‌اند خبرِ تغییر را لازم دارند
-                $finished = DB::table('smart_exam_attempts')->where('smart_exam_id', $exam->id)->where('status', 'completed')->pluck('student_id')->map(fn ($v) => (int) $v)->all();
+                $finished = DB::table('smart_exam_attempts')->where('smart_exam_id', $exam->id)->whereIn('status', \App\Models\SmartExamAttempt::DONE)->pluck('student_id')->map(fn ($v) => (int) $v)->all();
                 $again = array_values(array_diff(array_intersect($audience, $done), $finished));
                 $n += self::send($exam->school_id, $exam->teacher_id, '🔄 آزمون به‌روز شد — ' . $exam->title,
                     "معلم آزمونِ «{$exam->title}» را ویرایش کرد. پیش از شرکت، دوباره نگاهش کن.", self::examLink($exam->id), $again);

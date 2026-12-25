@@ -91,7 +91,9 @@ class ActivityController extends Controller
         $points = \App\Support\XpRules::forSchool($schoolId, 'class_activity', (int) $classActivity->points);
 
         $count = 0;
-        foreach (\App\Models\User::whereIn('id', $data['student_ids'])->get() as $student) {
+        // فقط دانش‌آموزِ کلاس‌های خودِ معلم
+        foreach (\App\Models\User::whereIn('id', $data['student_ids'])
+            ->whereHas('classrooms', fn ($q) => $q->where('teacher_id', $request->user()->id))->get() as $student) {
             if ($game->awardActivity($classActivity, $student, $request->user())) {
                 $count++;
             }

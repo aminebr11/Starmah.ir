@@ -66,7 +66,7 @@ Route::middleware('guest')->group(function () {
     Route::post('/register/school', [RegistrationController::class, 'schoolStore'])->name('register.school.store');
     Route::get('/register/thanks', [RegistrationController::class, 'thanks'])->name('register.thanks');
     Route::get('/register/student', [RegistrationController::class, 'studentForm'])->name('register.student');
-    Route::post('/register/student', [RegistrationController::class, 'studentStore'])->name('register.student.store');
+    Route::post('/register/student', [RegistrationController::class, 'studentStore'])->middleware('throttle:60,1,register')->name('register.student.store');
 });
 
 /* ---------------- ادمین کل (سوپرادمین) ---------------- */
@@ -470,6 +470,7 @@ Route::middleware(['auth', 'role:teacher'])->prefix('teacher')->name('teacher.')
         Route::post('/{smartExam}/status', [\App\Http\Controllers\Teacher\SmartExamController::class, 'status'])->name('status');
         Route::delete('/{smartExam}', [\App\Http\Controllers\Teacher\SmartExamController::class, 'destroy'])->name('destroy');
         Route::get('/{smartExam}/report', [\App\Http\Controllers\Teacher\SmartExamController::class, 'report'])->name('report');
+        Route::post('/attempts/{attempt}/grade', [\App\Http\Controllers\Teacher\SmartExamController::class, 'gradeAttempt'])->name('grade');
         Route::post('/{smartExam}/release', [\App\Http\Controllers\Teacher\SmartExamController::class, 'release'])->name('release');
         Route::post('/{smartExam}/build-game', [\App\Http\Controllers\Teacher\SmartExamController::class, 'buildGame'])->name('buildgame');
         Route::post('/ai/generate', [\App\Http\Controllers\Teacher\SmartExamController::class, 'aiGenerate'])->name('ai');

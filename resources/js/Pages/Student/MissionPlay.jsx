@@ -24,6 +24,8 @@ export default function MissionPlay() {
     const [idx, setIdx] = useState(0);
     const [st, setSt] = useState({});           // وضعیتِ هر سؤال: { picked:[], wrong:[], removed, ok, done, answer, explanation, hint, hinted, msg }
     const [busy, setBusy] = useState(false);
+    const [err, setErr] = useState('');
+    const failed = (e) => setErr(e.response?.status === 419 ? 'این صفحه مدتِ زیادی باز مانده. صفحه را تازه کن و دوباره شروع کن.' : '📶 اینترنت قطع است. جوابت پاک نشده؛ چند لحظه بعد دوباره بزن.');
     const [result, setResult] = useState(null);
     const [confetti, setConfetti] = useState(null);
     const [big, setBig] = useState(!!a11y?.largeText);
@@ -46,7 +48,7 @@ export default function MissionPlay() {
 
     const choose = async (val) => {
         if (busy || s.done || (s.wrong || []).includes(val) || s.removed === val) return;
-        setBusy(true);
+        setBusy(true); setErr('');
         sound.play('click');
         try {
             const { data } = await axios.post(route('missions.check'), { token, i: q.i, value: val });
@@ -64,7 +66,7 @@ export default function MissionPlay() {
                     msg: data.done ? '💛 اشکالی ندارد — جوابِ درست را با هم ببینیم.' : pick(NUDGE),
                 });
             }
-        } finally { setBusy(false); }
+        } catch (e) { failed(e); } finally { setBusy(false); }
     };
 
     const askHint = async () => {
@@ -73,7 +75,7 @@ export default function MissionPlay() {
         try {
             const { data } = await axios.post(route('missions.hint'), { token, i: q.i });
             patch(q.i, { hinted: true, hint: data.hint, removed: data.remove });
-        } finally { setBusy(false); }
+        } catch (e) { failed(e); } finally { setBusy(false); }
     };
 
     const next = () => {
@@ -83,13 +85,13 @@ export default function MissionPlay() {
     };
 
     const finish = async () => {
-        setBusy(true);
+        setBusy(true); setErr('');
         try {
             const { data } = await axios.post(route('missions.submit'), { token });
             setResult(data);
             if (data.passed) { sound.play('win'); setConfetti(Date.now()); }
             window.scrollTo({ top: 0 });
-        } finally { setBusy(false); }
+        } catch (e) { failed(e); } finally { setBusy(false); }
     };
 
     const qSize = big ? 24 : 19;
@@ -252,6 +254,7 @@ export default function MissionPlay() {
                 </div>
             )}
 
+            {err && <div role="alert" style={{ marginTop: 14, background: 'rgba(0,0,0,.28)', color: '#fff', borderRadius: 14, padding: '10px 14px', fontSize: 14, fontWeight: 700, lineHeight: 2 }}>{err}</div>}
             <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
                 {s.done ? (
                     <button onClick={next} disabled={busy} className="k3-btn" style={{ flex: 1 }}>

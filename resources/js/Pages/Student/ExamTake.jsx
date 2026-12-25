@@ -1,7 +1,7 @@
 import { usePage, router } from '@inertiajs/react';
 import { useState } from 'react';
 import useLeaveGuard from '@/lib/useLeaveGuard';
-import axios from 'axios';
+import SendState, { useSendResult } from '@/Components/SendState';
 import ThemedDash from '@/Layouts/ThemedDash';
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const card = { background: 'rgba(255,255,255,.07)', border: '1px solid rgba(255,255,255,.12)', borderRadius: 18, padding: 18, color: '#fff' };
@@ -13,9 +13,10 @@ export default function ExamTake() {
     const [answers, setAnswers] = useState([]);
     const [picked, setPicked] = useState(null);
     const [descText, setDescText] = useState('');
-    const [busy, setBusy] = useState(false);
     const [result, setResult] = useState(null);
-    useLeaveGuard(!result && (questions?.length || 0) > 0, '⚠️ آزمون هنوز تمام نشده! اگر الان بیرون بروی، نیمه‌کاره می‌ماند و امتیازت صفر ثبت می‌شود.\n\nبیرون می‌روی؟');
+    const { state, send } = useSendResult();
+    const busy = state !== 'idle';
+    useLeaveGuard(!result && (questions?.length || 0) > 0, 'آزمون هنوز تمام نشده و جواب‌های این دور ذخیره نمی‌شود. اگر بروی، باید از اول شروع کنی.\n\nبیرون می‌روی؟');
     const q = questions[idx];
     const last = idx === questions.length - 1;
 
@@ -33,11 +34,7 @@ export default function ExamTake() {
         setAnswers(next);
         advance(next);
     };
-    const finish = async (all) => {
-        setBusy(true);
-        const { data } = await axios.post(route('exams.submit', assignment.id), { token, answers: all });
-        setResult(data);
-    };
+    const finish = (all) => send(route('exams.submit', assignment.id), { token, answers: all }, setResult);
 
     if (result) {
         const graded = result.total > 0;
@@ -70,6 +67,7 @@ export default function ExamTake() {
                     <div style={{ fontSize: 12, opacity: .8 }}>{skin.mascot} {q.skill}</div>
                     <div style={{ fontWeight: 800, fontSize: 18, lineHeight: 2.1, marginTop: 10 }}>{q.prompt}</div>
                 </div>
+                <SendState state={state} />
                 {q.type === 'desc' ? (
                     <div style={{ marginTop: 14 }}>
                         <textarea value={descText} onChange={(e) => setDescText(e.target.value)} rows="5" placeholder="پاسخت را این‌جا بنویس…"

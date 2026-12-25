@@ -61,7 +61,7 @@ function StartModal({ href, kind, title, count, duration, resume, practice, onCl
                     <li><b>🏁</b><span>وقتی وارد شدی باید {what} را <b>تا آخر</b> انجام بدهی.</span></li>
                     <li className="warn"><b>⚠️</b><span>{practice
                         ? `اگر نیمه‌کاره بیرون بروی، این دورِ ${what} حساب نمی‌شود.`
-                        : <>اگر وسطِ کار بیرون بروی یا رهایش کنی، <b>امتیازت صفر ثبت می‌شود</b>.</>}</span></li>
+                        : <>بهتر است وسطِ کار بیرون نروی؛ شاید لازم شود <b>از اول شروع کنی</b>.</>}</span></li>
                     <li><b>📶</b><span>اینترنت و شارژِ گوشی‌ات را نگاه کن؛ اگر الان وقت نداری «بعداً» را بزن.</span></li>
                 </ul>
                 <div className="sg-act">

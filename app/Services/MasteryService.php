@@ -235,12 +235,12 @@ class MasteryService
                 ->leftJoin('smart_exam_questions as q', 'q.id', '=', 'a.question_id')
                 ->whereIn('t.student_id', $ids)
                 ->when(\App\Services\ShadowService::ready('smart_exam_attempts'), fn ($q) => $q->where('t.shadow', false))
-                ->select('t.student_id', 'e.subject', 'e.topic as etopic', 'e.chapter as echapter', 'e.chapter_id as echapter_id', 'q.topic', 'q.difficulty', 'q.points', 'a.correct', 'a.awarded', 'a.created_at', 't.finished_at')
+                ->select('t.student_id', 'e.subject', 'e.topic as etopic', 'e.chapter as echapter', 'e.chapter_id as echapter_id', 'q.topic', 'q.difficulty', 'q.points', 'a.correct', 'a.awarded', 'a.created_at', 't.finished_at', 't.status')
                 ->when(\App\Support\DbSchema::hasColumn('smart_exam_questions', 'chapter_id'), fn ($q) => $q->addSelect('q.chapter_id'))
                 ->orderBy('a.id')->get()
                 ->each(function ($r) use ($push, $unit) {
                     if ($r->correct !== null) $c = (float) $r->correct;
-                    elseif ($r->awarded !== null && $r->points > 0) $c = $r->awarded / $r->points;
+                    elseif ($r->status === 'completed' && $r->awarded !== null && $r->points > 0) $c = $r->awarded / $r->points;
                     else return; // تشریحیِ تصحیح‌نشده
                     $push($r->student_id, $r->subject, $unit($r->chapter_id ?? null, $r->echapter_id, $r->echapter, $r->topic ?: $r->etopic), $c, 1.0, $r->finished_at ?: $r->created_at, 'exam', $r->difficulty);
                 });

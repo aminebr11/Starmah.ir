@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Head, useForm, router } from '@inertiajs/react';
+import { onlyDigits } from '@/lib/digits';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const IDEAS = ['🎨 یک نقاشی بکش', '📚 یک کتابِ کاغذی بخوان', '⚽ کمی بازی و ورزش کن', '🧩 با خانواده یک بازیِ فکری کن', '🌱 به گلدان‌ها آب بده', '🧱 یک چیزِ تازه بساز'];
@@ -36,7 +37,7 @@ export default function TimeUp({ status, hasPin }) {
                     <form className="tu-form" onSubmit={(e) => { e.preventDefault(); f.post(route('time-up.unlock')); }}>
                         <b>والدینِ عزیز</b>
                         <small>با رمزِ والدین، زمانِ امروز صفر می‌شود. اگر بخواهید می‌توانید سقفی کمتر از سقفِ معلم هم بگذارید.</small>
-                        <input value={f.data.pin} onChange={(e) => f.setData('pin', e.target.value.replace(/\D/g, '').slice(0, 8))} dir="ltr" inputMode="numeric" placeholder="• • • • •" autoFocus className="tu-pin" />
+                        <input value={f.data.pin} onChange={(e) => f.setData('pin', onlyDigits(e.target.value, 8))} dir="ltr" inputMode="numeric" placeholder="• • • • •" autoFocus className="tu-pin" />
                         {f.errors.pin && <div className="tu-err">{f.errors.pin}</div>}
                         <div className="tu-row">
                             <label>سقفِ روزانه

@@ -9,7 +9,6 @@ use App\Models\SmartExamAnswer;
 use App\Models\SmartExamAttempt;
 use App\Models\SmartExamReward;
 use App\Models\User;
-use App\Services\GamificationService;
 use App\Services\SmartExamAnalyticsService;
 use App\Support\Jalali;
 use Illuminate\Http\RedirectResponse;
@@ -50,17 +49,25 @@ class SmartExamController extends Controller
     {
         $user = $request->user();
         $exams = $this->visibleFor($user);
-        $attempts = SmartExamAttempt::where('student_id', $user->id)
-            ->whereIn('smart_exam_id', $exams->pluck('id'))->get()->groupBy('smart_exam_id');
+        $all = SmartExamAttempt::where('student_id', $user->id)->whereIn('smart_exam_id', $exams->pluck('id'))->get();
+        // ارسالی که هرگز نرسید (اینترنتِ قطع، بستنِ گوشی): بعد از پایانِ مهلت، جواب‌های ذخیره‌شده خودکار ثبت می‌شود
+        foreach ($all->where('status', 'in_progress') as $a) {
+            $pr = $a->progress ?? [];
+            if (! $a->online_exam_id && ($pr['v'] ?? 0) >= SmartExamAttempt::PROGRESS_V && $a->token_expires_at?->isPast() && self::given($pr)) {
+                rescue(fn () => $this->finish($exams->firstWhere('id', $a->smart_exam_id), $a, $user, self::given($pr)), null, true);
+                $a->refresh();
+            }
+        }
+        $attempts = $all->groupBy('smart_exam_id');
 
         $cards = $exams->map(function ($e) use ($attempts) {
             $mine = $attempts->get($e->id) ?? collect();
-            $best = $mine->sortByDesc('score')->first();
+            $best = $mine->where('status', 'completed')->sortByDesc('score')->first();
             $lastDone = $mine->whereIn('status', ['completed', 'needs_review'])->sortByDesc('id')->first();
             $inProgress = $mine->firstWhere('status', 'in_progress');
             $rules = $e->rules ?? [];
             $maxAttempts = (int) ($rules['attempts'] ?? 1);
-            $completedCount = $mine->where('status', 'completed')->count();
+            $completedCount = $mine->whereIn('status', SmartExamAttempt::DONE)->count();
             $live = $e->isLive();
             $notYet = $e->opens_at && now()->lessThan($e->opens_at); // زمان‌بندی‌شده برای آینده
             $status = ! $live
@@ -100,8 +107,11 @@ class SmartExamController extends Controller
             ->join('smart_exam_questions as q', 'q.id', '=', 'smart_exam_answers.question_id')
             ->join('smart_exam_attempts as a', 'a.id', '=', 'smart_exam_answers.attempt_id')
             ->join('smart_exams as e', 'e.id', '=', 'a.smart_exam_id')
-            ->selectRaw("COALESCE(NULLIF(e.subject,''),'عمومی') as subject, COALESCE(NULLIF(q.topic,''), NULLIF(e.topic,''),'عمومی') as topic, smart_exam_answers.correct as correct")
-            ->get();
+            ->selectRaw("COALESCE(NULLIF(e.subject,''),'عمومی') as subject, COALESCE(NULLIF(q.topic,''), NULLIF(e.topic,''),'عمومی') as topic, smart_exam_answers.correct as correct, smart_exam_answers.awarded as awarded, q.points as points")
+            // تشریحیِ منتظرِ تصحیح هنوز نه درست است نه غلط
+            ->where(fn ($q) => $q->whereNotNull('smart_exam_answers.correct')->orWhere('a.status', 'completed'))
+            ->get()
+            ->each(fn ($r) => $r->part = $r->correct !== null ? (float) (bool) $r->correct : ($r->points > 0 ? $r->awarded / $r->points : 0.0));
 
         // درس → سرفصل → درصد
         $subjects = [];
@@ -110,10 +120,8 @@ class SmartExamController extends Controller
             $subjects[$r->subject]['total']++;
             $subjects[$r->subject]['topics'][$r->topic] ??= ['topic' => $r->topic, 'correct' => 0, 'total' => 0];
             $subjects[$r->subject]['topics'][$r->topic]['total']++;
-            if ($r->correct) {
-                $subjects[$r->subject]['correct']++;
-                $subjects[$r->subject]['topics'][$r->topic]['correct']++;
-            }
+            $subjects[$r->subject]['correct'] += $r->part;
+            $subjects[$r->subject]['topics'][$r->topic]['correct'] += $r->part;
         }
         $out = collect($subjects)->map(function ($s) {
             $topics = collect($s['topics'])->map(fn ($t) => [
@@ -129,18 +137,19 @@ class SmartExamController extends Controller
             ];
         })->sortByDesc('total')->values();
 
-        $overall = $rows->count() ? (int) round($rows->where('correct', true)->count() / $rows->count() * 100) : 0;
-        $examCount = SmartExamAttempt::where('student_id', $user->id)->where('status', 'completed')->count();
+        $overall = $rows->count() ? (int) round($rows->sum('part') / $rows->count() * 100) : 0;
+        $examCount = SmartExamAttempt::where('student_id', $user->id)->whereIn('status', SmartExamAttempt::DONE)->count();
 
         // روند: آزمون‌های انجام‌شده به‌تفکیک درس (برای دیدنِ سیرِ پیشرفت)
         $history = SmartExamAttempt::where('student_id', $user->id)
-            ->whereIn('status', ['completed', 'needs_review'])
+            ->where('status', 'completed')
+            ->when(\App\Services\ShadowService::ready('smart_exam_attempts'), fn ($q) => $q->where('shadow', false))
             ->with('exam:id,title,subject')
             ->latest('finished_at')->limit(40)->get()
             ->map(fn ($a) => [
                 'exam' => $a->exam?->title,
                 'subject' => $a->exam?->subject ?: 'عمومی',
-                'percent' => $a->max_score ? (int) round($a->auto_score / $a->max_score * 100) : 0,
+                'percent' => $a->max_score ? (int) round($a->score / $a->max_score * 100) : 0,
                 'date' => Jalali::format($a->finished_at ?? $a->created_at),
             ])->values();
         $trend = $history->groupBy('subject')->map(fn ($g, $s) => [
@@ -241,8 +250,8 @@ class SmartExamController extends Controller
         $rules = $smartExam->rules ?? [];
         $maxAttempts = (int) ($rules['attempts'] ?? 1);
         $mine = SmartExamAttempt::where('smart_exam_id', $smartExam->id)->where('student_id', $user->id)->get();
-        $completed = $mine->where('status', 'completed')->count();
-        $open = $mine->firstWhere('status', 'in_progress');
+        $completed = $mine->whereIn('status', SmartExamAttempt::DONE)->count();
+        $open = $mine->first(fn ($a) => $a->status === 'in_progress' && ! $a->online_exam_id);
 
         if (! $open && $completed >= $maxAttempts) {
             return redirect()->route('student.smart.index')->with('flash', 'سقفِ تعدادِ تلاش‌های مجاز تمام شده است.');
@@ -253,34 +262,31 @@ class SmartExamController extends Controller
             'smart_exam_id' => $smartExam->id, 'student_id' => $user->id,
             'attempt_no' => $mine->count() + 1,
             'token' => (string) Str::uuid(),
-            'token_expires_at' => now()->addMinutes(($rules['duration'] ?? 60) + 30),
+            'token_expires_at' => now()->addSeconds(self::seconds($smartExam) + self::LATE),
             'started_at' => now(), 'status' => 'in_progress',
             'max_score' => (int) $smartExam->questions->sum('points'),
+            'progress' => ['v' => SmartExamAttempt::PROGRESS_V, 'answers' => []],
             'ip' => $request->ip(),
         ]);
-        // توکن برای تلاشِ در حال انجام تازه شود
-        if ($open && (! $attempt->token || now()->greaterThan($attempt->token_expires_at))) {
-            $attempt->update(['token' => (string) Str::uuid(), 'token_expires_at' => now()->addMinutes(($rules['duration'] ?? 60) + 30)]);
-        }
-
-        // ترتیبِ ارائه: در حالتِ تطبیقی از آسان به دشوار؛ نگاشتِ i همیشه به سؤالِ اصلی گره خورده است
-        $ordered = $smartExam->questions->values();
-        $questions = $ordered->map(function ($q, $i) use ($rules) {
-            $choices = collect($q->choices ?? [])->map(fn ($c) => ['value' => $c['value'] ?? ''])->values();
-            if (! empty($rules['shuffle_choices'])) {
-                $choices = $choices->shuffle()->values();
+        $questions = $this->ordered($smartExam, $attempt);
+        if ($open) {
+            $progress = $attempt->progress ?? [];
+            $old = ($progress['v'] ?? 0) < SmartExamAttempt::PROGRESS_V;
+            if ($old) {
+                $progress = ['v' => SmartExamAttempt::PROGRESS_V, 'answers' => $this->convertOld($smartExam, $progress['answers'] ?? [])];
             }
-            return ['i' => $i, 'type' => $q->type, 'prompt' => $q->prompt, 'media' => \App\Support\QuestionMedia::url($q->media_path),
-                'choices' => $choices, 'points' => $q->points,
-                'diffRank' => ['easy' => 0, 'medium' => 1, 'hard' => 2][$q->difficulty] ?? 1];
-        });
-        if ($smartExam->adaptive) {
-            // تطبیقی: آسان → دشوار (آزمون از سؤال‌های ساده شروع و به‌تدریج دشوارتر می‌شود)
-            $questions = $questions->sortBy('diffRank')->values();
-        } elseif (! empty($rules['shuffle'])) {
-            $questions = $questions->shuffle()->values();
+            if ($old || ! $attempt->started_at || (self::left($smartExam, $attempt) <= 0 && ! self::given($progress))) {
+                // نیمه‌کاره‌ی نسخه‌ی قبل (تایمرش روی سرور نبود)، یا آزمونی که بی‌هیچ جوابی مانده: زمان از نو
+                $attempt->update(['progress' => $progress, 'started_at' => now(),
+                    'token' => $attempt->token ?: (string) Str::uuid(), 'token_expires_at' => now()->addSeconds(self::seconds($smartExam) + self::LATE)]);
+            } elseif ($attempt->token_expires_at && now()->greaterThan($attempt->token_expires_at)) {
+                // وقت تمام شده ولی ارسال نرسیده: همان جواب‌های ذخیره‌شده ثبت می‌شود، چیزی از بین نمی‌رود
+                $msg = $this->finish($smartExam, $attempt, $user, self::given($progress));
+
+                return redirect()->route('student.smart.result', [$smartExam->id, $attempt->id])
+                    ->with('flash', '⏱ وقتِ این آزمون تمام شده بود؛ همان جواب‌هایی که داده بودی ثبت شد. ' . $msg);
+            }
         }
-        $questions = $questions->map(fn ($q) => collect($q)->except('diffRank'))->values();
 
         return Inertia::render('Student/SmartExamTake', [
             'exam' => ['id' => $smartExam->id, 'title' => $smartExam->title, 'subject' => $smartExam->subject,
@@ -288,49 +294,137 @@ class SmartExamController extends Controller
             'token' => $attempt->token,
             'attemptId' => $attempt->id,
             'questions' => $questions,
-            'saved' => $attempt->progress ?? [],
+            'saved' => ['answers' => (object) (($attempt->progress ?? [])['answers'] ?? [])],
+            'leftSec' => self::left($smartExam, $attempt),
         ]);
+    }
+
+    /** مهلتِ رسیدنِ پاسخ‌ها بعد از پایانِ وقت (اینترنتِ قطع‌شده) — ثانیه. */
+    private const LATE = 1800;
+
+    private static function seconds(SmartExam $exam): int
+    {
+        return max(1, (int) round(((float) (($exam->rules ?? [])['duration'] ?? 0) ?: 60) * 60));
+    }
+
+    /** ثانیه‌های باقی‌مانده از دیدِ سرور؛ تازه‌کردنِ صفحه زمان را برنمی‌گرداند. */
+    private static function left(SmartExam $exam, SmartExamAttempt $attempt): int
+    {
+        return $attempt->started_at ? max(0, self::seconds($exam) - (int) $attempt->started_at->diffInSeconds(now(), true)) : 0;
+    }
+
+    /** @return array<int,mixed>  شماره‌ی سؤال => پاسخ */
+    private static function given(array $progress): array
+    {
+        return collect($progress['answers'] ?? [])->filter(fn ($a) => is_array($a) && isset($a['i']))
+            ->mapWithKeys(fn ($a) => [(int) $a['i'] => $a['value'] ?? null])
+            ->filter(fn ($v) => is_scalar($v) && (string) $v !== '')->all();
+    }
+
+    /**
+     * سؤال‌ها به ترتیبِ نمایش. «i» همیشه شماره‌ی خودِ سؤال در آزمون است و پاسخ با همان ذخیره و تصحیح می‌شود.
+     * ترتیبِ تصادفی از شماره‌ی تلاش ساخته می‌شود تا با تازه‌کردنِ صفحه عوض نشود.
+     */
+    private function ordered(SmartExam $exam, SmartExamAttempt $attempt): \Illuminate\Support\Collection
+    {
+        $rules = $exam->rules ?? [];
+        $mix = fn (string $k) => crc32($attempt->id . '|' . $k);
+        $list = $exam->questions->values()->map(function ($q, $i) use ($rules, $mix) {
+            $choices = collect($q->choices ?? [])->map(fn ($c) => ['value' => $c['value'] ?? ''])->values();
+            if (! empty($rules['shuffle_choices'])) {
+                $choices = $choices->sortBy(fn ($c, $k) => $mix("c{$i}.{$k}"))->values();
+            }
+
+            return ['i' => $i, 'type' => $q->type, 'prompt' => $q->prompt, 'media' => \App\Support\QuestionMedia::url($q->media_path),
+                'choices' => $choices, 'points' => $q->points];
+        });
+        if ($exam->adaptive) {
+            // تطبیقی: آسان → دشوار
+            $list = collect(\App\Services\SmartExamGrader::easyFirst($exam))->map(fn ($i) => $list[$i]);
+        } elseif (! empty($rules['shuffle'])) {
+            $list = $list->sortBy(fn ($q) => $mix('q' . $q['i']));
+        }
+
+        return $list->values();
+    }
+
+    /** پاسخ‌های نیمه‌کاره‌ی نسخه‌ی قبل: تطبیقی قابلِ تبدیل است؛ ترتیبِ تصادفی معلوم نیست، پس خالی می‌شود. */
+    private function convertOld(SmartExam $exam, array $answers): array
+    {
+        if ($exam->adaptive) {
+            $map = \App\Services\SmartExamGrader::easyFirst($exam);
+
+            return collect($answers)->filter(fn ($a) => isset($a['i'], $map[$a['i']]))
+                ->mapWithKeys(fn ($a) => [$map[$a['i']] => ['i' => $map[$a['i']], 'value' => $a['value'] ?? null]])->all();
+        }
+
+        return empty(($exam->rules ?? [])['shuffle']) ? $answers : [];
     }
 
     /** ذخیره‌ی خودکار (ادامه‌ی آزمون بعد از قطع اینترنت). */
-    public function save(Request $request, SmartExam $smartExam): RedirectResponse
+    public function save(Request $request, SmartExam $smartExam): \Illuminate\Http\JsonResponse
     {
-        $user = $request->user();
-        $data = $request->validate(['token' => ['required', 'string'], 'progress' => ['required', 'array']]);
-        $attempt = $this->tokenAttempt($smartExam, $user, $data['token']);
+        $data = $request->validate(['token' => ['required', 'string'], 'progress' => ['required', 'array'], 'progress.answers' => ['present', 'array']]);
+        $attempt = $this->tokenAttempt($smartExam, $request->user(), $data['token']);
         abort_if(! $attempt, 403);
         if ($attempt->status === 'in_progress') {
-            $attempt->update(['progress' => $data['progress']]);
+            // شرطِ وضعیت در خودِ کوئری: ذخیره‌ی دیررسیده روی تلاشِ تصحیح‌شده ننشیند
+            SmartExamAttempt::whereKey($attempt->id)->where('status', 'in_progress')->update([
+                'progress' => json_encode(['v' => SmartExamAttempt::PROGRESS_V, 'answers' => (object) $data['progress']['answers']], JSON_UNESCAPED_UNICODE)]);
         }
-        return back();
+
+        return response()->json(['ok' => true, 'left' => self::left($smartExam, $attempt)]);
     }
 
-    public function submit(Request $request, SmartExam $smartExam, GamificationService $game): RedirectResponse
+    public function submit(Request $request, SmartExam $smartExam): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         $user = $request->user();
-        $smartExam->load('questions');
         $data = $request->validate([
             'token' => ['required', 'string'],
-            'answers' => ['required', 'array'],
-            'duration_sec' => ['nullable', 'integer', 'min:0'],
+            'answers' => ['present', 'array'],
         ]);
-
         $attempt = $this->tokenAttempt($smartExam, $user, $data['token']);
         abort_if(! $attempt, 403, 'توکن معتبر نیست.');
-        abort_if($attempt->status === 'completed', 409, 'این تلاش قبلاً ثبت شده است.'); // جلوگیری از ارسال دوباره
 
-        $given = collect($data['answers'])->keyBy('i')->map(fn ($a) => $a['value'] ?? null)->all();
-        $r = app(\App\Services\SmartExamGrader::class)->finalize($smartExam, $attempt, $user, $given, (int) ($data['duration_sec'] ?? 0));
-        ['auto' => $auto, 'autoMax' => $autoMax, 'xp' => $xp, 'hasDesc' => $hasDesc, 'alreadyRewarded' => $alreadyRewarded, 'remedial' => $remedial] = $r;
+        // خیلی دیرتر از پایانِ وقت رسیده → همان جواب‌های ذخیره‌شده‌ی داخلِ وقت حساب می‌شود
+        $late = $attempt->token_expires_at && now()->greaterThan($attempt->token_expires_at);
+        $given = self::given($late ? ($attempt->progress ?? []) : ['answers' => $data['answers']]);
+        $msg = $this->finish($smartExam, $attempt, $user, $given);
 
-        $msg = $hasDesc
-            ? 'پاسخ‌هایت ثبت شد؛ بخشِ تشریحی توسط معلم بررسی می‌شود.'
-            : "آزمون تمام شد — نتیجه: {$auto} از {$autoMax}" . (! empty($r['shadow']) ? '' : ($alreadyRewarded ? ' (XP قبلاً محاسبه شده)' : " (+{$xp} امتیاز)"));
-        if ($remedial > 0) {
-            $msg .= ' — 🔁 برای ' . \App\Support\Jalali::fa((string) $remedial) . ' اشتباه، مرور ساخته شد (منوی «مرورِ اشتباه‌های من»)';
+        $url = route('student.smart.result', [$smartExam->id, $attempt->id]);
+        if ($request->expectsJson() && ! $request->header('X-Inertia')) {
+            $request->session()->flash('flash', $msg);
+
+            return response()->json(['url' => $url]);
         }
 
-        return redirect()->route('student.smart.result', [$smartExam->id, $attempt->id])->with('flash', $msg);
+        return redirect($url)->with('flash', $msg);
+    }
+
+    /** ثبتِ نهایی، دقیقاً یک‌بار؛ ارسالِ دوباره (پاسخِ گم‌شده در شبکه) فقط همان نتیجه را نشان می‌دهد. */
+    private function finish(SmartExam $exam, SmartExamAttempt $attempt, User $user, array $given): string
+    {
+        $exam->loadMissing('questions');
+        $r = \Illuminate\Support\Facades\DB::transaction(function () use ($exam, $attempt, $user, $given) {
+            $row = SmartExamAttempt::whereKey($attempt->id)->lockForUpdate()->first();
+            if (! $row || $row->status !== 'in_progress') {
+                return null;
+            }
+            $sec = $row->started_at ? min((int) $row->started_at->diffInSeconds(now(), true), self::seconds($exam) + self::LATE) : 0;
+
+            return app(\App\Services\SmartExamGrader::class)->finalize($exam, $row, $user, $given, $sec);
+        });
+        if ($r === null) {
+            return 'این آزمون قبلاً ثبت شده است.';
+        }
+        $msg = $r['hasDesc']
+            ? 'پاسخ‌هایت ثبت شد؛ بخشِ تشریحی را معلم تصحیح می‌کند و خبرت می‌کنیم.'
+            : "آزمون تمام شد — نتیجه: {$r['auto']} از {$r['autoMax']}" . (! empty($r['shadow']) ? '' : ($r['alreadyRewarded'] ? ' (امتیازش را قبلاً گرفته‌ای)' : " (+{$r['xp']} امتیاز)"));
+        if ($r['remedial'] > 0) {
+            $msg .= ' — 🔁 برای ' . \App\Support\Jalali::fa((string) $r['remedial']) . ' اشتباه، مرور ساخته شد (منوی «مرورِ اشتباه‌های من»)';
+        }
+
+        return $msg;
     }
 
     public function result(Request $request, SmartExam $smartExam, SmartExamAttempt $attempt, SmartExamAnalyticsService $analytics): Response|RedirectResponse
@@ -342,12 +436,14 @@ class SmartExamController extends Controller
             return redirect()->route('student.smart.index')->with('flash', 'نمایش نتیجه توسط معلم غیرفعال شده است.');
         }
 
+        abort_if($attempt->status === 'in_progress', 404);
+
         $analysisOn = \App\Support\SmartLab::flag('smart_analysis_enabled');
         return Inertia::render('Student/SmartExamResult', [
             'exam' => ['id' => $smartExam->id, 'title' => $smartExam->title, 'subject' => $smartExam->subject],
             'attempt' => [
-                'score' => $attempt->auto_score, 'max' => $attempt->max_score,
-                'percent' => $attempt->max_score ? (int) round($attempt->auto_score / $attempt->max_score * 100) : 0,
+                'score' => $attempt->score, 'max' => $attempt->max_score,
+                'percent' => $attempt->max_score ? (int) round($attempt->score / $attempt->max_score * 100) : 0,
                 'status' => $attempt->status, 'duration' => $attempt->duration_sec,
                 'xp' => optional(SmartExamReward::where('attempt_id', $attempt->id)->first())->xp,
             ],
@@ -359,12 +455,8 @@ class SmartExamController extends Controller
     /** توکنِ گره‌خورده به آزمون + دانش‌آموز + تلاش. */
     private function tokenAttempt(SmartExam $exam, User $user, string $token): ?SmartExamAttempt
     {
-        $attempt = SmartExamAttempt::where('smart_exam_id', $exam->id)
+        return SmartExamAttempt::where('smart_exam_id', $exam->id)
             ->where('student_id', $user->id)->where('token', $token)->first();
-        if (! $attempt || ($attempt->token_expires_at && now()->greaterThan($attempt->token_expires_at))) {
-            return null;
-        }
-        return $attempt;
     }
 
     private function canAccess(SmartExam $exam, User $user, $classroomIds): bool

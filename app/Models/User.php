@@ -23,7 +23,7 @@ class User extends Authenticatable
         'sms_allowed', 'sms_quota', 'parent_phone',
     ];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'settings', 'national_id'];
 
     protected function casts(): array
     {
