@@ -99,10 +99,13 @@ class GradebookController extends Controller
             'date'                 => ['nullable', 'date'],
             'grades'               => ['array'],
             'grades.*.student_id'  => ['required', 'integer'],
-            'grades.*.score'       => ['nullable', 'numeric'],
+            'grades.*.score'       => ['nullable', 'numeric', 'min:0'],
             'grades.*.text'        => ['nullable', 'string', 'max:40'],
             'grades.*.feedback'    => ['nullable', 'string', 'max:255'],
         ]);
+        if ($data['score_type'] === 'numeric') {
+            self::checkMax($data['grades'] ?? [], (float) ($data['max'] ?? 20));
+        }
 
         DB::transaction(function () use ($data, $classroom, $teacher, $game) {
             $col = GradeColumn::create([
@@ -128,6 +131,16 @@ class GradebookController extends Controller
             ->with('gradebook_highlight', $this->colId);
     }
 
+    /** نمره‌ی بالاتر از بارم (۱۷۰ به‌جای ۱۷) ذخیره نمی‌شود؛ نامِ همان دانش‌آموزها گفته می‌شود. */
+    private static function checkMax(array $grades, float $max): void
+    {
+        $over = collect($grades)->filter(fn ($g) => (float) ($g['score'] ?? 0) > $max);
+        if ($over->isNotEmpty()) {
+            $names = \App\Models\User::whereIn('id', $over->pluck('student_id'))->pluck('name')->take(5)->implode('، ');
+            throw \Illuminate\Validation\ValidationException::withMessages(['grades' => "نمره از بارم (" . Jalali::fa((string) $max) . ") بیشتر است: {$names}. نمره یا بارم را اصلاح کنید."]);
+        }
+    }
+
     /** فقط فصلِ موجود پذیرفته می‌شود. */
     private static function validChapter($id): ?int
     {
@@ -143,10 +156,13 @@ class GradebookController extends Controller
         $data = $request->validate([
             'grades'              => ['required', 'array'],
             'grades.*.student_id' => ['required', 'integer'],
-            'grades.*.score'      => ['nullable', 'numeric'],
+            'grades.*.score'      => ['nullable', 'numeric', 'min:0'],
             'grades.*.text'       => ['nullable', 'string', 'max:40'],
             'grades.*.feedback'   => ['nullable', 'string', 'max:255'],
         ]);
+        if (($gradeColumn->score_type ?: $gradeColumn->type) === 'numeric') {
+            self::checkMax($data['grades'], (float) ($gradeColumn->max ?: 20));
+        }
 
         DB::transaction(fn () => $this->persistGrades($gradeColumn, $data['grades'], $game, $request->user()));
         MasteryService::forgetMany(collect($data['grades'])->pluck('student_id')->all());
@@ -175,7 +191,7 @@ class GradebookController extends Controller
             'date'                 => ['nullable', 'date'],
             'grades'               => ['array'],
             'grades.*.student_id'  => ['required', 'integer'],
-            'grades.*.score'       => ['nullable', 'numeric'],
+            'grades.*.score'       => ['nullable', 'numeric', 'min:0'],
             'grades.*.text'        => ['nullable', 'string', 'max:40'],
             'grades.*.feedback'    => ['nullable', 'string', 'max:255'],
         ], [
@@ -195,6 +211,9 @@ class GradebookController extends Controller
             }
         }
         unset($g);
+        if ($type === 'numeric') {
+            self::checkMax($grades, (float) ($data['max'] ?? $gradeColumn->max ?? 20));
+        }
 
         DB::transaction(function () use ($gradeColumn, $data, $grades, $type, $allowed, $game, $teacher) {
             $gradeColumn->fill([

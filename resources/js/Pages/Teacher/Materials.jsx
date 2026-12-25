@@ -229,7 +229,7 @@ export default function Materials() {
                                             {' · '}
                                             <button onClick={() => setShowViewers(showViewers === i.id ? null : i.id)}
                                                 style={{ border: 0, background: 'none', color: 'var(--navy-800)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 700 }}>
-                                                👁️ {fa(i.views_count)} نفر باز کردند
+                                                {i.pending ? `✅ ${fa(i.completed_count ?? 0)} نفر انجام دادند · ⏳ ${fa(i.pending.length)} نفر مانده` : `👁️ ${fa(i.views_count)} نفر باز کردند`}
                                                 {active.playable ? ` · ✅ ${fa(i.completed_count ?? 0)} کامل دیدند` : ''}
                                             </button>
                                         </div>
@@ -326,7 +326,26 @@ function StatusBadge({ item, inline }) {
     );
 }
 
+/** چه کسانی تکلیف را انجام دادند (با عکسِ دفتر) و چه کسانی مانده‌اند. */
+function HomeworkDone({ item }) {
+    const done = item.viewers.filter((v) => v.completed);
+    return (
+        <div style={{ marginTop: 8, background: '#f6f8fc', borderRadius: 12, padding: '10px 12px', fontSize: 13.5, lineHeight: 2, color: '#16264f' }}>
+            {done.length === 0 && <div>هنوز کسی «انجام دادم» نزده است.</div>}
+            {done.map((v, k) => (
+                <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0', borderBottom: '1px solid #e6ebf5' }}>
+                    {v.photo && <a href={v.photo} target="_blank" rel="noreferrer" title="دیدنِ عکس"><img src={v.photo} alt={`تکلیفِ ${v.name}`} loading="lazy" width="54" height="54" style={{ objectFit: 'cover', borderRadius: 10, display: 'block' }} /></a>}
+                    <b style={{ flex: 1 }}>{v.name}</b>
+                    <span>{v.late ? '⏰ دیرتر از مهلت' : '✅'} {fa(v.at)}</span>
+                </div>
+            ))}
+            {item.pending.length > 0 && <div style={{ marginTop: 6 }}>⏳ هنوز انجام نداده‌اند: {item.pending.join('، ')}</div>}
+        </div>
+    );
+}
+
 function Viewers({ item }) {
+    if (item.pending) return <HomeworkDone item={item} />;
     if (!item.viewers || item.viewers.length === 0) {
         return <div style={{ marginTop: 8, background: '#f6f8fc', borderRadius: 10, padding: '8px 12px', fontSize: 12.5, color: 'var(--muted)' }}>هنوز کسی این محتوا را ندیده است.</div>;
     }

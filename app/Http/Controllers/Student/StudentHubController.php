@@ -18,6 +18,8 @@ use Inertia\Response;
 /** صفحه‌های کمکیِ دانش‌آموز: محتوای کلاس، تکالیف، فعالیت‌ها و امتیازها. */
 class StudentHubController extends Controller
 {
+    use \App\Http\Controllers\Concerns\StoresUploads;
+
     /** شناسه‌ی معلمِ کلاسِ دانش‌آموز (برای فیلترِ محتوا). */
     private function teacherId($user): ?int
     {
@@ -31,7 +33,41 @@ class StudentHubController extends Controller
             // فقط محتوایی که نمایش‌اش روشن است و زمانِ انتشارش رسیده
             ->live()
             ->when($teacherId, fn ($q) => $q->where('teacher_id', $teacherId))
+            // محتوایی که معلم فقط برای یک کلاس گذاشته، در کلاسِ دیگرش دیده نمی‌شود
+            ->where(fn ($q) => $q->whereNull('classroom_id')->orWhereIn('classroom_id', $user->classrooms()->pluck('classrooms.id')))
             ->latest();
+    }
+
+    /** آزمون و تمرینِ منتشرشده‌ای که هنوز انجام نداده — کنارِ تکالیف. */
+    private function testsFor($user): array
+    {
+        $done = \App\Models\AssignmentSubmission::where('student_id', $user->id)->where('status', 'completed')->pluck('assignment_id');
+
+        return \App\Models\Assignment::whereIn('classroom_id', $user->classrooms()->pluck('classrooms.id'))->where('is_published', true)
+            ->whereNotIn('id', $done)->latest()->limit(20)->get()
+            ->map(fn ($a) => ['id' => $a->id, 'title' => $a->title, 'type' => $a->type, 'count' => (int) $a->question_count,
+                'due_at' => $a->due_at ? Jalali::format($a->due_at) : null])->values()->all();
+    }
+
+    /** ✅ «انجام دادم» برای تکلیفِ ساده، با عکسِ اختیاری از دفتر. دوباره زدن فقط عکس را عوض می‌کند. */
+    public function homeworkDone(Request $request, ClassContent $classContent, ContentProgressService $progress): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($classContent->type === 'homework' && $this->contentQuery($user)->whereKey($classContent->id)->exists(), 403);
+        $request->validate(['photo' => ['nullable', 'file', 'max:8192']], ['photo.max' => 'عکس خیلی بزرگ است؛ دوباره عکس بگیر.']);
+        $path = $request->hasFile('photo') ? $this->storeImageOrFail($request->file('photo'), 'homework-photos', 'photo') : null;
+
+        $res = GamificationService::oneAtATime($user->id, fn () => $progress->report($user, $classContent, 0, true));
+        $view = ContentView::where('class_content_id', $classContent->id)->where('student_id', $user->id)->first();
+        if ($path && $view && \App\Support\DbSchema::hasColumn('content_views', 'photo_path')) {
+            $old = $view->photo_path;
+            $view->forceFill(['photo_path' => $path])->save();
+            if ($old) {
+                Storage::disk('public')->delete($old);
+            }
+        }
+
+        return response()->json(['ok' => true, 'gained' => $res['gained'], 'photo' => $view?->photo_path ? Storage::disk('public')->url($view->photo_path) : null]);
     }
 
     private function mapItem($c): array
@@ -116,8 +152,16 @@ class StudentHubController extends Controller
         });
 
         $homework = $this->contentQuery($user)->where('type', 'homework')->get()
-            ->map(fn ($c) => $this->mapItem($c))
-            ->sortBy(fn ($i) => $i['overdue'] ? 1 : 0)->values();
+            ->pipe(function ($rows) use ($user) {
+                $v = ContentView::where('student_id', $user->id)->whereIn('class_content_id', $rows->pluck('id'))->get()->keyBy('class_content_id');
+
+                return $rows->map(fn ($c) => $this->mapItem($c) + [
+                    'done' => (bool) $v->get($c->id)?->completed_at,
+                    'photo' => ($p = $v->get($c->id)?->photo_path) ? Storage::disk('public')->url($p) : null,
+                ]);
+            })
+            // کارهای مانده بالا، انجام‌شده و گذشته پایین
+            ->sortBy(fn ($i) => ($i['done'] ? 2 : 0) + ($i['overdue'] ? 1 : 0))->values();
 
         $viewed = $views->filter(fn ($v) => $v !== null)->keys()->all();
         $albums = \App\Support\GalleryAlbums::present(
@@ -130,6 +174,7 @@ class StudentHubController extends Controller
             'openAlbum' => $request->integer('album') ?: null,
             'items' => $items->values(),
             'homework' => $homework,
+            'tests' => $this->testsFor($user),
             'worksheets' => $this->worksheetsFor($user),
             'tab' => $request->query('tab'),
         ]);
@@ -166,12 +211,12 @@ class StudentHubController extends Controller
             $classContent->save();
         }
 
-        $result = $progress->report(
+        $result = GamificationService::oneAtATime($user->id, fn () => $progress->report(
             $user,
             $classContent,
             (int) ($data['position'] ?? 0),
             (bool) ($data['ended'] ?? false),
-        );
+        ));
 
         return response()->json(['ok' => true] + $result);
     }

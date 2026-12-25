@@ -100,9 +100,9 @@ const BENTO = [
     { ic: '🎮', cls: 'ic-gold', t: 'آزمون و بازی', d: 'یادگیری با بازی‌های جذاب و هیجان‌انگیز', href: '/games', wide: true },
     { ic: '🏆', cls: 'ic-pink', t: 'امتیاز و ستاره', d: 'رقابت و پیشرفت روزانه', href: '/leaderboard' },
     { ic: '📝', cls: 'ic-blue', t: 'تکالیف روزانه', d: 'تمرین هر روز', href: '/homework' },
-    { ic: '📚', cls: 'ic-teal', t: 'مطالب درسی', d: 'جزوه و فایل آموزشی', href: '/materials' },
-    { ic: '🎧', cls: 'ic-purple', t: 'پادکست', d: 'فایل‌های صوتی آموزشی', href: '/podcast' },
-    { ic: '🖼️', cls: 'ic-gold', t: 'گالری', d: 'لحظه‌های کلاس', href: '/gallery' },
+    { ic: '📚', cls: 'ic-teal', t: 'مطالب درسی', d: 'جزوه و فایل آموزشی', href: '/class-content?tab=material' },
+    { ic: '🎧', cls: 'ic-purple', t: 'پادکست', d: 'فایل‌های صوتی آموزشی', href: '/class-content?tab=podcast' },
+    { ic: '🖼️', cls: 'ic-gold', t: 'گالری', d: 'لحظه‌های کلاس', href: '/class-content?tab=gallery' },
 ];
 
 /** فهرستِ ساده‌ی برترین‌ها (پوسته‌ی کلاسیک). */

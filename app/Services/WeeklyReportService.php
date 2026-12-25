@@ -246,6 +246,9 @@ class WeeklyReportService
         $settings ??= self::settings($r->classroom_id);
         $student = $r->student;
         if (! $student) return ['ok' => false];
+        // اول نوبت گرفته می‌شود، بعد فرستاده: دو اجرای هم‌زمان (زمان‌بندی + دکمه‌ی معلم) یک گزارش را دو بار نمی‌فرستند
+        $claimed = WeeklyReport::whereKey($r->id)->where('status', '!=', 'sent')->update(['status' => 'sent', 'sent_at' => now()]);
+        if (! $claimed) return ['ok' => false];
         $title = '📬 گزارشِ هفتگیِ ' . $student->name . ' (' . ($r->data['from'] ?? '') . ' تا ' . ($r->data['to'] ?? '') . ')';
         $sms = null;
 

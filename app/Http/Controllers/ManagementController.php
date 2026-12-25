@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Classroom;
 use App\Models\User;
 use App\Support\Levels;
+use App\Support\PhoneShare;
 use App\Support\Roles;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -65,7 +66,7 @@ class ManagementController extends Controller
 
         $rules = [
             'name'        => ['required', 'string', 'max:100'],
-            'phone'       => ['required', 'string', 'max:20', Rule::unique('users', 'phone')->where('school_id', $user->school_id)->ignore($user->id)],
+            'phone'       => ['required', 'string', 'max:20', PhoneShare::rule($user, (string) $request->input('name'))],
             'national_id' => ['nullable', 'string', 'max:20'],
             'password'    => ['nullable', 'string', 'min:6'],
             'parent_pin'  => ['nullable', 'digits_between:4,8'],
@@ -125,7 +126,7 @@ class ManagementController extends Controller
         $data = $request->validate([
             'first_name'  => ['required', 'string', 'max:60'],
             'last_name'   => ['required', 'string', 'max:60'],
-            'phone'       => ['required', 'string', 'max:20', Rule::unique('users', 'phone')->where('school_id', $user->school_id)->ignore($user->id)],
+            'phone'       => ['required', 'string', 'max:20', PhoneShare::rule($user, trim($request->input('first_name') . ' ' . $request->input('last_name')))],
             'password'    => ['nullable', 'string', 'min:6'],
             'gender'      => ['nullable', 'in:پسر,دختر'],
             'national_id' => ['nullable', 'digits:10'],

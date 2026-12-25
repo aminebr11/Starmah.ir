@@ -18,6 +18,9 @@ Route::middleware('guest')->group(function () {
         ->name('login');
 
     Route::post('login', [AuthenticatedSessionController::class, 'store']);
+    // خواهر و برادر با شماره و رمزِ یکسان: «کدام فرزند؟»
+    Route::get('login/which', [AuthenticatedSessionController::class, 'which'])->name('login.which');
+    Route::post('login/which', [AuthenticatedSessionController::class, 'choose']);
 
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
         ->name('password.request');

@@ -7,7 +7,6 @@ use App\Models\User;
 use App\Support\Roles;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -54,9 +53,9 @@ class UserDirectoryController extends Controller
     {
         $data = $request->validate([
             'name'  => ['required', 'string', 'max:100'],
-            // هر شماره در هر مدرسه یک‌بار؛ برای کاربرانِ بدونِ مدرسه (ادمینِ کل، والد) در میانِ خودشان
+            // خواهر و برادر می‌توانند یک شماره داشته باشند؛ همان نفرِ تکراری یا دو همکار نه
             'phone' => ['required', 'string', 'max:20', 'regex:/^[0-9۰-۹+\s-]{7,20}$/u',
-                Rule::unique('users', 'phone')->where(fn ($w) => $user->school_id ? $w->where('school_id', $user->school_id) : $w->whereNull('school_id'))->ignore($user->id)],
+                \App\Support\PhoneShare::rule($user, (string) $request->input('name'))],
         ], ['phone.regex' => 'شماره‌ی موبایل فقط می‌تواند عدد داشته باشد.'], ['phone' => 'شماره موبایل', 'name' => 'نام']);
 
         $phone = strtr(preg_replace('/[\s-]/', '', $data['phone']), ['۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9']);

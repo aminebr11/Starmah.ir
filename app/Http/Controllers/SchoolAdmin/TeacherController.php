@@ -88,8 +88,8 @@ class TeacherController extends Controller
             return back()->withErrors(['class_name' => "طرح فعلی حداکثر {$max} کلاس را اجازه می‌دهد. برای کلاس بیشتر، از ادمین ارتقای طرح بخواهید."]);
         }
 
-        if (User::where('school_id', $schoolId)->where('phone', $data['phone'])->exists()) {
-            return back()->withErrors(['phone' => 'این شماره قبلاً در مدرسه ثبت شده است.']);
+        if ($m = \App\Support\PhoneShare::problem($schoolId, $data['phone'], $data['name'], true)) {
+            return back()->withErrors(['phone' => $m]);
         }
 
         $password = ($data['password'] ?? null) ?: Str::random(8);

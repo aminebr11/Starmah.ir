@@ -15,6 +15,12 @@ const voidOne = (routeName, r) => {
     router.post(route(routeName, r.attempt_id), {}, { preserveScroll: true });
 };
 
+/** «↩️ برگردان»: نتیجه‌ی باطل‌شده با امتیازش دوباره ثبت می‌شود. */
+const restoreOne = (routeName, r) => {
+    if (!window.confirm(`نتیجه‌ی «${r.name}» دوباره ثبت شود؟\nنمره، رتبه و امتیازش برمی‌گردد.`)) return;
+    router.post(route(routeName, r.attempt_id), {}, { preserveScroll: true });
+};
+
 export default function GameReport() {
     const { game = {}, summary = {}, rows = [], hardQuestions = [], errors = {} } = usePage().props;
     const D = 'desc';
@@ -66,7 +72,8 @@ export default function GameReport() {
                                         <td>{fa(r.hints)}</td>
                                         <td>{mins(r.duration || 0)}</td>
                                         <td className="no-print" style={{ whiteSpace: 'nowrap' }}><button type="button" className="rs-one" disabled={restart.busy} onClick={() => restart.restart([r.student_id], `«${r.name}»`)}>🔁 دوباره</button>
-                                            {!r.shadow && r.status === 'completed' && <button type="button" className="rs-one" onClick={() => voidOne('teacher.shadow.game', r)} title="👻 باطل: نتیجه ثبت نشود" style={{ marginInlineStart: 4 }}>🚫 باطل</button>}</td>
+                                            {!r.shadow && r.status === 'completed' && <button type="button" className="rs-one" onClick={() => voidOne('teacher.shadow.game', r)} title="👻 باطل: نتیجه ثبت نشود" style={{ marginInlineStart: 4 }}>🚫 باطل</button>}
+                                    {r.shadow && <button type="button" onClick={() => restoreOne('teacher.shadow.game.restore', r)} className="rs-one" style={{ marginInlineStart: 4 }}>↩️ برگردان</button>}</td>
                                     </tr>
                                 ))}
                             </tbody>

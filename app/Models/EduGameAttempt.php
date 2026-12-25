@@ -14,7 +14,7 @@ class EduGameAttempt extends Model
     protected $casts = ['progress' => 'array', 'completed_at' => 'datetime', 'shadow' => 'boolean'];
 
     /** «👻 ثبت نشود» هرگز به دانش‌آموز/والد فرستاده نشود (فقط کدِ سمتِ معلم آن را می‌خواند). */
-    protected $hidden = ['shadow'];
+    protected $hidden = ['shadow', 'shadow_undo'];
 
 
     /** «👻 ثبت نشود»ِ زمان‌دارِ معلم. */

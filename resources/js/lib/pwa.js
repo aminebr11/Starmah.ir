@@ -50,9 +50,12 @@ function showUpdateBar(registration) {
     document.body.appendChild(bar);
 
     document.getElementById('sw-update-btn').onclick = () => {
-        registration.waiting?.postMessage('SKIP_WAITING');
-        // وقتی SW تازه کنترل را گرفت، صفحه یک‌بار تازه می‌شود
-        navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true });
+        // معمولاً نسخه‌ی تازه همین حالا فعال شده و فقط صفحه باید تازه شود؛ اگر هنوز منتظر است، اول فعالش می‌کنیم
+        const go = () => window.location.reload();
+        if (!registration.waiting) return go();
+        navigator.serviceWorker.addEventListener('controllerchange', go, { once: true });
+        registration.waiting.postMessage('SKIP_WAITING');
+        setTimeout(go, 1500);
     };
     document.getElementById('sw-update-x').onclick = () => bar.remove();
 }

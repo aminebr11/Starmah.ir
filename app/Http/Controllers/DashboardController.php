@@ -60,7 +60,7 @@ class DashboardController extends Controller
         $myGroup = $groups->firstWhere('mine', true);
         $myRankGroup = null;
         if ($myGroup) {
-            $i = collect($myGroup['top'])->search(fn ($m) => $m['me']);
+            $i = $members->where('theme_id', $user->theme_id)->values()->search(fn ($m) => $m['id'] === $user->id);
             $myRankGroup = $i === false ? null : $i + 1;
         }
 
@@ -72,17 +72,9 @@ class DashboardController extends Controller
         }
 
         // مأموریت‌های بازِ امروز (انجام‌نشده) برای باکسِ اعلانِ پیشخوان
-        $cls = $user->classrooms()->get();
-        $teacherIds = $cls->pluck('teacher_id')->filter()->unique()->values()->all();
-        $classroomIds = $cls->pluck('id')->all();
-        $today = now()->toDateString();
-        $doneToday = \App\Models\MissionCompletion::where('student_id', $user->id)
-            ->whereDate('play_date', $today)->pluck('mission_id')->all();
-        $openMissions = \App\Models\Mission::whereIn('teacher_id', $teacherIds ?: [0])
-            ->where('is_active', true)
-            ->where(fn ($q) => $q->whereNull('classroom_id')->orWhereIn('classroom_id', $classroomIds ?: [0]))
-            ->where(fn ($q) => $q->whereNull('theme_id')->orWhere('theme_id', $user->theme_id))
-            ->whereNotIn('id', $doneToday)
+        // همان قاعده‌ی صفحه‌ی مأموریت‌ها: تاریخ‌گذشته و شروع‌نشده نشان داده نمی‌شود
+        $openMissions = \App\Support\MissionAccess::availableFor($user)
+            ->whereNotIn('id', \App\Support\MissionAccess::doneTodayIds($user))
             ->latest()->get()
             ->map(fn ($m) => ['id' => $m->id, 'title' => $m->title, 'type' => $m->type ?? 'quiz', 'xp' => (int) $m->xp_reward])
             ->values();

@@ -43,13 +43,39 @@ class SchoolPurger
         'parent_id' => ['parent_student'],
     ];
 
+    /** بخش‌های تازه‌تر (گالری، املا، کلاسِ آنلاین، مسابقه، مرور، پیامک، بات، بازدید): ستون => جدول‌ها. */
+    private const NEWER = [
+        'student_id' => ['audio_submissions', 'live_contest_answers', 'live_contest_players', 'live_contest_results', 'mission_combos',
+            'objective_reviews', 'practice_answers', 'remediations', 'review_completions', 'screen_times', 'shadow_marks', 'student_sms_settings', 'weekly_reports'],
+        'user_id' => ['ai_usages', 'bot_links', 'bot_logs', 'notification_hides', 'notification_reads', 'online_messages', 'online_net_events',
+            'online_participants', 'online_poll_answers', 'visits'],
+        'school_id' => ['ai_usages', 'audio_tasks', 'class_supervisors', 'curriculum_chapters', 'gallery_albums', 'live_contests', 'live_tracks',
+            'objective_reviews', 'online_books', 'online_hosts', 'online_recordings', 'online_rooms', 'online_schools', 'point_batches', 'practice_answers',
+            'remediations', 'sms_messages', 'student_sms_settings', 'visit_hours', 'visit_pages', 'visits', 'weekly_reports'],
+    ];
+
+    /** ردیف‌های فرزندِ کلاسِ آنلاین و کلاس‌ها: جدول => [ستون، جدولِ والد]. */
+    private const CHILDREN = [
+        'online_board_pages' => ['room_id', 'online_rooms'], 'online_exams' => ['room_id', 'online_rooms'], 'online_messages' => ['room_id', 'online_rooms'],
+        'online_net_events' => ['room_id', 'online_rooms'], 'online_participants' => ['room_id', 'online_rooms'], 'online_polls' => ['room_id', 'online_rooms'],
+        'online_signals' => ['room_id', 'online_rooms'], 'online_book_pages' => ['book_id', 'online_books'],
+        'classroom_prefs' => ['classroom_id', 'classrooms'], 'remediation_plans' => ['classroom_id', 'classrooms'],
+        'edu_game_questions' => ['edu_game_id', 'edu_games'],
+    ];
+
     /** ستون‌هایی که مسیرِ فایلِ آپلودی در آن‌ها ذخیره می‌شود. */
     private const FILE_COLUMNS = [
-        'users'          => 'avatar',
-        'class_contents' => 'file_path',
-        'worksheets'     => 'file_path',
-        'worksheet_submissions' => 'file_path',
-        'smart_exam_media' => 'path',
+        'users'          => ['avatar'],
+        'class_contents' => ['file_path'],   // گالریِ کلاس هم همین‌جاست
+        'worksheets'     => ['file_path', 'image_path', 'files'],
+        'worksheet_submissions' => ['file_path', 'marked_path'],
+        'smart_exam_media' => ['path'],
+        'audio_tasks'    => ['audio_path'],
+        'audio_submissions' => ['file_path', 'marked_path'],
+        'content_views'  => ['photo_path'],
+        'live_tracks'    => ['path'],
+        'edu_games'      => ['cover_path'],
+        'smart_question_bank' => ['media_path'],
     ];
 
     /**
@@ -91,9 +117,25 @@ class SchoolPurger
     {
         $userIds = $this->userIds($school);
         $files   = $this->collectFiles($school, $userIds);
+        $private = $this->privatePaths($school);
         $deleted = [];
 
         DB::transaction(function () use ($school, $userIds, &$deleted) {
+            // ۰) بخش‌های تازه‌تر — اول فرزندها، بعد خودشان
+            foreach (self::CHILDREN as $table => [$column, $parent]) {
+                if ($this->hasTable($table) && $this->hasTable($parent)) {
+                    $this->drop($deleted, $table, DB::table($table)->whereIn($column, fn ($q) => $q->select('id')->from($parent)->where('school_id', $school->id)));
+                }
+            }
+            foreach (self::NEWER as $column => $tables) {
+                foreach ($tables as $table) {
+                    if ($this->hasTable($table) && \Illuminate\Support\Facades\Schema::hasColumn($table, $column)) {
+                        $column === 'school_id' ? $this->drop($deleted, $table, DB::table($table)->where('school_id', $school->id))
+                            : $this->drop($deleted, $table, DB::table($table)->whereIn($column, $userIds ?: [0]));
+                    }
+                }
+            }
+
             // ۱) جدول‌های وابسته به کاربر
             foreach (self::USER_TABLES as $column => $tables) {
                 foreach ($tables as $table) {
@@ -172,12 +214,67 @@ class SchoolPurger
         });
 
         // ۸) فایل‌ها — بیرون از تراکنش، چون حذفِ فایل برگشت‌پذیر نیست
-        $deleted['_files'] = $this->deleteFiles($files);
+        $deleted['_files'] = $this->deleteFiles($this->unused($files)) + $this->deletePrivate($private);
 
         return $deleted;
     }
 
     // ───────────────────────── کمکی‌ها ─────────────────────────
+
+    private function drop(array &$deleted, string $table, \Illuminate\Database\Query\Builder $q): void
+    {
+        if ($n = $q->delete()) {
+            $deleted[$table] = ($deleted[$table] ?? 0) + $n;
+        }
+    }
+
+    /** فایل‌های خصوصیِ کلاسِ آنلاین (تخته، عکس، ضبط، کتاب). @return array{dirs:string[],files:string[]} */
+    private function privatePaths(School $school): array
+    {
+        $ids = fn (string $t) => $this->hasTable($t) ? DB::table($t)->where('school_id', $school->id)->pluck('id') : collect();
+        $rooms = $ids('online_rooms');
+        $files = $this->hasTable('online_recordings') ? DB::table('online_recordings')->where('school_id', $school->id)->pluck('path') : collect();
+        if ($rooms->isNotEmpty()) {
+            $files = $files->merge(DB::table('online_rooms')->whereIn('id', $rooms)->pluck('recording_path'));
+        }
+
+        return ['dirs' => $rooms->map(fn ($id) => "online/{$id}")->merge($ids('online_books')->map(fn ($id) => "online-books/{$id}"))->all(),
+            'files' => $files->filter()->unique()->values()->all()];
+    }
+
+    private function deletePrivate(array $private): int
+    {
+        $disk = Storage::disk('local');
+        $n = 0;
+        foreach ($private['files'] as $f) {
+            $n += $disk->exists($f) && $disk->delete($f) ? 1 : 0;
+        }
+        foreach ($private['dirs'] as $dir) {
+            $n += count($disk->allFiles($dir));
+            $disk->deleteDirectory($dir);
+        }
+
+        return $n;
+    }
+
+    /** فایلی که مدرسه‌ی دیگری هم به آن اشاره می‌کند (بانکِ مشترک، کپیِ کاربرگ) پاک نمی‌شود. */
+    private function unused(array $paths): array
+    {
+        $tables = array_diff_key(self::FILE_COLUMNS, ['users' => 1]) + ['smart_exam_questions' => ['media_path'], 'edu_game_questions' => ['media_path']];
+
+        return array_values(array_filter($paths, function ($p) use ($tables) {
+            foreach ($tables as $table => $columns) {
+                foreach ($columns as $c) {
+                    if ($this->hasTable($table) && \Illuminate\Support\Facades\Schema::hasColumn($table, $c)
+                        && DB::table($table)->where($c, 'like', '%' . addcslashes(basename($p), '%_') . '%')->exists()) {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }));
+    }
 
     /** @return int[] */
     private function userIds(School $school): array
@@ -212,23 +309,34 @@ class SchoolPurger
             $paths[] = $school->logo;
         }
 
-        foreach (self::FILE_COLUMNS as $table => $column) {
-            if (! $this->hasTable($table)) {
-                continue;
-            }
+        foreach (self::FILE_COLUMNS as $table => $columns) {
+            foreach ($columns as $column) {
+                if (! $this->hasTable($table) || ! \Illuminate\Support\Facades\Schema::hasColumn($table, $column)) {
+                    continue;
+                }
 
-            $q = DB::table($table)->whereNotNull($column);
-            if ($table === 'users') {
-                $q->whereIn('id', $userIds ?: [0]);
-            } elseif (\Illuminate\Support\Facades\Schema::hasColumn($table, 'school_id')) {
-                $q->where('school_id', $school->id);
-            } elseif (\Illuminate\Support\Facades\Schema::hasColumn($table, 'student_id')) {
-                $q->whereIn('student_id', $userIds ?: [0]);
-            } else {
-                continue;
-            }
+                $q = DB::table($table)->whereNotNull($column);
+                if ($table === 'users') {
+                    $q->whereIn('id', $userIds ?: [0]);
+                } elseif (\Illuminate\Support\Facades\Schema::hasColumn($table, 'school_id')) {
+                    $q->where('school_id', $school->id);
+                } elseif (\Illuminate\Support\Facades\Schema::hasColumn($table, 'student_id')) {
+                    $q->whereIn('student_id', $userIds ?: [0]);
+                } else {
+                    continue;
+                }
 
-            $paths = array_merge($paths, $q->pluck($column)->all());
+                foreach ($q->pluck($column) as $v) {
+                    // چند صفحه در یک ستون (JSON) یا نشانیِ «/storage/…»؛ لینکِ بیرونی فایلِ ما نیست
+                    $list = str_starts_with((string) $v, '[') ? (array) json_decode($v, true) : [$v];
+                    foreach ($list as $p) {
+                        $p = is_array($p) ? ($p['path'] ?? null) : $p;
+                        if (is_string($p) && $p !== '' && ! preg_match('#^(https?:|data:)#i', $p)) {
+                            $paths[] = preg_replace('#^/?storage/#', '', $p);
+                        }
+                    }
+                }
+            }
         }
 
         return array_values(array_unique(array_filter($paths)));

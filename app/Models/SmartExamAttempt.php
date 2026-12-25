@@ -22,7 +22,7 @@ class SmartExamAttempt extends Model
     public const PROGRESS_V = 2;
 
     /** «👻 ثبت نشود» هرگز به دانش‌آموز/والد فرستاده نشود (فقط کدِ سمتِ معلم آن را می‌خواند). */
-    protected $hidden = ['shadow'];
+    protected $hidden = ['shadow', 'shadow_undo'];
 
     /** «👻 ثبت نشود»ِ زمان‌دارِ معلم (آزمونِ هوشمند و آزمونِ کلاسی). */
     protected static function booted(): void

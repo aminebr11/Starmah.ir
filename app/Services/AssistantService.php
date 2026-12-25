@@ -93,7 +93,8 @@ class AssistantService
 
         if ($this->ai->isConfigured() && AssistantAccess::aiAllowed($user)) {
             try {
-                $reply = $this->llm($this->systemPrompt($user, $context), $history, $message);
+                $reply = $this->private($user, fn ($hide) => $this->llm($hide($this->systemPrompt($user, $context)),
+                    array_map(fn ($t) => is_array($t) ? array_map(fn ($v) => is_string($v) ? $hide($v) : $v, $t) : $t, $history), $hide($message)));
                 if (trim($reply) !== '') {
                     [$reply, $action] = $actions->fromAi($user, $reply);
 
@@ -275,6 +276,30 @@ class AssistantService
      * «دستیارِ آموزشی» و برای مدیر «تحلیلگرِ مدرسه». پیش از این همه یک
      * دستور می‌گرفتند و پاسخ‌ها برای معلم و مدیر بی‌ربط درمی‌آمد.
      */
+    /**
+     * نامِ بچه، والد و معلمش به هوش مصنوعی فرستاده نمی‌شود: پیش از فرستادن با نشانه عوض و در جواب برگردانده می‌شود.
+     */
+    private function private(User $user, \Closure $ask): string
+    {
+        $map = [];
+        if ($user->hasRole(Roles::STUDENT) || $user->hasRole(Roles::PARENT)) {
+            $kids = $user->hasRole(Roles::PARENT) ? $user->children()->take(3)->get() : collect([$user]);
+            $map[$user->name] = '[کاربر]';
+            foreach ($kids->values() as $i => $k) {
+                $map[$k->name] = $k->id === $user->id ? '[کاربر]' : '[فرزند' . ($i + 1) . ']';
+                foreach ($k->classrooms()->with('teacher:id,name')->get() as $c) {
+                    if ($c->teacher) {
+                        $map[$c->teacher->name] ??= '[معلم' . (count($map) + 1) . ']';
+                    }
+                }
+            }
+            $map = array_filter($map, fn ($k) => mb_strlen(trim((string) $k)) >= 3, ARRAY_FILTER_USE_KEY);
+        }
+        $reply = $ask(fn (string $s) => $map ? strtr($s, $map) : $s);
+
+        return $map ? strtr($reply, array_flip($map)) : $reply;
+    }
+
     private function systemPrompt(User $user, string $context): string
     {
         $guide = $this->siteGuide($user);

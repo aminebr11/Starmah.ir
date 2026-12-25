@@ -34,7 +34,7 @@ export default function Dashboard() {
         { href: route('teacher.schedule'), ic: '🗓️', t: 'برنامه‌ی کلاسی', d: 'تنظیم برنامه‌ی هفتگی درس‌ها', c: '#ffe0ec' },
         { href: route('teacher.materials'), ic: '📚', t: 'محتوای کلاس', d: 'جزوه، پادکست، گالری و تکلیف', c: '#e6f0ff' },
         { href: route('teacher.reports'), ic: '📈', t: 'گزارش‌ها و تحلیل', d: 'عملکرد کلاس و پیشرفت', c: '#e9e4ff' },
-        { href: route('teacher.assignments.create'), ic: '➕', t: 'تکلیف جدید', d: 'ایجاد تمرین و تکلیف برای کلاس', c: '#fff3d6' },
+        { href: `${route('teacher.materials')}?tab=homework`, ic: '➕', t: 'تکلیفِ جدید', d: 'شرح یا عکس بگذارید؛ بچه‌ها «انجام دادم» می‌زنند', c: '#fff3d6' },
     ];
 
     return (

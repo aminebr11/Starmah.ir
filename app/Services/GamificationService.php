@@ -32,6 +32,39 @@ class GamificationService
         'attendance_excused' => 0,
     ];
     /**
+     * کارِ امتیازیِ یک دانش‌آموز، نوبتی: درخواستِ دوم (دو بار زدنِ سریع یا ارسالِ دوباره‌ی اینترنتِ ضعیف)
+     * صبر می‌کند تا اولی ثبت شود؛ پس بررسیِ «قبلاً گرفته؟» باید داخلِ همین تابع باشد.
+     */
+    public static function oneAtATime(int $studentId, \Closure $fn): mixed
+    {
+        return DB::transaction(function () use ($studentId, $fn) {
+            User::withoutGlobalScopes()->whereKey($studentId)->lockForUpdate()->value('id');
+
+            return $fn();
+        });
+    }
+
+    /**
+     * امتیازِ گره‌خورده به یک منبع را «در همان‌جا» تازه می‌کند: تاریخ و فصلِ اصلی می‌ماند،
+     * تا اصلاحِ یک نمره‌ی قدیمی امتیازِ این هفته را عوض نکند.
+     */
+    private function putForSource(User $student, int $amount, string $reason, ?User $by, string $type, int $id): void
+    {
+        $rows = XpEntry::where('source_type', $type)->where('source_id', $id)->orderBy('id')->get();
+        $keep = $rows->shift();
+        if ($rows->isNotEmpty()) {
+            XpEntry::whereIn('id', $rows->pluck('id'))->delete();
+        }
+        if ($amount === 0) {
+            $keep?->delete();
+        } elseif ($keep) {
+            $keep->fill(['student_id' => $student->id, 'amount' => $amount, 'reason' => $reason])->save();
+        } else {
+            $this->award($student, $amount, $reason, $by, $type, $id);
+        }
+    }
+
+    /**
      * نتیجه‌ی یک جلسه‌ی تمرین را ثبت و پاداش می‌دهد.
      *
      * @param  array  $perSkill  [skill_id => ['correct'=>int,'total'=>int]]
@@ -81,18 +114,16 @@ class GamificationService
      */
     public function awardActivity(ClassActivity $activity, User $student, ?User $by = null): bool
     {
-        $exists = ActivityAward::where('class_activity_id', $activity->id)
-            ->where('student_id', $student->id)->exists();
-        if ($exists) {
-            return false;
-        }
         // قاعده‌ی امتیازِ مدرسه (خاموش → هیچ امتیازی ثبت نمی‌شود)
         $points = XpRules::apply($student, 'class_activity', (int) $activity->points);
         if ($points === 0 && (int) $activity->points !== 0) {
             return false;
         }
 
-        DB::transaction(function () use ($activity, $student, $by, $points) {
+        return self::oneAtATime($student->id, function () use ($activity, $student, $by, $points) {
+            if (ActivityAward::where('class_activity_id', $activity->id)->where('student_id', $student->id)->exists()) {
+                return false;
+            }
             $award = ActivityAward::create([
                 'class_activity_id' => $activity->id,
                 'student_id'        => $student->id,
@@ -109,9 +140,9 @@ class GamificationService
                 'source_id'   => $award->id,
                 'awarded_by'  => $by?->id,
             ]);
-        });
 
-        return true;
+            return true;
+        });
     }
 
     /** اعطای XP دستی (توسط معلم/ادمین) */
@@ -176,34 +207,27 @@ class GamificationService
      */
     public function awardForGrade(\App\Models\Grade $grade, \App\Models\GradeColumn $col, ?User $by = null): void
     {
-        XpEntry::where('source_type', \App\Models\Grade::class)->where('source_id', $grade->id)->delete();
-
-        $amount = 0;
-        $type = $col->score_type ?: $col->type;
-        if ($type === 'numeric') {
-            $max = (float) ($col->max ?: 20);
-            $amount = ($grade->score !== null && $max > 0) ? (int) round(($grade->score / $max) * 20) : 0;
-        } else {
-            $amount = self::GRADE_XP[$type][$grade->text] ?? 0;
-        }
-        if ($amount === 0) {
-            return;
-        }
         $student = User::find($grade->student_id);
         if (! $student) {
             return;
         }
-        $rule = match ($type) {
-            'numeric'  => 'grade_numeric',
-            'homework' => 'grade_homework',
-            default    => 'grade_descriptive',
-        };
-        $amount = XpRules::apply($student, $rule, $amount);
-        if ($amount === 0) {
-            return;
+        $type = $col->score_type ?: $col->type;
+        if ($type === 'numeric') {
+            $max = (float) ($col->max ?: 20);
+            // نمره‌ی بالاتر از بارم (اشتباهِ تایپی یا نمره‌ی تشویقی) بیشتر از ۲۰ امتیاز نمی‌دهد
+            $amount = ($grade->score !== null && $max > 0) ? (int) round(max(0, min(1, $grade->score / $max)) * 20) : 0;
+        } else {
+            $amount = self::GRADE_XP[$type][$grade->text] ?? 0;
+        }
+        if ($amount !== 0) {
+            $amount = XpRules::apply($student, match ($type) {
+                'numeric'  => 'grade_numeric',
+                'homework' => 'grade_homework',
+                default    => 'grade_descriptive',
+            }, $amount);
         }
         $label = trim(($col->lesson ? $col->lesson . ' — ' : '') . ($col->title ?: 'نمره‌ی کلاسی'));
-        $this->award($student, $amount, '📔 ' . $label, $by, \App\Models\Grade::class, $grade->id);
+        $this->putForSource($student, $amount, '📔 ' . $label, $by, \App\Models\Grade::class, $grade->id);
     }
 
     /**
@@ -211,23 +235,16 @@ class GamificationService
      */
     public function awardForAttendance(AttendanceRecord $record, ?User $by = null): void
     {
-        XpEntry::where('source_type', AttendanceRecord::class)
-            ->where('source_id', $record->id)->delete();
-
-        $amount = self::XP['attendance_' . $record->status] ?? 0;
-        if ($amount === 0) {
-            return;
-        }
         $student = $record->student ?? User::find($record->student_id);
         if (! $student) {
             return;
         }
-        $amount = XpRules::apply($student, 'attendance_' . $record->status, $amount);
-        if ($amount === 0) {
-            return;
+        $amount = self::XP['attendance_' . $record->status] ?? 0;
+        if ($amount !== 0) {
+            $amount = XpRules::apply($student, 'attendance_' . $record->status, $amount);
         }
         $labels = ['present' => 'حضور', 'late' => 'تأخیر', 'absent' => 'غیبت', 'excused' => 'مرخصی'];
-        $this->award($student, $amount, '✅ ' . ($labels[$record->status] ?? 'حضور و غیاب'),
+        $this->putForSource($student, $amount, '✅ ' . ($labels[$record->status] ?? 'حضور و غیاب'),
             $by, AttendanceRecord::class, $record->id);
     }
 
@@ -273,7 +290,10 @@ class GamificationService
             }
             $has = $student->badges()->where('badges.id', $badge->id)->exists();
             if (! $has && $passes()) {
-                $student->badges()->attach($badge->id, ['awarded_at' => now()]);
+                // دو درخواستِ هم‌زمان → فقط یکی نشان را می‌دهد (کلیدِ یکتا دارد)
+                if (! $student->badges()->syncWithoutDetaching([$badge->id => ['awarded_at' => now()]])['attached']) {
+                    continue;
+                }
                 $awarded[] = ['name' => $badge->name, 'emoji' => $badge->emoji];
             }
         }

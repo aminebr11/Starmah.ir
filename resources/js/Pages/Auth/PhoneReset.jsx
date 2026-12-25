@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 
 /** بازیابیِ رمز با کدِ پیامکی — دو گام: ارسالِ کد، سپس تأیید و رمزِ جدید. */
 export default function PhoneReset() {
-    const { smsEnabled, sent, phone: sentPhone, flash } = usePage().props;
+    const { smsEnabled, sent, phone: sentPhone, flash, accounts = [] } = usePage().props;
     const [step, setStep] = useState(sent ? 2 : 1);
     const [banner, setBanner] = useState(null);
     useEffect(() => { if (flash?.flash) { setBanner(typeof flash.flash === 'string' ? flash.flash : flash.flash.message); setStep(2); } }, [flash]);
@@ -13,7 +13,8 @@ export default function PhoneReset() {
     const resetForm = useForm({ phone: sentPhone || '', code: '', password: '', password_confirmation: '' });
 
     const doSend = (e) => { e.preventDefault(); sendForm.post(route('password.phone.send'), { onSuccess: () => { resetForm.setData('phone', sendForm.data.phone); } }); };
-    const doReset = (e) => { e.preventDefault(); resetForm.post(route('password.phone.reset')); };
+    const doReset = (e) => { e.preventDefault(); resetForm.post(route('password.phone.reset'), { preserveState: true }); };
+    const pick = (id) => { resetForm.transform((d) => ({ ...d, user_id: id })); resetForm.post(route('password.phone.reset'), { preserveState: true }); };
 
     return (
         <div dir="rtl" className="auth-split">
@@ -42,7 +43,18 @@ export default function PhoneReset() {
                     )}
                     {banner && <div style={{ background: '#e3f7ec', color: '#176c45', padding: 12, borderRadius: 12, marginBottom: 14, fontSize: 13 }}>{banner}</div>}
 
-                    {step === 1 ? (
+                    {accounts.length > 0 ? (
+                        <div>
+                            <p style={{ fontSize: 15, fontWeight: 700, margin: '0 0 10px' }}>کد درست است ✅ رمزِ کدام حساب عوض شود؟</p>
+                            <div style={{ display: 'grid', gap: 10 }}>
+                                {accounts.map((a) => (
+                                    <button key={a.id} type="button" disabled={resetForm.processing} onClick={() => pick(a.id)} className="btn btn-ghost" style={{ width: '100%', minHeight: 56, justifyContent: 'flex-start', textAlign: 'start' }}>
+                                        <span><b>{a.name}</b><br /><small>{a.sub}</small></span>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    ) : step === 1 ? (
                         <form onSubmit={doSend}>
                             <div className="field">
                                 <label>شماره موبایل</label>

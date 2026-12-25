@@ -23,8 +23,10 @@ class MakeAdmin extends Command
 
             return self::FAILURE;
         }
-        $user = User::where('phone', $phone)->first();
-        if ($user && ! $user->isSuperAdmin()) {
+        // شماره می‌تواند مشترک باشد؛ فقط حسابِ ادمینِ کل اینجا دستکاری می‌شود
+        $all = User::where('phone', $phone)->get();
+        $user = $all->first(fn ($u) => $u->isSuperAdmin());
+        if ($all->isNotEmpty() && ! $user) {
             $this->error('این شماره مالِ کاربرِ دیگری است.');
 
             return self::FAILURE;

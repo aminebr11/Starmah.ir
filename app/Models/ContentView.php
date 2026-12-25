@@ -10,7 +10,7 @@ class ContentView extends Model
 {
     protected $fillable = [
         'class_content_id', 'student_id', 'seconds', 'viewed', 'xp_awarded',
-        'covered', 'verified_seconds', 'max_position', 'last_ping_at', 'completed_at',
+        'covered', 'verified_seconds', 'max_position', 'last_ping_at', 'completed_at', 'photo_path',
     ];
 
     protected $casts = [

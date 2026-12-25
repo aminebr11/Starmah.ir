@@ -174,10 +174,16 @@ class RegistrationController extends Controller
             return back()->withErrors(['classroom_id' => "ظرفیت این کلاس (حداکثر {$maxPerClass} دانش‌آموز) تکمیل است."]);
         }
 
-        // جلوگیری از موبایل تکراری در همان مدرسه
-        $exists = User::where('school_id', $classroom->school_id)->where('phone', $data['phone'])->exists();
-        if ($exists) {
-            return back()->withErrors(['phone' => 'این شماره قبلاً در این مدرسه ثبت شده است.']);
+        // عکس پیش از ساختِ حساب: اگر عکس پذیرفته نشود، حسابِ نیمه‌کاره نمی‌ماند
+        $avatar = $request->hasFile('avatar') ? $this->storeImageOrFail($request->file('avatar'), 'avatars') : null;
+
+        // خواهر و برادر می‌توانند شماره‌ی مشترک داشته باشند؛ فقط ثبتِ دوباره‌ی همان بچه نه
+        if ($m = \App\Support\PhoneShare::problem($classroom->school_id, $data['phone'], trim($data['first_name'] . ' ' . $data['last_name']))) {
+            if ($avatar) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($avatar);
+            }
+
+            return back()->withErrors(['phone' => $m]);
         }
 
         $pin = ! empty($data['parent_pin']) ? $data['parent_pin'] : (string) random_int(10000, 99999);
@@ -185,6 +191,7 @@ class RegistrationController extends Controller
             'school_id'   => $classroom->school_id,
             'name'        => trim($data['first_name'] . ' ' . $data['last_name']),
             'phone'       => $data['phone'],
+            'avatar'      => $avatar,
             // شماره‌ی ولی در ستونِ خودش هم می‌نشیند — پیامک‌های خودکار از همین ستون می‌خوانند
             'parent_phone' => $data['parent_phone'] ?? null,
             'password'    => Hash::make($data['password']),
@@ -207,13 +214,6 @@ class RegistrationController extends Controller
                 ], fn ($v) => $v !== null && $v !== ''),
             ],
         ]);
-        // الصاقِ عکس به حسابِ همین دانش‌آموز (پس از ساختِ کاربر، تا مسیر قطعی باشد)
-        if ($request->hasFile('avatar')) {
-            $path = $this->storeImageOrFail($request->file('avatar'), 'avatars');
-            $student->avatar = $path;
-            $student->save();
-        }
-
         $student->assignRole(Roles::STUDENT);
         $classroom->students()->syncWithoutDetaching([$student->id => ['joined_at' => now()]]);
 

@@ -247,6 +247,7 @@ Route::middleware(['auth', 'role:student'])->group(function () {
     // کارت‌های صفحه‌ی خانه: محتوای کلاس، تکالیف، فعالیت‌ها، گزارش‌ها
     Route::get('/class-content', [\App\Http\Controllers\Student\StudentHubController::class, 'content'])->name('my.content');
     Route::post('/class-content/{classContent}/progress', [\App\Http\Controllers\Student\StudentHubController::class, 'contentProgress'])->name('my.content.progress');
+    Route::post('/class-content/{classContent}/done', [\App\Http\Controllers\Student\StudentHubController::class, 'homeworkDone'])->middleware('throttle:20,1')->name('my.homework.done');
     Route::get('/homework', [\App\Http\Controllers\Student\StudentHubController::class, 'homework'])->name('my.homework');
     // «🎧 املا و روخوانی»
     Route::get('/listen', [\App\Http\Controllers\AudioSubmissionController::class, 'index'])->name('listen');
@@ -314,6 +315,8 @@ Route::middleware(['auth', 'role:teacher'])->prefix('teacher')->name('teacher.')
     Route::delete('/shadow/{mark}', [\App\Http\Controllers\Teacher\ShadowController::class, 'end'])->name('shadow.end');
     Route::post('/shadow/exam/{attempt}', [\App\Http\Controllers\Teacher\ShadowController::class, 'voidExam'])->name('shadow.exam');
     Route::post('/shadow/game/{attempt}', [\App\Http\Controllers\Teacher\ShadowController::class, 'voidGame'])->name('shadow.game');
+    Route::post('/shadow/exam/{attempt}/restore', [\App\Http\Controllers\Teacher\ShadowController::class, 'restoreExam'])->name('shadow.exam.restore');
+    Route::post('/shadow/game/{attempt}/restore', [\App\Http\Controllers\Teacher\ShadowController::class, 'restoreGame'])->name('shadow.game.restore');
     Route::post('/students', [\App\Http\Controllers\Teacher\StudentController::class, 'store'])->name('students.store');
     // «امتیازدهیِ گروهی» و «امتیازِ تیم‌ها» در «مرکزِ امتیاز» ادغام شدند
     Route::get('/activities', fn () => redirect('/teacher/points?tab=activities'))->name('activities');

@@ -5,6 +5,7 @@ import ThemedDash from '@/Layouts/ThemedDash';
 import ListSearch, { normalizeFa } from '@/Components/ListSearch';
 import AlbumGallery from '@/Components/AlbumGallery';
 import FileViewer, { viewable } from '@/Components/FileViewer';
+import { normalizeImage } from '@/lib/imageUpload';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 
@@ -38,12 +39,15 @@ const secFmt = (s) => {
 };
 
 export default function ClassContent() {
-    const { items = [], homework = [], worksheets = [], albums = [], openAlbum = null, tab: initialTab } = usePage().props;
+    const { items = [], homework = [], tests = [], worksheets = [], albums = [], openAlbum = null, tab: initialTab } = usePage().props;
     // شمارشِ هر تب — تکالیف و کاربرگ‌ها از فهرستِ خودشان می‌آیند
-    const countOf = (v) => (v === 'homework' ? homework.length : v === 'worksheet' ? worksheets.length : items.filter((i) => i.type === v).length);
+    const countOf = (v) => (v === 'homework' ? homework.length + tests.length : v === 'worksheet' ? worksheets.length : items.filter((i) => i.type === v).length);
     const firstWith = TABS.find((t) => countOf(t.v) > 0)?.v || 'material';
     const [tab, setTab] = useState(TABS.some((t) => t.v === initialTab) ? initialTab : firstWith);
     const [q, setQ] = useState('');
+    // از اعلان یا دکمه‌ی «تکلیف» آمده: مستقیم سرِ فهرست (در گوشی فهرست زیرِ دکمه‌ها پنهان می‌ماند)
+    const listTop = useRef(null);
+    useEffect(() => { if (initialTab && initialTab === tab && countOf(tab) > 0) listTop.current?.scrollIntoView({ block: 'start' }); }, []);
 
     // دیدنِ هر عکس در نمایشگر = یک‌بار «دیده شد» (و امتیازِ دیدن، اگر دارد)
     const seen = useRef(new Set());
@@ -102,6 +106,7 @@ export default function ClassContent() {
                 })}
             </div>
 
+            <div ref={listTop} style={{ scrollMarginTop: 76 }} />
             {tab !== 'worksheet' && tab !== 'gallery' && countOf(tab) > 3 && (
                 <div style={{ marginTop: 12 }}>
                     <ListSearch value={q} onChange={setQ} placeholder={`جست‌وجو در ${active.t}…`} />
@@ -132,13 +137,25 @@ export default function ClassContent() {
                 </>
             ) : (
                 <>
-                    {list.length === 0 && tab !== 'gallery' && (
+                    {list.length === 0 && tab !== 'gallery' && !(tab === 'homework' && tests.length > 0) && (
                         <div className="k3-card" style={{ marginTop: 14, textAlign: 'center', opacity: .85 }}>
                             {q ? 'با این جست‌وجو چیزی پیدا نشد 🔍' : `هنوز ${active.t} اضافه نشده 📭`}
                         </div>
                     )}
                     {tab === 'homework' ? (
-                        list.map((it) => <HwCard key={it.id} it={it} dim={it.overdue} />)
+                        <>
+                            {tests.map((t) => (
+                                <Link key={`t${t.id}`} href={route('exams.take', t.id)} className="k3-card" style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, color: 'inherit', textDecoration: 'none', borderInlineStart: '5px solid #3d7bf0' }}>
+                                    <span style={{ fontSize: 26 }}>💻</span>
+                                    <span style={{ flex: 1, minWidth: 0 }}>
+                                        <b style={{ display: 'block', fontSize: 15.5 }}>{t.title}</b>
+                                        <span style={{ fontSize: 13, opacity: .85 }}>{t.count > 0 ? `${fa(t.count)} سؤال` : 'تمرین'}{t.due_at ? ` · ⏰ مهلت: ${fa(t.due_at)}` : ''}</span>
+                                    </span>
+                                    <b style={{ flex: 'none' }}>شروع ←</b>
+                                </Link>
+                            ))}
+                            {list.map((it) => <HwCard key={it.id} it={it} dim={it.overdue || it.done} />)}
+                        </>
                     ) : tab === 'gallery' ? (
                         <>
                             <AlbumGallery albums={albums} mode="student" openAlbum={openAlbum} onViewed={onViewed} />
@@ -175,7 +192,59 @@ function HwCard({ it, dim }) {
             {it.url && (it.is_file && viewable(it.url)
                 ? <button type="button" onClick={() => setShowFile(true)} className="k3-btn ghost" style={{ marginTop: 12, fontSize: 13 }}>📂 دیدن / دریافت فایل تکلیف</button>
                 : <a href={it.url} target="_blank" rel="noreferrer" className="k3-btn ghost" style={{ marginTop: 12, fontSize: 13 }}>{it.is_file ? '⬇️ دریافت فایل تکلیف' : '🔗 مشاهده'}</a>)}
+            <HwDone it={it} />
             {showFile && <FileViewer url={it.url} title={it.title} onClose={() => setShowFile(false)} />}
+        </div>
+    );
+}
+
+/** ✅ «انجام دادم» با عکسِ اختیاری از دفتر. «فرستاده شد» فقط بعد از جوابِ سرور. */
+function HwDone({ it }) {
+    const [done, setDone] = useState(!!it.done);
+    const [photo, setPhoto] = useState(it.photo || null);
+    const [file, setFile] = useState(null);
+    const [open, setOpen] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [err, setErr] = useState(null);
+    const input = useRef(null);
+    const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+    useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+    const send = async () => {
+        if (busy) return;
+        setBusy(true); setErr(null);
+        try {
+            const fd = new FormData();
+            if (file) fd.append('photo', file);
+            const { data } = await axios.post(route('my.homework.done', it.id), fd, { timeout: 60000 });
+            setDone(true); setPhoto(data.photo); setFile(null); setOpen(false);
+        } catch (e) {
+            const d = e.response?.data;
+            setErr(d?.errors ? Object.values(d.errors).flat()[0] : (e.response ? 'ثبت نشد؛ دوباره بزن.' : 'اینترنت قطع است؛ وصل که شد دوباره بزن.'));
+        } finally { setBusy(false); }
+    };
+
+    return (
+        <div style={{ marginTop: 12 }}>
+            {done && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 15, fontWeight: 800 }}>
+                    {photo && <a href={photo} target="_blank" rel="noreferrer"><img src={photo} alt="عکسِ تکلیفم" width="56" height="56" style={{ objectFit: 'cover', borderRadius: 12, display: 'block' }} /></a>}
+                    <span style={{ flex: 1 }}>✅ آفرین! معلمت می‌بیند که انجام دادی.</span>
+                    {!open && <button type="button" className="k3-btn ghost" style={{ fontSize: 13 }} onClick={() => setOpen(true)}>{photo ? '📷 عکسِ دیگر' : '📷 افزودنِ عکس'}</button>}
+                </div>
+            )}
+            {!done && !open && <button type="button" className="k3-btn" style={{ fontSize: 15 }} onClick={() => setOpen(true)}>✅ انجام دادم</button>}
+            {open && (
+                <div style={{ display: 'grid', gap: 10 }}>
+                    <input ref={input} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setFile(await normalizeImage(f, { maxSize: 1600, quality: .8 })); }} />
+                    {preview && <img src={preview} alt="پیش‌نمایشِ عکس" style={{ maxWidth: 220, maxHeight: 220, borderRadius: 14 }} />}
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                        <button type="button" className="k3-btn ghost" style={{ fontSize: 14 }} onClick={() => input.current?.click()}>📷 {file ? 'عکسِ دیگر' : 'عکس از دفترم (اگر خواستی)'}</button>
+                        <button type="button" className="k3-btn" style={{ fontSize: 15 }} disabled={busy || (done && !file)} onClick={send}>{busy ? 'در حالِ فرستادن…' : '✅ بفرست'}</button>
+                    </div>
+                </div>
+            )}
+            {err && <div role="alert" style={{ marginTop: 8, fontSize: 14, fontWeight: 700, color: '#ffb3b3' }}>⚠️ {err}</div>}
         </div>
     );
 }

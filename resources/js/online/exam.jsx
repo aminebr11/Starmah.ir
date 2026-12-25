@@ -176,9 +176,10 @@ export function ExamStage({ ex, skew, onAnswer, onTick, onClose }) {
                         {rv.explanation && <div className="oc-ex-why">💡 {rv.explanation}</div>}
                     </>
                 ) : ex.phase === 'reveal' ? '⏭️ سؤالِ بعدی…'
-                    : locked ? (ex.mode === 'free' ? '✓ ثبت شد' : '✓ جوابت ثبت شد؛ منتظرِ بقیه…')
-                        : sending ? '…' : q.type === 'mc' || q.type === 'tf' ? 'گزینه‌ی درست را بزن' : 'بنویس و «ثبت» را بزن'}
-                {ex.mode === 'free' && !locked && !rv && <button type="button" className="oc-ex-skip" onClick={() => onAnswer(ex.k, null, true)}>رد شو ⏭️</button>}
+                    : sending ? '📤 در حالِ فرستادن…'
+                        : locked ? (ex.mode === 'free' ? '✓ ثبت شد' : '✓ جوابت ثبت شد؛ منتظرِ بقیه…')
+                            : q.type === 'mc' || q.type === 'tf' ? 'گزینه‌ی درست را بزن' : 'بنویس و «ثبت» را بزن'}
+                {ex.mode === 'free' && !locked && !rv && <button type="button" className="oc-ex-skip" disabled={sending} onClick={async () => { setSending(true); await onAnswer(ex.k, null, true); setSending(false); }}>رد شو ⏭️</button>}
             </div>
         </div>
     );

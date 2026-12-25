@@ -15,6 +15,12 @@ const voidOne = (routeName, r) => {
     router.post(route(routeName, r.attempt_id), {}, { preserveScroll: true });
 };
 
+/** «↩️ برگردان»: نتیجه‌ی باطل‌شده با امتیازش دوباره ثبت می‌شود. */
+const restoreOne = (routeName, r) => {
+    if (!window.confirm(`نتیجه‌ی «${r.name}» دوباره ثبت شود؟\nنمره، رتبه و امتیازش برمی‌گردد.`)) return;
+    router.post(route(routeName, r.attempt_id), {}, { preserveScroll: true });
+};
+
 export default function SmartExamReport() {
     const { exam = {}, summary = {}, rows = [], perQuestion = [], studentAnswers = [], hard = [], weakTopics = [], buckets = {}, printedAt, gamesEnabled, grading = [] } = usePage().props;
     const maxB = Math.max(1, ...Object.values(buckets));
@@ -144,7 +150,9 @@ function ReleaseTable({ rows, exam }) {
                                 <td>{fa(r.attempts)}</td><td>{mins(r.duration || 0)}</td>
                                 <td>{r.status === 'completed' ? '✅' : r.status === 'needs_review' ? '✍️ منتظرِ تصحیح' : '⏳ نیمه‌کاره'}</td>
                                 <td style={{ whiteSpace: 'nowrap' }}><button type="button" onClick={() => restart.restart([r.student_id], `«${r.name}»`)} disabled={busy} className="rs-one">🔁 دوباره</button>
-                                    {!r.shadow && r.status !== 'in_progress' && <button type="button" onClick={() => voidOne('teacher.shadow.exam', r)} className="rs-one" title="👻 باطل: نمره ثبت نشود (مثلاً وقتی والد به‌جای دانش‌آموز جواب داده)" style={{ marginInlineStart: 4 }}>🚫 باطل</button>}</td>
+                                    {!r.shadow && r.status !== 'in_progress' && <button type="button" onClick={() => voidOne('teacher.shadow.exam', r)} className="rs-one" title="👻 باطل: نمره ثبت نشود (مثلاً وقتی والد به‌جای دانش‌آموز جواب داده)" style={{ marginInlineStart: 4 }}>🚫 باطل</button>}
+                                    {r.shadow && <button type="button" onClick={() => restoreOne('teacher.shadow.exam.restore', r)} className="rs-one" style={{ marginInlineStart: 4 }}>↩️ برگردان</button>}
+                                    {(r.voided || []).map((v) => <button key={v.attempt_id} type="button" onClick={() => restoreOne('teacher.shadow.exam.restore', { ...r, attempt_id: v.attempt_id })} className="rs-one" title="این تلاش باطل شده است؛ برای ثبتِ دوباره بزنید" style={{ marginInlineStart: 4 }}>↩️ برگردانِ تلاشِ {fa(v.no)} ({fa(v.score)}/{fa(v.max)})</button>)}</td>
                             </tr>
                         ))}
                     </tbody>

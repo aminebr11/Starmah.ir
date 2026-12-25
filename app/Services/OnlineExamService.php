@@ -254,8 +254,7 @@ class OnlineExamService
         $graded = ! in_array($a->status, ['in_progress', 'grading'], true);
         $out = ['on' => $on];
         if ($graded) {
-            abort_if(! $on, 422, 'نمره‌ی باطل‌شده دوباره ثبت نمی‌شود.');
-            $out['voided'] = (bool) $a->shadow ? 0 : ShadowService::voidExam($a);
+            $on ? $out['voided'] = ShadowService::voidExam($a) : $out['restored'] = ShadowService::restore($a);
         } else {
             $a->forceFill(['shadow' => $on])->save();
         }

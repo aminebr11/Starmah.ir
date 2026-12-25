@@ -77,9 +77,8 @@ export default function LiveHost({ contest }) {
     const [shBusy, setShBusy] = useState(null);
     const shadow = async (r) => {
         const ended = now.current?.phase === 'end';
-        if (r.shadow && ended) return;
         const msg = r.shadow ? `امتیازِ «${r.name}» دوباره ثبت شود؟`
-            : ended ? `نتیجه‌ی «${r.name}» باطل شود؟\nامتیازش پس گرفته می‌شود و از جدول بیرون می‌رود. این کار برگشت ندارد.`
+            : ended ? `نتیجه‌ی «${r.name}» باطل شود؟\nامتیازش پس گرفته می‌شود و از جدول بیرون می‌رود. بعداً می‌توانید برگردانید.`
                 : `👻 «${r.name}» ادامه می‌دهد ولی امتیاز و رتبه‌اش ثبت نشود؟\n(روی گوشیِ خودش چیزی عوض نمی‌شود؛ در جدولِ تخته دیده نمی‌شود.)`;
         if (!window.confirm(msg)) return;
         setShBusy(r.id);
@@ -195,8 +194,8 @@ export default function LiveHost({ contest }) {
                         {s.roster.map((r) => (
                             <li key={r.id} className={r.shadow ? 'on' : ''}>
                                 <span>{r.name}</span><small>{fa(r.score)}</small>
-                                <button type="button" disabled={shBusy === r.id || (r.shadow && s.phase === 'end')} onClick={() => shadow(r)}>
-                                    {r.shadow ? (s.phase === 'end' ? '👻 ثبت نشد' : '👻 برگردان') : s.phase === 'end' ? '🚫 باطل' : '👻 ثبت نشود'}
+                                <button type="button" disabled={shBusy === r.id} onClick={() => shadow(r)}>
+                                    {r.shadow ? (s.phase === 'end' ? '↩️ برگردان' : '👻 برگردان') : s.phase === 'end' ? '🚫 باطل' : '👻 ثبت نشود'}
                                 </button>
                             </li>
                         ))}

@@ -16,7 +16,7 @@ class RemedialGameService
     public function wrongMap(EduGame $game): array
     {
         $map = [];
-        foreach ($game->attempts()->get(['student_id', 'progress']) as $a) {
+        foreach (ShadowService::scope($game->attempts(), 'edu_game_attempts')->get(['student_id', 'progress']) as $a) {
             foreach (($a->progress['answers'] ?? []) as $i => $ans) {
                 if (isset($ans['correct']) && ! $ans['correct']) {
                     $map[$i][] = (int) $a->student_id;

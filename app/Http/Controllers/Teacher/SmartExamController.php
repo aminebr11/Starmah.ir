@@ -128,11 +128,13 @@ class SmartExamController extends Controller
                     'rules' => $smartExam->rules ?? [],
                     'opens_at' => optional($smartExam->opens_at)->format('Y-m-d H:i'),
                     'closes_at' => optional($smartExam->closes_at)->format('Y-m-d H:i'),
+                    // جواب‌داده شده: فقط اصلاحِ متن، کلید و نمره؛ کم و زیاد کردنِ سؤال نتیجه‌ها را به‌هم می‌ریزد
+                    'answered' => $smartExam->attempts()->distinct()->count('student_id'),
                     'target_classrooms' => $smartExam->targets->pluck('classroom_id')->filter()->unique()->values(),
                     'target_themes' => $smartExam->targets->pluck('theme_id')->filter()->unique()->values(),
                     'target_students' => $smartExam->targets->pluck('student_id')->filter()->unique()->values(),
                     'questions' => $smartExam->questions->map(fn ($q) => [
-                        'type' => $q->type, 'prompt' => $q->prompt, 'choices' => $q->choices ?? [],
+                        'id' => $q->id, 'type' => $q->type, 'prompt' => $q->prompt, 'choices' => $q->choices ?? [],
                         'answer' => $q->answer, 'explanation' => $q->explanation, 'difficulty' => $q->difficulty,
                         'points' => $q->points, 'topic' => $q->topic, 'goal' => $q->goal, 'source' => $q->source,
                         'bloom' => $q->bloom, 'bank_id' => $q->bank_id, 'chapter_id' => $q->chapter_id,
@@ -222,14 +224,20 @@ class SmartExamController extends Controller
         $this->assertTargetsOwned($request->user(), $data);
 
         $before = \App\Support\ActivityNotifier::fingerprint($smartExam->questions()->get());
+        // کسی جواب داده؟ سؤال‌ها سرِ جای خود می‌مانند و برگه‌ها با اصلاحِ معلم دوباره تصحیح می‌شوند
+        $edit = $smartExam->attempts()->exists() ? $this->answeredEdit($smartExam, $data['questions']) : null;
+        $regraded = 0;
 
         try {
             // ویرایش روی همان آزمون ذخیره می‌شود (بدون ساختِ نسخه‌ی جدید) — یک‌جا و اتمی
-            DB::transaction(function () use ($smartExam, $request, $data) {
+            DB::transaction(function () use ($smartExam, $request, $data, $edit, &$regraded) {
                 $smartExam->update($this->attributes($request->user(), $data));
                 $smartExam->increment('version');
-                $this->syncQuestions($smartExam, $data['questions']);
+                $this->syncQuestions($smartExam, $data['questions'], $edit !== null);
                 $this->syncTargets($smartExam, $data);
+                if ($edit !== null && $edit['regrade']) {
+                    $regraded = app(\App\Services\SmartExamGrader::class)->regradeAll($smartExam, $edit['renamed']);
+                }
             });
         } catch (\Throwable $e) {
             return $this->saveFailed($e, 'آزمون');
@@ -239,7 +247,50 @@ class SmartExamController extends Controller
         $changed = $before !== \App\Support\ActivityNotifier::fingerprint($smartExam->questions()->get());
         \App\Support\ActivityNotifier::exam($smartExam->fresh(), $changed);
 
-        return redirect()->route('teacher.smart.lab')->with('flash', 'تغییرات روی همین آزمون ذخیره شد ✅');
+        return redirect()->route('teacher.smart.lab')->with('flash', 'تغییرات روی همین آزمون ذخیره شد ✅'
+            . ($regraded ? ' نمره‌ی ' . Jalali::fa((string) $regraded) . ' برگه با اصلاحِ شما دوباره حساب شد.' : ''));
+    }
+
+    /**
+     * ویرایشِ آزمونی که جواب دارد: همان سؤال‌ها، همان ترتیب، همان تعداد گزینه.
+     *
+     * @return array{regrade:bool,renamed:array<int,array<string,string>>}
+     */
+    private function answeredEdit(SmartExam $exam, array $questions): array
+    {
+        $old = $exam->questions()->get()->values();
+        $same = $old->count() === count($questions);
+        $renamed = []; $content = false; $regrade = false;
+        foreach (array_values($questions) as $i => $q) {
+            $o = $old[$i] ?? null;
+            $new = \App\Support\BankAccess::cleanChoices($q['choices'] ?? []);
+            $had = \App\Support\BankAccess::cleanChoices($o?->choices ?? []);
+            // صفحه‌ی بازمانده از نسخه‌ی قبل شناسه ندارد: فقط اگر متن همان است قبول می‌شود
+            $mine = $o && (! empty($q['id']) ? (int) $q['id'] === (int) $o->id : trim((string) $q['prompt']) === trim((string) $o->prompt));
+            if (! $mine || ($q['type'] ?? 'mc') !== $o->type || count($new) !== count($had)) {
+                $same = false;
+                break;
+            }
+            $values = array_column($new, 'value');
+            foreach (array_column($had, 'value') as $k => $v) {
+                if (! in_array($v, $values, true) && ! in_array($values[$k], array_column($had, 'value'), true)) {
+                    $renamed[$i][$v] = $values[$k];
+                }
+            }
+            $content = $content || trim((string) $q['prompt']) !== trim((string) $o->prompt) || $new != $had;
+            $regrade = $regrade || $new != $had || (int) ($q['points'] ?? 1) !== (int) $o->points
+                || ($o->type === 'blank' && $q['answer'] != $o->answer);
+        }
+        $fail = fn (string $m) => throw \Illuminate\Validation\ValidationException::withMessages(['questions' => $m]);
+        if (! $same) {
+            $fail('این آزمون جواب دارد؛ فقط می‌شود متن، گزینه، پاسخِ درست و نمره‌ی همین سؤال‌ها را اصلاح کرد. برای کم یا زیاد کردن یا جابه‌جاییِ سؤال، از گزارشِ آزمون «🔁 دوباره» را بزنید (جواب‌ها و امتیازِ قبلی پاک می‌شود) یا آزمونِ تازه بسازید.');
+        }
+        $live = $exam->attempts()->where('status', 'in_progress')->where('token_expires_at', '>', now())->distinct()->count('student_id');
+        if ($live && ($content || $regrade)) {
+            $fail(Jalali::fa((string) $live) . ' دانش‌آموز همین حالا در حالِ جواب‌دادن است. سؤال‌ها را بعد از تمام‌شدنِ آزمونِ او اصلاح کنید تا جواب‌هایش از بین نرود.');
+        }
+
+        return ['regrade' => $regrade, 'renamed' => $renamed];
     }
 
     public function status(Request $request, SmartExam $smartExam): RedirectResponse
@@ -473,14 +524,18 @@ class SmartExamController extends Controller
         abort_unless(SmartLab::flag('smart_games_enabled'), 403);
         $smartExam->load('questions');
 
-        // سؤال‌هایی که بیشترین پاسخ غلط را داشته‌اند
-        $attemptIds = $smartExam->attempts()->pluck('id');
-        $wrongByIndex = \App\Models\SmartExamAnswer::whereIn('attempt_id', $attemptIds)
-            ->where('correct', false)->get()->groupBy('q_index')->map->count();
+        // سؤال‌هایی که بیشترین پاسخ غلط را داشته‌اند (بدونِ «👻 ثبت نشد»ها) و کسانی که غلط زده‌اند
+        $attempts = $smartExam->attempts()->get()->reject(fn ($a) => \App\Services\ShadowService::is($a));
+        $studentOf = $attempts->pluck('student_id', 'id');
+        $wrong = \App\Models\SmartExamAnswer::whereIn('attempt_id', $studentOf->keys())
+            ->where('correct', false)->get()->groupBy('q_index');
+        $wrongByIndex = $wrong->map->count();
+        $indexOf = $smartExam->questions->values()->pluck('id')->flip();
 
         $questions = $smartExam->questions->values()
             ->filter(fn ($q, $i) => ($wrongByIndex[$i] ?? 0) > 0 && in_array($q->type, ['mc', 'tf']))
-            ->take(10)->values();
+            ->sortByDesc(fn ($q) => $wrongByIndex[$indexOf[$q->id]] ?? 0)->take(10)->values();
+        $students = $questions->flatMap(fn ($q) => $wrong[$indexOf[$q->id]]->map(fn ($a) => (int) $studentOf[$a->attempt_id]))->unique()->values();
         if ($questions->isEmpty()) {
             $questions = $smartExam->questions->whereIn('type', ['mc', 'tf'])->take(6)->values();
         }
@@ -500,13 +555,22 @@ class SmartExamController extends Controller
                 'bank_id' => $q->bank_id, 'chapter_id' => $q->chapter_id ?: $smartExam->chapter_id, 'topic' => $q->topic,
             ]);
         }
-        // هدف‌گیریِ همان دانش‌آموزان
-        foreach ($smartExam->targets as $t) {
-            $game->targets()->create($t->only('classroom_id', 'theme_id', 'student_id'));
+        // هدف‌گیری: کسانی که همین سؤال‌ها را غلط زده‌اند؛ اگر کسی غلط نداشت، مخاطبانِ خودِ آزمون.
+        // بازی هدفِ «کلاس» ندارد؛ کلاسِ انتخاب‌شده به شاگردهایش باز می‌شود تا به کلاس‌های دیگر نرسد.
+        if ($students->isEmpty()) {
+            $rooms = $smartExam->targets->pluck('classroom_id')->filter()->all();
+            $students = $smartExam->targets->pluck('student_id')->filter()
+                ->merge($rooms ? DB::table('classroom_student')->whereIn('classroom_id', $rooms)->pluck('student_id') : [])->unique()->values();
+            foreach ($smartExam->targets->pluck('theme_id')->filter()->unique() as $theme) {
+                $game->targets()->create(['theme_id' => $theme]);
+            }
+        }
+        foreach ($students as $sid) {
+            $game->targets()->create(['student_id' => $sid]);
         }
 
         return redirect()->route('teacher.studio.edit', $game->id)
-            ->with('flash', 'پیش‌نویسِ بازیِ جبرانی از اشتباهاتِ آزمون ساخته شد — قالب/تم را انتخاب و منتشر کنید 🎮');
+            ->with('flash', 'پیش‌نویسِ بازیِ جبرانی ساخته شد' . ($wrong->isNotEmpty() ? ' (برای ' . Jalali::fa((string) $students->count()) . ' نفری که این سؤال‌ها را غلط زده‌اند)' : '') . ' — قالب/تم را انتخاب و منتشر کنید 🎮');
     }
 
     // ── کمک‌کننده‌ها ──
@@ -527,11 +591,14 @@ class SmartExamController extends Controller
     }
 
     /** ذخیره‌ی سؤال‌های آزمون (و پیوند/ثبت در بانک). آزمونِ کلاسیِ کلاسِ آنلاین هم از همین استفاده می‌کند. */
-    public function syncQuestions(SmartExam $exam, array $questions): void
+    public function syncQuestions(SmartExam $exam, array $questions, bool $inPlace = false): void
     {
+        $rows = $inPlace ? $exam->questions()->get()->values() : null;
         // «تعدادِ استفاده» فقط برای سؤالی بالا می‌رود که تازه به این آزمون اضافه شده، نه در هر ذخیره
         $linked = $exam->questions()->pluck('bank_id')->filter()->all();
-        $exam->questions()->delete();
+        if (! $inPlace) {
+            $exam->questions()->delete();
+        }
         $meta = [
             'level' => $exam->level, 'grade' => $exam->grade, 'subject' => $exam->subject, 'book' => $exam->book,
             'chapter_id' => $exam->chapter_id, 'chapter' => $exam->chapter, 'topic' => $exam->topic, 'goal' => $exam->goal,
@@ -547,7 +614,7 @@ class SmartExamController extends Controller
             // ثبت در بانک «کارِ جانبی» است: اگر شکست بخورد، سؤالِ آزمون باز هم ذخیره می‌شود
             $bankId = $exam->teacher ? rescue(fn () => \App\Support\BankAccess::autosave($exam->teacher, $q,
                 $qMeta + ['count_use' => ! in_array($q['bank_id'] ?? null, $linked, false)]), null, true) : null;
-            SmartExamQuestion::create([
+            $row = [
                 'chapter_id' => $qChapter,
                 'smart_exam_id' => $exam->id, 'bank_id' => $bankId, 'type' => $q['type'] ?? 'mc', 'prompt' => $q['prompt'],
                 'choices' => \App\Support\BankAccess::cleanChoices($q['choices'] ?? []), 'answer' => $q['answer'] ?? null,
@@ -559,7 +626,8 @@ class SmartExamController extends Controller
                 'media_path' => $q['media_url'] ?? null,
                 // زمانِ پاسخ به همین سؤال در آزمونِ کلاسی (ثانیه)؛ خالی = پیش‌فرض بر اساسِ نوعِ سؤال
                 'time_limit' => ! empty($q['time_limit']) ? max(5, min(600, (int) $q['time_limit'])) : null,
-            ]);
+            ];
+            isset($rows[$i]) ? $rows[$i]->update($row) : SmartExamQuestion::create($row);
         }
     }
 
@@ -684,6 +752,7 @@ class SmartExamController extends Controller
             'target_students' => ['nullable', 'array'],
             'target_students.*' => ['integer'],
             'questions' => ['required', 'array', 'min:1', 'max:60'],
+            'questions.*.id' => ['nullable', 'integer'],
             'questions.*.type' => ['nullable', 'in:mc,tf,desc,blank'],
             'questions.*.prompt' => ['required', 'string', 'max:600'],
             'questions.*.choices' => ['nullable', 'array'],

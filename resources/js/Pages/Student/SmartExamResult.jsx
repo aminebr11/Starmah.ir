@@ -4,7 +4,7 @@ import ThemedDash from '@/Layouts/ThemedDash';
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 
 export default function SmartExamResult() {
-    const { exam = {}, attempt = {}, analysis, showAnswers } = usePage().props;
+    const { exam = {}, attempt = {}, analysis, showAnswers, tryAgain } = usePage().props;
     const passed = attempt.percent >= 50;
 
     return (
@@ -40,6 +40,12 @@ export default function SmartExamResult() {
                             )) : <span style={{ opacity: .7, fontSize: 13 }}>ضعف مشخصی دیده نمی‌شود — عالی! 🌟</span>}
                         </div>
                     </div>
+
+                    {tryAgain && (
+                        <div style={{ marginTop: 16, background: 'rgba(255,255,255,.14)', borderRadius: 14, padding: '12px 14px', fontSize: 14, lineHeight: 1.9 }}>
+                            🔁 یک فرصتِ دیگر داری! جواب‌های درست را بعد از آخرین فرصت می‌بینی.
+                        </div>
+                    )}
 
                     {showAnswers && analysis.wrong?.length > 0 && (
                         <div style={{ marginTop: 16 }}>

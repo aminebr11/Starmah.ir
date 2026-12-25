@@ -138,7 +138,7 @@ class SmartExamController extends Controller
         })->sortByDesc('total')->values();
 
         $overall = $rows->count() ? (int) round($rows->sum('part') / $rows->count() * 100) : 0;
-        $examCount = SmartExamAttempt::where('student_id', $user->id)->whereIn('status', SmartExamAttempt::DONE)->count();
+        $examCount = \App\Services\ShadowService::scope(SmartExamAttempt::where('student_id', $user->id), 'smart_exam_attempts')->whereIn('status', SmartExamAttempt::DONE)->count();
 
         // روند: آزمون‌های انجام‌شده به‌تفکیک درس (برای دیدنِ سیرِ پیشرفت)
         $history = SmartExamAttempt::where('student_id', $user->id)
@@ -182,12 +182,13 @@ class SmartExamController extends Controller
         // اگر کلیدِ هوش مصنوعی تنظیم شده باشد، تحلیلِ واقعی؛ وگرنه خلاصه‌ی محلیِ هوشمندِ متناسب با عملکرد
         $ai = app(\App\Services\AiContentService::class);
         if ($ai->isConfigured()) {
-            $prompt = "دانش‌آموزی به نام «{$name}» در {$examCount} آزمونِ هوشمند شرکت کرده و میانگین درستیِ او {$overall}٪ است. "
+            // نامِ بچه به بیرون فرستاده نمی‌شود؛ جایش [نام] می‌رود و در جواب برمی‌گردد
+            $prompt = "دانش‌آموزی در {$examCount} آزمونِ هوشمند شرکت کرده و میانگین درستیِ او {$overall}٪ است. "
                 . ($strong ? "نقاط قوت: {$strong}. " : '')
                 . ($weak ? "نقاط نیازمندِ تمرین: {$weak}. " : '')
-                . 'یک تحلیلِ کوتاه، دلگرم‌کننده و راه‌گشا (۳ تا ۴ جمله، خطاب به خودِ دانش‌آموز) بنویس؛ فقط متنِ تحلیل، بدون عنوان و امضا.';
+                . 'یک تحلیلِ کوتاه، دلگرم‌کننده و راه‌گشا (۳ تا ۴ جمله، خطاب به خودِ دانش‌آموز) بنویس؛ اگر خواستی صدایش کنی فقط بنویس [نام]. فقط متنِ تحلیل، بدون عنوان و امضا.';
             try {
-                $out = trim($ai->generate($prompt, "تحلیل عملکرد {$name}"));
+                $out = trim(str_replace('[نام]', $name, $ai->generate($prompt, 'تحلیل عملکرد')));
                 if ($out !== '') {
                     return $out;
                 }
@@ -257,8 +258,9 @@ class SmartExamController extends Controller
             return redirect()->route('student.smart.index')->with('flash', 'سقفِ تعدادِ تلاش‌های مجاز تمام شده است.');
         }
 
-        // تلاشِ باز (ادامه) یا تلاشِ جدید — هر تلاش رکوردِ مستقل
-        $attempt = $open ?: SmartExamAttempt::create([
+        // تلاشِ باز (ادامه) یا تلاشِ جدید — هر تلاش رکوردِ مستقل؛ دو بار زدنِ «شروع» دو تلاش نمی‌سازد
+        $attempt = $open ?: \App\Services\GamificationService::oneAtATime($user->id, fn () => SmartExamAttempt::where('smart_exam_id', $smartExam->id)
+            ->where('student_id', $user->id)->where('status', 'in_progress')->whereNull('online_exam_id')->first() ?? SmartExamAttempt::create([
             'smart_exam_id' => $smartExam->id, 'student_id' => $user->id,
             'attempt_no' => $mine->count() + 1,
             'token' => (string) Str::uuid(),
@@ -267,7 +269,7 @@ class SmartExamController extends Controller
             'max_score' => (int) $smartExam->questions->sum('points'),
             'progress' => ['v' => SmartExamAttempt::PROGRESS_V, 'answers' => []],
             'ip' => $request->ip(),
-        ]);
+        ]));
         $questions = $this->ordered($smartExam, $attempt);
         if ($open) {
             $progress = $attempt->progress ?? [];
@@ -439,6 +441,14 @@ class SmartExamController extends Controller
         abort_if($attempt->status === 'in_progress', 404);
 
         $analysisOn = \App\Support\SmartLab::flag('smart_analysis_enabled');
+        $analysis = $analysisOn ? $analytics->studentAnalysis($attempt) : null;
+        // تا فرصتِ دیگری مانده، جواب‌های درست نشان داده نمی‌شود (در کدِ صفحه هم فرستاده نمی‌شود)
+        $used = SmartExamAttempt::where('smart_exam_id', $smartExam->id)->where('student_id', $user->id)->whereIn('status', SmartExamAttempt::DONE)->count();
+        $again = $smartExam->isLive() && $used < (int) ($rules['attempts'] ?? 1);
+        $show = (bool) ($rules['show_answer'] ?? true) && ! $again;
+        if ($analysis && ! $show) {
+            $analysis = array_diff_key($analysis, ['wrong' => 1, 'review' => 1]);
+        }
         return Inertia::render('Student/SmartExamResult', [
             'exam' => ['id' => $smartExam->id, 'title' => $smartExam->title, 'subject' => $smartExam->subject],
             'attempt' => [
@@ -447,8 +457,9 @@ class SmartExamController extends Controller
                 'status' => $attempt->status, 'duration' => $attempt->duration_sec,
                 'xp' => optional(SmartExamReward::where('attempt_id', $attempt->id)->first())->xp,
             ],
-            'analysis' => $analysisOn ? $analytics->studentAnalysis($attempt) : null,
-            'showAnswers' => (bool) ($rules['show_answer'] ?? true),
+            'analysis' => $analysis,
+            'showAnswers' => $show,
+            'tryAgain' => $again,
         ]);
     }
 

@@ -155,9 +155,15 @@ class ShadowTest extends TestCase
         $this->actingAs($teacher)->postJson(route('online.exam.control', $room), ['action' => 'shadow', 'user_id' => $student->id, 'on' => true])->assertOk();
         $this->assertSame(0, (int) XpEntry::where('student_id', $student->id)->sum('amount'));
         $this->assertGreaterThan(0, (int) XpEntry::where('student_id', $other->id)->sum('amount'));
-        $this->actingAs($teacher)->postJson(route('online.exam.control', $room), ['action' => 'shadow', 'user_id' => $student->id, 'on' => false])->assertStatus(422);
+        $this->actingAs($teacher)->postJson(route('online.exam.control', $room), ['action' => 'shadow', 'user_id' => $other->id, 'on' => false])->assertOk();   // باطل نبود: بی‌اثر
         $top = $this->sync($room, $other)['exam']['result']['top'] ?? [];
         $this->assertNotContains($student->name, array_column($top, 'name'));
+
+        // ↩️ برگردان: همان امتیاز و جا در رتبه‌بندی
+        $xp = (int) XpEntry::where('student_id', $other->id)->sum('amount');
+        $this->actingAs($teacher)->postJson(route('online.exam.control', $room), ['action' => 'shadow', 'user_id' => $student->id, 'on' => false])->assertOk();
+        $this->assertSame($xp, (int) XpEntry::where('student_id', $student->id)->sum('amount'));
+        $this->assertContains($student->name, array_column($this->sync($room, $other)['exam']['result']['top'] ?? [], 'name'));
     }
 
     private function contest(): array
@@ -219,11 +225,14 @@ class ShadowTest extends TestCase
 
         $this->actingAs($teacher)->postJson(route('teacher.live.shadow', $contest), ['student_id' => $student->id, 'on' => true])->assertOk();
         $this->assertSame(0, (int) XpEntry::where('student_id', $student->id)->sum('amount'));
-        $this->actingAs($teacher)->postJson(route('teacher.live.shadow', $contest), ['student_id' => $student->id, 'on' => false])->assertStatus(422);
-        if (\App\Models\LiveContestResult::ready()) {
-            $this->assertNull(\App\Models\LiveContestResult::where('student_id', $student->id)->first());
-            $this->assertSame(1, (int) \App\Models\LiveContestResult::where('student_id', $b->id)->value('rank'));
-        }
+        $this->assertNull(\App\Models\LiveContestResult::where('student_id', $student->id)->first());
+        $this->assertSame(1, (int) \App\Models\LiveContestResult::where('student_id', $b->id)->value('rank'));
+
+        // ↩️ برگردان
+        $this->actingAs($teacher)->postJson(route('teacher.live.shadow', $contest), ['student_id' => $student->id, 'on' => false])->assertOk()->assertJson(['restored' => 20]);
+        $this->postJson(route('teacher.live.shadow', $contest), ['student_id' => $student->id, 'on' => false])->assertOk();
+        $this->assertSame(20, (int) XpEntry::where('student_id', $student->id)->sum('amount'));
+        $this->assertSame([1, 2], [(int) \App\Models\LiveContestResult::where('student_id', $student->id)->value('rank'), (int) \App\Models\LiveContestResult::where('student_id', $b->id)->value('rank')]);
     }
 
     /** علامتِ زمان‌دار: آزمونِ هوشمند، بازی و بازیِ کلاسی ثبت نمی‌شوند؛ پیامِ دانش‌آموز عادی است؛ والد «جبرانی» می‌بیند. */
@@ -315,6 +324,22 @@ class ShadowTest extends TestCase
     }
 
     /** «🚫 باطل» از گزارشِ بازی و آزمونِ هوشمند: امتیاز پس گرفته می‌شود و گزارش «👻 ثبت نشد» نشان می‌دهد. */
+    /** دو تلاش: باطل‌کردنِ یکی نباید راهِ برگرداندنش را ببندد. */
+    public function test_a_voided_attempt_stays_restorable_when_another_attempt_is_shown(): void
+    {
+        $this->seedRoles();
+        [$teacher, , $student] = $this->makeClass($this->makeSchool());
+        $exam = \App\Models\SmartExam::create(['school_id' => $teacher->school_id, 'teacher_id' => $teacher->id, 'title' => 'آ', 'subject' => 'ریاضی', 'grade' => 'چهارم', 'kind' => 'practice', 'status' => 'published', 'rules' => ['attempts' => 3]]);
+        $mk = fn (int $no, int $score, bool $shadow) => tap(new \App\Models\SmartExamAttempt)->forceFill(['smart_exam_id' => $exam->id, 'student_id' => $student->id, 'attempt_no' => $no, 'token' => "t{$no}",
+            'status' => 'completed', 'score' => $score, 'max_score' => 5, 'shadow' => $shadow, 'started_at' => now(), 'finished_at' => now()])->save();
+        $mk(1, 5, true);
+        $mk(2, 3, false);
+        $row = app(\App\Services\SmartExamAnalyticsService::class)->examReport($exam)['rows'][0];
+        $this->assertFalse($row['shadow']);
+        $this->assertSame(3, (int) $row['score']);
+        $this->assertSame([1], collect($row['voided'])->pluck('no')->all());
+    }
+
     public function test_void_from_game_and_smart_exam_reports(): void
     {
         $this->seedRoles();

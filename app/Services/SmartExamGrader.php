@@ -204,19 +204,107 @@ class SmartExamGrader
             $xp = 0;
             if ($first && $student && ! ShadowService::is($attempt) && \App\Support\OnlineSpaces::of($student) === null
                 && ! SmartExamReward::whereIn('attempt_id', SmartExamAttempt::where('smart_exam_id', $exam->id)->where('student_id', $student->id)->pluck('id'))->exists()) {
-                $base = $attempt->max_score ? (int) round($score / $attempt->max_score * 100) : 0;
-                if ($base > 0) {
-                    $xp = \App\Support\XpRules::apply($student, 'smart_exam', $base);
-                    SmartExamReward::create(['attempt_id' => $attempt->id, 'student_id' => $student->id, 'xp' => $xp]);
-                    $attempt->update(['rewarded' => true]);
-                    if ($xp > 0) {
-                        $this->game->award($student, $xp, ($attempt->online_exam_id ? '📝 آزمونِ کلاسی — ' : '🧪 آزمون هوشمند — ') . $exam->title, $exam->teacher, SmartExamReward::class, $attempt->id);
-                    }
-                }
+                $xp = $this->reward($exam, $attempt, $student);
             }
             MasteryService::forgetMany([(int) $attempt->student_id]);
 
             return ['score' => $score, 'max' => (int) $attempt->max_score, 'xp' => $xp, 'first' => $first];
         });
+    }
+
+    /** امتیازِ یک تلاشِ تمام‌شده که هنوز امتیاز نگرفته (صدازننده «قبلاً گرفته؟» را بررسی کرده است). */
+    public function reward(SmartExam $exam, SmartExamAttempt $attempt, User $student): int
+    {
+        $base = $attempt->max_score ? (int) round($attempt->score / $attempt->max_score * 100) : 0;
+        if ($attempt->status !== 'completed' || $base <= 0 || \App\Support\OnlineSpaces::of($student) !== null) {
+            return 0;
+        }
+        $xp = \App\Support\XpRules::apply($student, 'smart_exam', $base);
+        SmartExamReward::create(['attempt_id' => $attempt->id, 'student_id' => $student->id, 'xp' => $xp]);
+        $attempt->update(['rewarded' => true]);
+        if ($xp > 0) {
+            $this->game->award($student, $xp, ($attempt->online_exam_id ? '📝 آزمونِ کلاسی — ' : '🧪 آزمون هوشمند — ') . $exam->title, $exam->teacher, SmartExamReward::class, $attempt->id);
+        }
+
+        return $xp;
+    }
+
+    /**
+     * معلم متن، گزینه، کلید یا نمره‌ی سؤال‌ها را پس از جواب‌دادنِ بچه‌ها اصلاح کرده: برگه‌ها با کلیدِ تازه
+     * دوباره تصحیح می‌شوند. امتیاز فقط بالا می‌رود؛ برای اصلاحِ کلید از کسی امتیاز پس گرفته نمی‌شود.
+     *
+     * @param  array<int,array<string,string>>  $renamed  شماره‌ی سؤال => [متنِ قبلیِ گزینه => متنِ تازه]
+     * @return int  تعدادِ برگه‌هایی که نمره‌شان عوض شد
+     */
+    public function regradeAll(SmartExam $exam, array $renamed = []): int
+    {
+        $exam->load('questions');
+        $questions = $exam->questions->values();
+        $n = 0;
+        foreach ($exam->attempts()->with(['answers', 'student'])->get() as $a) {
+            if (! in_array($a->status, SmartExamAttempt::DONE, true)) {
+                // نیمه‌کاره‌ی رهاشده: جوابِ ذخیره‌شده با متنِ تازه‌ی گزینه
+                $pr = $a->progress ?? [];
+                foreach ($pr['answers'] ?? [] as $k => $x) {
+                    if (is_array($x) && is_scalar($x['value'] ?? null)) {
+                        $pr['answers'][$k]['value'] = $renamed[(int) ($x['i'] ?? -1)][(string) $x['value']] ?? $x['value'];
+                    }
+                }
+                $a->update(['progress' => $pr ?: null, 'max_score' => (int) $questions->sum('points')]);
+
+                continue;
+            }
+            $auto = 0; $desc = 0.0; $right = [];
+            foreach ($a->answers as $ans) {
+                if (! ($q = $questions[$ans->q_index] ?? null)) {
+                    continue;
+                }
+                $value = $ans->value['value'] ?? null;
+                $value = is_scalar($value) ? ($renamed[$ans->q_index][(string) $value] ?? $value) : $value;
+                $ok = self::check($q, $value);
+                if ($ok === null) {
+                    $mark = $ans->correct === true ? (float) $q->points : min((float) $q->points, (float) $ans->awarded);
+                    $desc += $mark;
+                    $ans->update(['awarded' => $mark]);
+
+                    continue;
+                }
+                $auto += $ok ? (int) $q->points : 0;
+                $ans->update(['question_id' => $q->id, 'value' => ['value' => $value], 'correct' => $ok, 'awarded' => $ok ? $q->points : 0]);
+                if ($ok) {
+                    $right[] = $q->bank_id ? 'b' . $q->bank_id : 'e' . $q->id;
+                }
+            }
+            $old = [(int) $a->score, (int) $a->max_score];
+            $a->update(['auto_score' => $auto, 'desc_score' => (int) round($desc), 'score' => $auto + (int) round($desc), 'max_score' => (int) $questions->sum('points')]);
+            $n += $old !== [(int) $a->score, (int) $a->max_score] ? 1 : 0;
+            $this->raise($exam, $a, $right);
+            \App\Models\OnlineExam::forgetFinal($a->online_exam_id);
+        }
+
+        return $n;
+    }
+
+    /** پس از اصلاحِ نمره: مرورِ بی‌موردِ جواب‌های درست حذف و کمبودِ امتیاز پرداخت می‌شود (فقط رو به بالا). */
+    public function raise(SmartExam $exam, SmartExamAttempt $a, array $rightKeys): void
+    {
+        if (RemediationService::ready() && $rightKeys) {
+            \App\Models\Remediation::where('source', 'exam')->where('source_id', $a->id)->where('status', 'open')->where('tries', 0)->whereIn('q_key', $rightKeys)->delete();
+        }
+        $student = $a->student;
+        if ($student && $a->status === 'completed' && $a->max_score > 0 && ! ShadowService::is($a) && \App\Support\OnlineSpaces::of($student) === null) {
+            $rewards = SmartExamReward::whereIn('attempt_id', SmartExamAttempt::where('smart_exam_id', $exam->id)->where('student_id', $student->id)->pluck('id'))->get();
+            $mine = $rewards->firstWhere('attempt_id', $a->id);
+            if ($mine || $rewards->isEmpty()) {
+                $xp = \App\Support\XpRules::apply($student, 'smart_exam', (int) round($a->score / $a->max_score * 100));
+                $diff = $xp - (int) ($mine?->xp ?? 0);
+                if ($diff > 0) {
+                    SmartExamReward::updateOrCreate(['attempt_id' => $a->id], ['student_id' => $student->id, 'xp' => $xp]);
+                    $a->update(['rewarded' => true]);
+                    $this->game->award($student, $diff, '🧪 اصلاحِ نمره‌ی آزمون — ' . $exam->title, $exam->teacher, SmartExamReward::class, $a->id);
+                }
+            }
+        }
+        MasteryService::forgetMany([(int) $a->student_id]);
     }
 }

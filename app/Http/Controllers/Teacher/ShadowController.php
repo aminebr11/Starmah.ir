@@ -96,4 +96,30 @@ class ShadowController extends Controller
 
         return back()->with('flash', "👻 نتیجه‌ی «{$name}» در این بازی باطل شد" . ($xp ? ' و ' . Jalali::fa((string) $xp) . ' امتیاز پس گرفته شد' : '') . '.');
     }
+
+    /** «↩️ برگردان»: نتیجه‌ی باطل‌شده (یا ثبت‌نشده) دوباره حساب می‌شود، با امتیازش. */
+    public function restoreExam(Request $request, SmartExamAttempt $attempt): RedirectResponse
+    {
+        $exam = $attempt->exam()->withoutGlobalScopes()->first();
+        abort_unless($exam && (int) $exam->teacher_id === (int) $request->user()->id, 403);
+        $xp = ShadowService::restore($attempt);
+        \App\Models\OnlineExam::forgetFinal($attempt->online_exam_id);
+
+        return $this->restored($request, $attempt->student?->name, "آزمونِ «{$exam->title}»", $xp);
+    }
+
+    public function restoreGame(Request $request, EduGameAttempt $attempt): RedirectResponse
+    {
+        $game = $attempt->game()->withoutGlobalScopes()->first();
+        abort_unless($game && (int) $game->teacher_id === (int) $request->user()->id, 403);
+
+        return $this->restored($request, $attempt->student?->name, "بازیِ «{$game->title}»", ShadowService::restore($attempt));
+    }
+
+    private function restored(Request $request, ?string $name, string $where, int $xp): RedirectResponse
+    {
+        AuditLog::record($request->user(), '👻 ثبت نشود', "«{$name}» در {$where}: برگردانده شد");
+
+        return back()->with('flash', "↩️ نتیجه‌ی «{$name}» دوباره ثبت شد" . ($xp ? ' و ' . Jalali::fa((string) $xp) . ' امتیازش برگشت' : '') . '.');
+    }
 }

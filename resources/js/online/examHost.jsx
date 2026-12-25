@@ -383,16 +383,15 @@ export function ExamMonitor({ ex, skew, canControl, smartlab, onControl, onNew, 
         if (!canControl) return null;
         const ended = ex.phase === 'end';
         const toggle = () => {
-            if (r.shadow && ended) return;
             const msg = r.shadow ? `نمره‌ی «${r.name}» دوباره ثبت شود؟`
-                : ended ? `نمره‌ی «${r.name}» در این آزمون باطل شود؟\nامتیازی که گرفته پس گرفته می‌شود و از رتبه‌بندی بیرون می‌رود. این کار برگشت ندارد.`
+                : ended ? `نمره‌ی «${r.name}» در این آزمون باطل شود؟\nامتیازی که گرفته پس گرفته می‌شود و از رتبه‌بندی بیرون می‌رود. بعداً می‌توانید برگردانید.`
                     : `👻 «${r.name}» ادامه می‌دهد ولی نمره، رتبه و امتیازش ثبت نشود؟\n(خودش چیزی نمی‌بیند؛ بقیه او را در رتبه‌بندی نمی‌بینند.)`;
             if (window.confirm(msg)) onControl('shadow', { user_id: r.id, on: !r.shadow });
         };
         return (
-            <button type="button" className={`oc-exm-sh ${r.shadow ? 'on' : ''}`} disabled={busy === 'shadow' || (r.shadow && ended)} onClick={toggle}
-                title={r.shadow ? (ended ? 'ثبت نشد' : 'ثبت نمی‌شود — برای ثبتِ دوباره بزنید') : ended ? 'باطل‌کردنِ نمره' : '👻 ثبت نشود'}>
-                {r.shadow ? '👻' : ended ? '🚫' : '👻'}
+            <button type="button" className={`oc-exm-sh ${r.shadow ? 'on' : ''}`} disabled={busy === 'shadow'} onClick={toggle}
+                title={r.shadow ? (ended ? 'ثبت نشد — برای برگرداندن بزنید' : 'ثبت نمی‌شود — برای ثبتِ دوباره بزنید') : ended ? 'باطل‌کردنِ نمره' : '👻 ثبت نشود'}>
+                {r.shadow ? (ended ? '↩️' : '👻') : ended ? '🚫' : '👻'}
             </button>
         );
     };

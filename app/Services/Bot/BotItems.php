@@ -115,9 +115,9 @@ class BotItems
     {
         $n = $type === 'live' ? count($item->questions ?? []) : $item->questions()->count();
         $players = match ($type) {
-            'exam' => \App\Models\SmartExamAttempt::where('smart_exam_id', $item->id)->whereIn('status', ['completed', 'needs_review'])->distinct('student_id')->count('student_id'),
-            'game' => \App\Models\EduGameAttempt::where('edu_game_id', $item->id)->distinct('student_id')->count('student_id'),
-            'live' => $item->players()->count(),
+            'exam' => \App\Services\ShadowService::scope(\App\Models\SmartExamAttempt::where('smart_exam_id', $item->id), 'smart_exam_attempts')->whereIn('status', ['completed', 'needs_review'])->distinct('student_id')->count('student_id'),
+            'game' => \App\Services\ShadowService::scope(\App\Models\EduGameAttempt::where('edu_game_id', $item->id), 'edu_game_attempts')->distinct('student_id')->count('student_id'),
+            'live' => \App\Services\ShadowService::scope($item->players(), 'live_contest_players')->count(),
         };
 
         return ['id' => $item->id, 'type' => $type, 'title' => $item->title, 'status' => self::STATUS_FA[$type === 'live' ? $item->phase : $item->status] ?? ($item->status ?? $item->phase),

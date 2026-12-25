@@ -185,6 +185,11 @@ class EduGameWorldController extends Controller
             $detail[$i] = ['picked' => $answered ? (int) $picked : null, 'correct' => $ok];
         }
 
+        return GamificationService::oneAtATime($user->id, fn () => $this->finishOnce($request, $eduGame, $user, $data, $game, $score, $max, $detail));
+    }
+
+    private function finishOnce(Request $request, EduGame $eduGame, User $user, array $data, GamificationService $game, int $score, int $max, array $detail): RedirectResponse|\Illuminate\Http\JsonResponse
+    {
         $att = EduGameAttempt::firstOrCreate(
             ['edu_game_id' => $eduGame->id, 'student_id' => $user->id],
             ['max_score' => $max]

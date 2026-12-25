@@ -347,16 +347,19 @@ class LiveContest extends Model
 
             return ['on' => $on];
         }
-        abort_if(! $on, 422, 'نمره‌ی باطل‌شده دوباره ثبت نمی‌شود.');
+        if (! $on) {
+            return ['on' => false, 'restored' => $p->shadow ? $this->restorePlayer($p) : 0];
+        }
         if ($p->shadow) {
             return ['on' => true, 'voided' => 0];
         }
 
         return DB::transaction(function () use ($p, $studentId) {
-            $p->forceFill(['shadow' => true])->save();
-            $xp = \App\Models\XpEntry::where('source_type', 'live_contest')->where('source_id', $this->id)->where('student_id', $studentId);
-            $removed = (int) (clone $xp)->sum('amount');
+            $xp = DB::table('xp_ledger')->where('source_type', 'live_contest')->where('source_id', $this->id)->where('student_id', $studentId);
+            $undo = $xp->get()->map(fn ($r) => (array) $r)->all();
+            $removed = (int) array_sum(array_column($undo, 'amount'));
             $xp->delete();
+            $p->forceFill(['shadow' => true] + (\App\Services\ShadowService::undoReady('live_contest_players') ? ['shadow_undo' => json_encode(['xp_ledger' => $undo], JSON_UNESCAPED_UNICODE)] : []))->save();
             if (LiveContestResult::ready()) {
                 $round = (int) ($this->round ?: 1);
                 LiveContestResult::where('live_contest_id', $this->id)->where('round', $round)->where('student_id', $studentId)->delete();
@@ -367,6 +370,44 @@ class LiveContest extends Model
             }
 
             return ['on' => true, 'voided' => $removed];
+        });
+    }
+
+    /** «↩️ برگردان» پس از پایان: امتیاز، سابقه و جایش در رتبه‌بندی برمی‌گردد. @return int امتیازِ برگشته */
+    private function restorePlayer(LiveContestPlayer $p): int
+    {
+        return (int) GamificationService::oneAtATime((int) $p->student_id, function () use ($p) {
+            $p->refresh();
+            $rows = (json_decode((string) $p->getAttribute('shadow_undo'), true) ?: [])['xp_ledger'] ?? null;
+            $p->forceFill(['shadow' => false] + (\App\Services\ShadowService::undoReady('live_contest_players') ? ['shadow_undo' => null] : []))->save();
+            $ranking = $this->ranking();
+            $me = $ranking->firstWhere('id', $p->student_id);
+            $has = DB::table('xp_ledger')->where('source_type', 'live_contest')->where('source_id', $this->id)->where('student_id', $p->student_id)->exists();
+            $xp = 0;
+            if (! $has && $rows !== null) {
+                DB::table('xp_ledger')->insertOrIgnore($rows);
+                $xp = (int) array_sum(array_column($rows, 'amount'));
+            } elseif (! $has && $this->rewarded && (int) ($this->round ?: 1) === 1 && ($student = User::find($p->student_id))) {
+                // از اول ثبت نشده بود: امتیازِ همین نتیجه حالا داده می‌شود
+                $xp = \App\Support\XpRules::apply($student, 'live_contest', self::xpFor($me['correct'], $me['rank']));
+                if ($xp > 0) {
+                    app(GamificationService::class)->award($student, $xp, '🏆 مسابقه‌ی زنده: ' . $this->title . ' (رتبه‌ی ' . $me['rank'] . ')', User::find($this->teacher_id), 'live_contest', $this->id);
+                }
+            }
+            if (LiveContestResult::ready()) {
+                $round = (int) ($this->round ?: 1);
+                $sum = $this->summaryFor((int) $p->student_id, $me['rank']);
+                LiveContestResult::updateOrCreate(['live_contest_id' => $this->id, 'round' => $round, 'student_id' => $p->student_id],
+                    ['rank' => $me['rank'], 'players' => $ranking->count(), 'score' => $me['score'], 'correct' => $me['correct'], 'answered' => $sum['answered'],
+                        'total' => $this->total(), 'accuracy' => $sum['accuracy'], 'best_streak' => $sum['best_streak'],
+                        'avg_ms' => $sum['avg_s'] !== null ? (int) round($sum['avg_s'] * 1000) : null, 'xp' => $xp, 'finished_at' => now()]);
+                foreach ($ranking as $r) {
+                    LiveContestResult::where('live_contest_id', $this->id)->where('round', $round)->where('student_id', $r['id'])
+                        ->update(['rank' => $r['rank'], 'players' => $ranking->count()]);
+                }
+            }
+
+            return $xp;
         });
     }
 

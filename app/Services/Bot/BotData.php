@@ -2,6 +2,7 @@
 
 namespace App\Services\Bot;
 
+use App\Services\ShadowService;
 use App\Models\AttendanceRecord;
 use App\Models\AudioSubmission;
 use App\Models\AudioTask;
@@ -328,7 +329,7 @@ class BotData
         $xpWeek = (int) XpEntry::where('student_id', $id)->where('created_at', '>=', now()->startOfWeek(Carbon::SATURDAY))->sum('amount');
         $xpAll = (int) XpEntry::where('student_id', $id)->sum('amount');
         $disc = DbSchema::hasTable('discipline_records') ? \App\Models\DisciplineRecord::withoutGlobalScopes()->where('student_id', $id)->where('created_at', '>=', now()->subDays(60))->latest()->limit(8)->get() : collect();
-        $exams = \App\Models\SmartExamAttempt::where('student_id', $id)->whereIn('status', ['completed', 'needs_review'])->with('exam:id,title,teacher_id')->latest('id')->limit(6)->get()
+        $exams = ShadowService::scope(\App\Models\SmartExamAttempt::where('student_id', $id), 'smart_exam_attempts')->whereIn('status', ['completed', 'needs_review'])->with('exam:id,title,teacher_id')->latest('id')->limit(6)->get()
             ->filter(fn ($x) => $x->exam && $x->exam->teacher_id === $this->user->id);
 
         return [
@@ -421,7 +422,7 @@ class BotData
         $rows = \App\Models\SmartExam::withoutGlobalScopes()->where('teacher_id', $this->user->id)->latest('id')->limit(12)->get();
 
         return ['exams' => $rows->map(function ($e) {
-            $att = \App\Models\SmartExamAttempt::where('smart_exam_id', $e->id)->whereIn('status', ['completed', 'needs_review'])->get(['score', 'max_score', 'status']);
+            $att = ShadowService::scope(\App\Models\SmartExamAttempt::where('smart_exam_id', $e->id), 'smart_exam_attempts')->whereIn('status', ['completed', 'needs_review'])->get(['score', 'max_score', 'status']);
 
             return ['title' => $e->title, 'status' => $e->status, 'subject' => $e->subject, 'created' => Jalali::format($e->created_at),
                 'participants' => $att->count(), 'needs_review' => $att->where('status', 'needs_review')->count(),
@@ -437,14 +438,18 @@ class BotData
         if (! $e) {
             return ['not_found' => $a['title'] ?? ''];
         }
-        $att = \App\Models\SmartExamAttempt::where('smart_exam_id', $e->id)->get()->groupBy('student_id')->map(fn ($g) => $g->sortByDesc('score')->first());
+        $all = \App\Models\SmartExamAttempt::where('smart_exam_id', $e->id)->get();
+        // «👻 ثبت نشود»: نه در نتیجه‌ها می‌آید نه در «شرکت نکرده»؛ جدا گفته می‌شود
+        $att = $all->reject(fn ($x) => ShadowService::is($x))->groupBy('student_id')->map(fn ($g) => $g->sortByDesc('score')->first());
+        $hidden = $all->filter(fn ($x) => ShadowService::is($x))->keyBy('student_id')->diffKeys($att);
         $done = $att->filter(fn ($x) => in_array($x->status, ['completed', 'needs_review'], true));
 
         return ['exam' => $e->title, 'status' => $e->status,
             'results' => $done->map(fn ($x, $sid) => ['name' => $this->roster[$sid] ?? '—', 'score' => $x->score, 'max' => $x->max_score,
                 'percent' => $x->max_score ? (int) round(100 * $x->score / $x->max_score) : null, 'needs_review' => $x->status === 'needs_review'])->sortByDesc('percent')->values()->all(),
             'in_progress' => $att->where('status', 'in_progress')->keys()->map(fn ($sid) => $this->roster[$sid] ?? '—')->values()->all(),
-            'not_started' => array_values(array_diff_key($this->roster, $att->all()))];
+            'not_counted' => $hidden->keys()->map(fn ($sid) => $this->roster[$sid] ?? '—')->values()->all(),
+            'not_started' => array_values(array_diff_key($this->roster, $att->all(), $hidden->all()))];
     }
 
     private function games(array $a): array
@@ -456,14 +461,17 @@ class BotData
             if (! $g) {
                 return ['not_found' => $a['title']];
             }
-            $att = \App\Models\EduGameAttempt::where('edu_game_id', $g->id)->get()->groupBy('student_id')->map(fn ($x) => $x->sortByDesc('score')->first());
+            $all = \App\Models\EduGameAttempt::where('edu_game_id', $g->id)->get()->keyBy('student_id');
+            $att = $all->reject(fn ($x) => ShadowService::is($x));
+            $hidden = $all->diffKeys($att);
 
             return ['game' => $g->title, 'status' => $g->status, 'results' => $att->map(fn ($x, $sid) => ['name' => $this->roster[$sid] ?? '—', 'score' => $x->score, 'max' => $x->max_score,
-                'completed' => (bool) $x->completed_at])->sortByDesc('score')->values()->all(), 'not_played' => array_values(array_diff_key($this->roster, $att->all()))];
+                'completed' => (bool) $x->completed_at])->sortByDesc('score')->values()->all(),
+                'not_counted' => $hidden->keys()->map(fn ($sid) => $this->roster[$sid] ?? '—')->values()->all(), 'not_played' => array_values(array_diff_key($this->roster, $all->all()))];
         }
 
         return ['games' => $games->map(fn ($g) => ['title' => $g->title, 'status' => $g->status, 'subject' => $g->subject,
-            'players' => \App\Models\EduGameAttempt::where('edu_game_id', $g->id)->distinct('student_id')->count('student_id')])->values()->all()];
+            'players' => ShadowService::scope(\App\Models\EduGameAttempt::where('edu_game_id', $g->id), 'edu_game_attempts')->distinct('student_id')->count('student_id')])->values()->all()];
     }
 
     private function live(): array

@@ -33,7 +33,10 @@ class ClassContentController extends Controller
             ->whereIn('class_content_id', $contents->pluck('id'))
             ->get()->groupBy('class_content_id');
 
-        $items = $contents->map(function ($c) use ($views) {
+        // شاگردانِ هر کلاس، برای «چه کسانی هنوز انجام نداده‌اند»
+        $rosters = Classroom::where('teacher_id', $teacher->id)->with('students:id,name')->get()->mapWithKeys(fn ($r) => [$r->id => $r->students]);
+
+        $items = $contents->map(function ($c) use ($views, $rosters) {
             $vs = $views->get($c->id) ?? collect();
             return [
                 'id'    => $c->id,
@@ -68,7 +71,12 @@ class ClassContentController extends Controller
                     'seconds' => (int) ($v->verified_seconds ?: $v->seconds),
                     'completed' => $v->completed_at !== null,
                     'xp'      => (int) $v->xp_awarded,
+                    'photo'   => $v->photo_path ? Storage::disk('public')->url($v->photo_path) : null,
+                    'at'      => $v->completed_at ? Jalali::format($v->completed_at) : null,
+                    'late'    => $c->due_at && $v->completed_at && $v->completed_at->gt($c->due_at),
                 ])->values(),
+                'pending' => $c->type !== 'homework' ? null : ($c->classroom_id ? ($rosters[$c->classroom_id] ?? collect()) : $rosters->flatten(1)->unique('id'))
+                    ->whereNotIn('id', $vs->whereNotNull('completed_at')->pluck('student_id'))->pluck('name')->values(),
                 'views_count' => $vs->count(),
             ];
         });
@@ -251,8 +259,11 @@ class ClassContentController extends Controller
         if ($classContent->file_path) {
             Storage::disk('public')->delete($classContent->file_path);
         }
+        $photos = \App\Support\DbSchema::hasColumn('content_views', 'photo_path')
+            ? \App\Models\ContentView::where('class_content_id', $classContent->id)->whereNotNull('photo_path')->pluck('photo_path')->all() : [];
         $albumId = $classContent->album_id;
         $classContent->delete();
+        Storage::disk('public')->delete($photos);
         // کاورِ حذف‌شده جایگزین می‌شود و آلبومِ خالی برداشته می‌شود
         if ($albumId && ($album = \App\Models\GalleryAlbum::find($albumId))) {
             \App\Support\GalleryAlbums::repair($album);

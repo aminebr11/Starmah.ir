@@ -127,7 +127,7 @@ class SchoolApprovalController extends Controller
         if (! preg_match('/^09\d{9}$/', $phone)) {
             return back()->withErrors([$key => 'شماره‌ی موبایلِ مدیر معتبر نیست (مثلاً ۰۹۱۲۱۲۳۴۵۶۷).']);
         }
-        // هر شماره فقط یک حساب: ورود با شماره است و حسابِ دوم هرگز وارد نمی‌شد
+        // شماره‌ی مدیر نباید از قبل حساب داشته باشد (معمولاً نشانه‌ی درخواستِ تکراری است)
         if ($taken = User::with('school:id,name')->where('phone', $phone)->first()) {
             return back()->withErrors([$key => "شماره‌ی {$phone} قبلاً برای «{$taken->name}» (" . $this->roleLabel($taken)
                 . ($taken->school ? ' — ' . $taken->school->name : '') . ') ثبت شده است؛ احتمالاً درخواستِ تکراری است. '

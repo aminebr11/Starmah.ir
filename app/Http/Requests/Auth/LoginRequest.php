@@ -2,14 +2,16 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
 use App\Support\FaText;
-use App\Support\Roles;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Support\Timebox;
 use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
@@ -37,11 +39,13 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Attempt to authenticate the request's credentials.
+     * حساب‌هایی که این شماره/ایمیل و این رمز بازشان می‌کند. معمولاً یکی؛ برای خواهر و برادر با شماره و رمزِ یکسان بیشتر.
+     *
+     * @return Collection<int,User>
      *
      * @throws ValidationException
      */
-    public function authenticate(): void
+    public function matches(): Collection
     {
         $this->ensureIsNotRateLimited();
 
@@ -49,30 +53,32 @@ class LoginRequest extends FormRequest
         $field = filter_var($login, FILTER_VALIDATE_EMAIL) ? 'email' : 'phone';
         $pass = (string) $this->input('password');
 
-        // اول دقیقاً همان که تایپ شده؛ بعد همان با رقمِ لاتین («۰۹۱۲…» و رمزِ «۱۲۳۴۵۶» از صفحه‌کلیدِ فارسی)
-        $ok = false;
-        foreach (array_unique([$login, $field === 'phone' ? FaText::phone($login) : trim($login)]) as $l) {
-            foreach (array_unique([$pass, FaText::digits($pass)]) as $p) {
-                if ($ok = Auth::attempt([$field => $l, 'password' => $p], $this->boolean('remember'))) {
-                    break 2;
+        // زمانِ پاسخ ثابت می‌ماند تا از روی آن نشود فهمید شماره حساب دارد یا نه
+        $found = (new Timebox)->call(function () use ($login, $field, $pass) {
+            // اول دقیقاً همان که تایپ شده؛ بعد همان با رقمِ لاتین («۰۹۱۲…» و رمزِ «۱۲۳۴۵۶» از صفحه‌کلیدِ فارسی)
+            foreach (array_unique([$login, $field === 'phone' ? FaText::phone($login) : trim($login)]) as $l) {
+                $users = User::where($field, $l)->whereNotNull('password')->orderBy('id')->limit(12)->get();
+                foreach (array_unique([$pass, FaText::digits($pass)]) as $p) {
+                    $ok = $users->filter(fn (User $u) => Hash::check($p, $u->password))->values();
+                    if ($ok->isNotEmpty()) {
+                        return $ok;
+                    }
                 }
             }
-        }
-        if (! $ok) {
+
+            return new Collection;
+        }, 200000);
+
+        if ($found->isEmpty()) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
                 'login' => trans('auth.failed'),
             ]);
         }
-
         RateLimiter::clear($this->throttleKey());
 
-        // رمزِ نمونه («password») در راهنمای عمومی نوشته شده بود؛ کادرِ مدرسه با آن کار را ادامه نمی‌دهد
-        $user = Auth::user();
-        if ($pass === 'password' && $user->hasAnyRole([Roles::SUPER_ADMIN, Roles::SCHOOL_ADMIN, Roles::TEACHER])) {
-            $user->forceFill(['must_change_password' => true])->save();
-        }
+        return $found;
     }
 
     /**

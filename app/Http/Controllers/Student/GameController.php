@@ -118,17 +118,17 @@ class GameController extends Controller
         // قاعده‌ی امتیازِ مدرسه (ضریب یا خاموش)
         $earned = \App\Support\XpRules::apply($user, 'class_game', $earned);
 
-        // فقط بار اول XP می‌دهیم (idempotent با ActivityAward)
-        $already = ActivityAward::where('class_activity_id', $classActivity->id)
-            ->where('student_id', $user->id)->exists();
-
         // «👻 ثبت نشود»: نتیجه را می‌بیند، ولی امتیاز و جایزه ثبت نمی‌شود
         if (\App\Services\ShadowService::marked((int) $user->id, (int) $classActivity->teacher_id, 'game')) {
             return $this->savedMessage($request, "آفرین! {$correct} از {$total} درست 🎉");
         }
 
-        if (! $already && $earned > 0) {
-            DB::transaction(function () use ($classActivity, $user, $earned, $game) {
+        // فقط بار اول XP می‌دهیم (idempotent با ActivityAward)
+        $already = GamificationService::oneAtATime($user->id, function () use ($classActivity, $user, $earned, $game) {
+            if (ActivityAward::where('class_activity_id', $classActivity->id)->where('student_id', $user->id)->exists()) {
+                return true;
+            }
+            if ($earned > 0) {
                 $award = ActivityAward::create([
                     'class_activity_id' => $classActivity->id,
                     'student_id'        => $user->id,
@@ -144,8 +144,10 @@ class GameController extends Controller
                     'source_id'   => $award->id,
                     'awarded_by'  => $classActivity->teacher_id,
                 ]);
-            });
-        }
+            }
+
+            return false;
+        });
 
         return $this->savedMessage($request, $already
             ? "این بازی را قبلاً انجام داده‌ای؛ نتیجه‌ی این دور: {$correct} از {$total} ✅"

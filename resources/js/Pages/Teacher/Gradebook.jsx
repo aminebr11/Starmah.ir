@@ -215,8 +215,9 @@ export default function Gradebook() {
                         </div>
 
                         {st === 'numeric' && Object.values(rows).some((r) => r.score !== '' && Number(r.score) > Number(form.data.max)) && (
-                            <div className="gb-warn">⚠️ بعضی نمره‌ها از بارمِ {fa(form.data.max)} بیشترند.</div>
+                            <div className="gb-warn">⚠️ بعضی نمره‌ها از بارمِ {fa(form.data.max)} بیشترند؛ تا اصلاح نشوند ثبت نمی‌شود.</div>
                         )}
+                        {form.errors.grades && <div className="gb-warn" role="alert">⚠️ {form.errors.grades}</div>}
                         <button type="submit" disabled={form.processing || !form.data.title} className="btn" style={{ marginTop: 14 }}>💾 ثبت فعالیت و نمرات</button>
                     </div>
                 </form>
@@ -465,8 +466,9 @@ function EditBlock({ a, emeta, setEM, eerr, erows, setERow, ordered, optsFor, le
                     <div className="gb-warn">⚠️ نوعِ نمره عوض شد؛ ارزیابی‌های قبلی با نوعِ تازه سازگار نیستند. نمره‌ی هر دانش‌آموز را دوباره انتخاب کن (خانه‌های خالی حذف می‌شوند).</div>
                 )}
                 {emeta.score_type === 'numeric' && Object.values(erows).some((r) => r.score !== '' && r.score != null && Number(r.score) > Number(emeta.max)) && (
-                    <div className="gb-warn">⚠️ بعضی نمره‌ها از بارمِ {fa(emeta.max)} بیشترند؛ در تسلط، بیشتر از بارم «۱۰۰٪» حساب می‌شود. اگر بارم را کم کرده‌ای، نمره‌ها را هم اصلاح کن.</div>
+                    <div className="gb-warn">⚠️ بعضی نمره‌ها از بارمِ {fa(emeta.max)} بیشترند؛ تا نمره یا بارم اصلاح نشود ذخیره نمی‌شود.</div>
                 )}
+                {eerr.grades && <div className="gb-warn" role="alert">⚠️ {eerr.grades}</div>}
                 {(emeta.lesson !== (a.lesson || '') || emeta.topic !== (a.topic || '')) && (
                     <div className="gb-mhint" style={{ marginTop: 8 }}>🧠 با ذخیره، این نمره‌ها از تسلطِ «{a.lesson || 'سایر'}» برداشته و در تسلطِ «{emeta.lesson || 'سایر'}»{emeta.topic ? ` (مبحثِ ${emeta.topic})` : ''} حساب می‌شوند.</div>
                 )}

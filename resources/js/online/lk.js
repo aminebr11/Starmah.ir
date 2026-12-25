@@ -37,6 +37,25 @@ export default async function createLk(opts) {
         : uid === hostId ? (wide() ? VideoQuality.HIGH : VideoQuality.MEDIUM)
             : VideoQuality.LOW);
 
+    /**
+     * دانش‌آموز فقط دوربین‌هایی را می‌گیرد که الان روی صفحه‌اش دیده می‌شوند (کم‌مصرف‌تر و روان‌تر روی اینترنتِ ضعیف).
+     * null = همه (معلم و ناظر).
+     */
+    let wanted = null;
+    const wantPub = (pub, uid) => {
+        if (pub.source !== Track.Source.Camera) return;
+        const yes = !wanted || wanted.has(uid);
+        if (pub.isDesired !== yes) { try { pub.setSubscribed(yes); } catch { /* */ } }
+    };
+    const applyWanted = () => {
+        for (const p of room.remoteParticipants.values()) for (const pub of p.videoTrackPublications.values()) wantPub(pub, Number(p.identity));
+    };
+    room.on(RoomEvent.TrackPublished, (pub, participant) => wantPub(pub, Number(participant.identity)));
+    // دوربین‌هایی که پیش از رسیدنِ این گوشی روشن بوده‌اند خبرِ جدا ندارند
+    room.on(RoomEvent.Connected, applyWanted);
+    room.on(RoomEvent.Reconnected, applyWanted);
+    room.on(RoomEvent.ParticipantConnected, () => setTimeout(applyWanted, 0));
+
     const slot = (source) => (source === Track.Source.Camera ? 'cam'
         : source === Track.Source.ScreenShare ? 'screen'
             : source === Track.Source.ScreenShareAudio ? 'saudio'
@@ -169,6 +188,8 @@ export default async function createLk(opts) {
             }
         },
         setSpeakers() {},
+        /** شناسه‌ی کسانی که دوربینشان لازم است؛ null = همه. */
+        setWanted(ids) { wanted = ids ? new Set(ids.map(Number)) : null; applyWanted(); },
         relayCam() {},
         broadcast(msg) { send(msg, isHost ? undefined : [String(hostId)]); },
         sendTo(uid, msg) { send(msg, [String(uid)]); },

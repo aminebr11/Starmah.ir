@@ -288,6 +288,22 @@ export default function Room({ room, me, config, back }) {
         others.forEach((c) => add({ ...c, pinned: c.id === spotId }));
         return out.map((t) => ({ ...t, name: t.label || nameOf(t.id), spk: speaking.includes(t.id) }));
     })();
+    // دانش‌آموز: فقط دوربین‌هایی گرفته می‌شود که همین حالا جایشان روی صفحه هست (معلم، سنجاق‌شده، و آخرین گوینده‌ها)
+    const camsOn = media === 'livekit' && !isMod
+        ? people.filter((p) => p.id !== me.id && p.id !== room.teacher_id && p.id !== spotId && p.online && camOn(p.id) && camAllowed(p.id)).map((p) => p.id)
+            .sort((a, b) => ((lastSpoke.current[b] || 0) - (lastSpoke.current[a] || 0)) || a - b)
+        : [];
+    const camCap = gallery ? (window.innerWidth < 600 ? 9 : 24) : kidFull ? 0 : camView === 'side' ? (window.innerWidth < 600 ? 6 : 12) : (window.innerWidth < 600 ? 3 : 6);
+    const camWant = media !== 'livekit' || isMod ? null
+        : [...(kidFull && stage !== 'cam' ? [] : [room.teacher_id, spotId].filter(Boolean)), ...camsOn.slice(0, camCap)];
+    const camHidden = Math.max(0, camsOn.length - camCap);
+    const camWantSent = useRef({ tr: null, key: '' });
+    useEffect(() => {
+        const key = camWant ? camWant.join(',') : 'all';
+        if (!tr.current?.setWanted || (camWantSent.current.tr === tr.current && camWantSent.current.key === key)) return;
+        camWantSent.current = { tr: tr.current, key };
+        tr.current.setWanted(camWant);
+    });
     const setCamPref = (v) => { setCamView(v); savePref('oc-camview', v === 'side' ? 'side' : ''); };
     /** یک کاشیِ تصویر: کادرِ سبز برای کسی که حرف می‌زند، 📌 برای «تصویرِ اصلیِ همه» (فقط معلم). */
     const camTile = (t, { cls = '', click = true, avatar = 56 } = {}) => (
@@ -344,6 +360,9 @@ export default function Room({ room, me, config, back }) {
     };
 
     // ── تخته ─────────────────────────────────────────────────────────
+    const saveRef = useRef(null);
+    const kidOut = useRef([]);
+    const kidBusy = useRef(false);
     /** کانالِ زنده‌ی تخته سالم است؟ (معلم همیشه؛ دانش‌آموز فقط وقتی ضربانِ تخته‌ی معلم می‌رسد) */
     const chanLive = useCallback(() => !!tr.current?.dataOpen() && (isHost || Date.now() - lastHb.current < 9000), [isHost]);
 
@@ -352,6 +371,43 @@ export default function Room({ room, me, config, back }) {
         if (msg.t === 'op' && msg.op) board.current?.add(msg.op);
         else if (msg.t === 'undo') board.current?.undo(msg.id);
         else if (msg.t === 'bg') { board.current?.setBg(msg.bg); loaded.current.bg = msg.bg; }
+    }, []);
+
+    /**
+     * صفحه‌هایی که معلم از رویشان ورق زد ولی ذخیره‌شان نرسید (اینترنتِ ضعیف): page → { bg, ops, known }.
+     * known: خط‌هایی که قبلاً روی سرور بود؛ اگر حالا نیست یعنی دانش‌آموز پاکش کرده و برنمی‌گردد.
+     */
+    const outbox = useRef(new Map());
+    const outT = useRef(null);
+    const mergeUnsaved = (serverOps, e) => {
+        const have = new Set(serverOps.map((o) => o.id));
+        const mine = new Set(e.ops.map((o) => o.id));
+        return [...serverOps.filter((o) => mine.has(o.id) || !e.known.has(o.id)), ...e.ops.filter((o) => !have.has(o.id) && !e.known.has(o.id))];
+    };
+    const outBusy = useRef(false);
+    const keepForLater = (p, bg, ops, known, at = Date.now()) => {
+        const old = outbox.current.get(p);
+        if (old && old.at > at) return;
+        outbox.current.set(p, { bg, ops, known, at });
+        if (!outT.current) outT.current = setTimeout(() => flushOutbox(), 3000);
+    };
+    const flushOutbox = useCallback(async () => {
+        clearTimeout(outT.current); outT.current = null;
+        if (outBusy.current) return;
+        outBusy.current = true;
+        for (const [p, e] of [...outbox.current]) {
+            if (loaded.current.page === p) { saveRef.current?.(true); continue; }   // همین صفحه باز است؛ ذخیره‌ی عادی انجامش می‌دهد
+            try {
+                const { data } = await axios.get(R('board'), { params: { page: p }, timeout: 15000 });
+                await axios.post(R('board.save'), { page: p, bg: e.bg, ops: JSON.stringify(mergeUnsaved(Array.isArray(data.ops) ? data.ops : [], e)), base: data.version }, { timeout: 20000 });
+                if (outbox.current.get(p) === e) outbox.current.delete(p);
+            } catch (err) {
+                if ([403, 404, 422].includes(err?.response?.status)) outbox.current.delete(p);   // صفحه دیگر نیست
+            }
+        }
+        outBusy.current = false;
+        if (outbox.current.size && !outT.current) outT.current = setTimeout(() => flushOutbox(), 3000);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const loadPage = useCallback(async (p, merge = false, tries = 0) => {
@@ -364,6 +420,7 @@ export default function Room({ room, me, config, back }) {
             if (my !== loadSeq.current) return;   // درخواستِ تازه‌تری جایش را گرفته
             loadingPg.current = null;
             let ops = Array.isArray(data.ops) ? data.ops : [];
+            let resave = false;
             const have = new Set(ops.map((o) => o.id));
             if (merge && board.current) {
                 // معلم: کارهای هنوز ذخیره‌نشده را نگه می‌دارد تا با نوشته‌ی بچه پاک نشوند؛
@@ -377,14 +434,29 @@ export default function Room({ room, me, config, back }) {
                 // آنچه از راهِ سرور آمده برای بچه‌هایی که کانالِ زنده دارند هم پخش شود
                 fresh.slice(-200).forEach((op) => tr.current?.broadcast({ t: 'op', page: p, op }));
                 gone.slice(-200).forEach((op) => tr.current?.broadcast({ t: 'undo', page: p, id: op.id }));
+            } else if (isHost && outbox.current.has(p)) {
+                // برگشت به صفحه‌ای که هنوز ذخیره‌اش نرسیده: نوشته‌های خودش هم باشد و دوباره ذخیره شود
+                ops = mergeUnsaved(ops, outbox.current.get(p));
+                resave = true;
             } else if (!isHost && board.current && loaded.current.page === p) {
                 // دانش‌آموز: نوشته‌ی چند ثانیه‌ی اخیرِ خودش که هنوز به سرور نرسیده، نپرد
                 const now = Date.now();
-                ops = [...ops, ...ownOps.current.filter((x) => x.page === p && now - x.at < 6000 && !have.has(x.op.id)).map((x) => x.op)];
+                ops = [...ops, ...ownOps.current.filter((x) => x.page === p && (now - x.at < 6000 || kidOut.current.some((b) => b.op?.id === x.op.id)) && !have.has(x.op.id)).map((x) => x.op)];
+            }
+            // خطی که معلم درست وسطِ ورق‌زدن کشیده و هنوز ذخیره نشده بود، در صفحه‌ی خودش می‌ماند
+            const from = loaded.current.page;
+            if (isHost && board.current && from >= 0 && from !== p) {
+                const was = board.current.ops().slice();
+                const ids = new Set(was.map((o) => o.id));
+                if (was.some((o) => !savedIds.current.has(o.id)) || [...savedIds.current].some((id) => !ids.has(id))) {
+                    keepForLater(from, board.current.bg(), was, savedIds.current);
+                    setTimeout(() => flushOutbox(), 0);
+                }
             }
             savedIds.current = have;
             loaded.current = { page: p, version: data.version, bg: data.bg };
             board.current?.load(ops, data.bg);
+            if (resave) saveRef.current?.(true);
             // پیام‌هایی که وسطِ بارگذاری رسیده بودند (معلم همان لحظه شروع به نوشتن کرده)
             if (!isHost) {
                 const now = Date.now();
@@ -412,14 +484,20 @@ export default function Room({ room, me, config, back }) {
             const p = loaded.current.page;
             if (p < 0 || !board.current) return;
             const ops = board.current.ops().slice();
+            const bg = board.current.bg();
+            const known = savedIds.current;
+            const at = Date.now();
             try {
-                const { data } = await axios.post(R('board.save'), { page: p, bg: board.current.bg(), ops: JSON.stringify(ops), base: loaded.current.version });
+                const { data } = await axios.post(R('board.save'), { page: p, bg, ops: JSON.stringify(ops), base: loaded.current.version }, { timeout: 20000 });
+                if ((outbox.current.get(p)?.at ?? 0) <= at) outbox.current.delete(p);
                 if (loaded.current.page === p) { loaded.current.version = data.version; savedIds.current = new Set(ops.map((o) => o.id)); }
             } catch (e) {
                 // یک دانش‌آموز همین‌وقت چیزی نوشته: اول نسخه‌ی تازه، بعد ذخیره‌ی دوباره
-                if (e?.response?.status === 409 && !retry) { await loadPage(p, true, 1); return run(true); }
+                if (e?.response?.status === 409 && !retry && loaded.current.page === p) { await loadPage(p, true, 1); return run(true); }
                 // سرور جواب نداد → کمی بعد دوباره (تخته از کانالِ زنده به بچه‌ها رسیده است)
                 if (!retry && loaded.current.page === p && !saveT.current) saveT.current = setTimeout(() => { saveT.current = null; queue(); }, 3000);
+                // اگر همین حالا ورق زده شود این نوشته‌ها نباید از دست بروند: نگه داشته و پشتِ صحنه ذخیره می‌شوند
+                if (![403, 404, 422].includes(e?.response?.status)) keepForLater(p, bg, ops, known, at);
             }
         };
         // ذخیره‌ها پشتِ سرِ هم (نه هم‌زمان) تا با خودشان تداخل نکنند
@@ -431,9 +509,27 @@ export default function Room({ room, me, config, back }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [loadPage]);
 
-    /** نوشته‌ی دانش‌آموز از راهِ سرور، وقتی اتصالِ مستقیم برقرار نیست. */
-    const boardOpSend = useCallback((body) => {
-        axios.post(R('board.op'), body).then(() => sync.current?.fast(4000)).catch(() => {});
+    saveRef.current = saveBoard;
+
+    /** نوشته‌ی دانش‌آموز از راهِ سرور، وقتی اتصالِ مستقیم برقرار نیست — به‌ترتیب و با تلاشِ دوباره تا برسد. */
+    const boardOpSend = useCallback(async (body) => {
+        if (body) kidOut.current.push(body);
+        if (kidBusy.current) return;
+        kidBusy.current = true;
+        try {
+            for (let fails = 0; kidOut.current.length && fails < 10;) {
+                try {
+                    await axios.post(R('board.op'), kidOut.current[0], { timeout: 12000 });
+                    kidOut.current.shift(); fails = 0;
+                    sync.current?.fast(4000);
+                } catch (e) {
+                    const s = e?.response?.status;
+                    if (s && s < 500 && s !== 429) { kidOut.current.shift(); continue; }   // معلم اجازه را بسته یا صفحه پر است
+                    fails += 1;
+                    await new Promise((r) => setTimeout(r, Math.min(5000, 800 * fails)));
+                }
+            }
+        } finally { kidBusy.current = false; }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
@@ -1007,48 +1103,80 @@ export default function Room({ room, me, config, back }) {
     }, [phase, send]);
 
     // ── میکروفون، دوربین، اشتراکِ صفحه ────────────────────────────────
-    const toggleMic = async (on = !localRef.current.mic) => {
-        if (on) {
-            if (!isMod && !mineRef.current?.can_speak) { toast('✋ اول دست بالا کن تا معلم اجازه‌ی صحبت بدهد.', 'info'); return; }
-            try {
-                const s = await grab('audio', { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, pref('oc-mic'));
-                const t = s.getAudioTracks()[0];
-                await tr.current?.setMic(t);
-                setLocal((l) => ({ ...l, mic: t }));
-                listDevices();
-            } catch { toast('اجازه‌ی میکروفون داده نشد. از تنظیماتِ مرورگر اجازه بده.'); }
-        } else {
-            localRef.current.mic?.stop();
-            await tr.current?.setMic(null);
-            setLocal((l) => ({ ...l, mic: null }));
+    /**
+     * روشن/خاموش بدونِ تداخل: تا دستگاه باز می‌شود، زدنِ دوباره یک بازکردنِ دوم نمی‌سازد (قبلاً میکروفونِ اولی باز می‌ماند).
+     * زدنِ خیلی سریع یک بار حساب می‌شود؛ زدنِ دیرتر یعنی «خاموش».
+     */
+    const [waking, setWaking] = useState({});
+    const sw = useRef({ mic: { want: false, busy: null, at: 0 }, cam: { want: false, busy: null, at: 0 } });
+    const flip = (kind, on, open, close) => {
+        const s = sw.current[kind];
+        if (on === undefined) {
+            if (Date.now() - s.at < 400) return s.busy || Promise.resolve();
+            s.at = Date.now();
+            on = !(s.busy ? s.want : !!localRef.current[kind]);
         }
-    };
-    const toggleCam = async (on = !localRef.current.cam) => {
-        if (on) {
-            if (!isMod && !mineRef.current?.can_video) { toast('معلم هنوز اجازه‌ی دوربین نداده.', 'info'); return; }
-            try {
-                // با سرورِ رسانه، تصویرِ معلم HD گرفته می‌شود (سرور برای هر دستگاه کیفیتِ مناسب را می‌فرستد)
-                const hd = media === 'livekit' && isHost;
-                const base = { width: { ideal: hd ? 1280 : 640 }, height: { ideal: hd ? 720 : 360 }, frameRate: { ideal: hd ? 24 : 20, max: 24 } };
-                let t = (await grab('video', base, pref('oc-cam'))).getVideoTracks()[0];
-                // لپ‌تاپ/تبلت‌هایی که پیش‌فرضشان دوربینِ پشت است: بارِ اول خودکار دوربینِ جلو
-                if (!pref('oc-cam') && BACK.test(t.label)) {
-                    const list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
-                    const front = list.find((d) => FRONT.test(d.label) && !BACK.test(d.label)) || list.find((d) => d.deviceId !== t.getSettings().deviceId && !BACK.test(d.label));
-                    if (front) {
-                        try { const n = (await grab('video', base, front.deviceId)).getVideoTracks()[0]; t.stop(); t = n; } catch { /* همان قبلی */ }
-                    }
+        s.want = on;
+        if (s.busy) {
+            if (!on) s.track?.stop();   // هنوز در حالِ وصل شدن است: صدا/تصویر همین لحظه بسته شود
+            setWaking((w) => ({ ...w, [kind]: on }));
+            return s.busy;
+        }
+        if (on) setWaking((w) => ({ ...w, [kind]: true }));
+        const put = (t) => { localRef.current = { ...localRef.current, [kind]: t }; setLocal((l) => ({ ...l, [kind]: t })); };
+        s.busy = (async () => {
+            while (s.want !== !!localRef.current[kind]) {
+                if (!s.want) { await close(put); continue; }
+                const t = await open();
+                if (!t) { s.want = false; break; }
+                if (!s.want) { t.stop(); break; }   // وسطِ بازشدن خاموش شد
+                s.track = t;
+                try { await tr.current?.[kind === 'mic' ? 'setMic' : 'setCam'](t); } catch {
+                    t.stop(); s.want = false;
+                    toast(kind === 'mic' ? 'میکروفون وصل نشد؛ دوباره بزن.' : 'دوربین وصل نشد؛ دوباره بزن.');
+                    break;
                 }
-                listDevices();
-                await tr.current?.setCam(t);
-                setLocal((l) => ({ ...l, cam: t }));
-            } catch { toast('اجازه‌ی دوربین داده نشد.'); }
-        } else {
-            localRef.current.cam?.stop();
-            await tr.current?.setCam(null);
-            setLocal((l) => ({ ...l, cam: null }));
-        }
+                put(t);
+                if (s.want && t.readyState === 'ended') await close(put);   // خاموش و دوباره روشن شد: از نو باز شود
+            }
+        })().finally(() => { s.busy = null; s.track = null; setWaking((w) => ({ ...w, [kind]: false })); });
+        return s.busy;
     };
+    const toggleMic = (on) => flip('mic', on, async () => {
+        if (!isMod && !mineRef.current?.can_speak) { toast('✋ اول دست بالا کن تا معلم اجازه‌ی صحبت بدهد.', 'info'); return null; }
+        try {
+            const s = await grab('audio', { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, pref('oc-mic'));
+            listDevices();
+            return s.getAudioTracks()[0];
+        } catch { toast('اجازه‌ی میکروفون داده نشد. از تنظیماتِ مرورگر اجازه بده.'); return null; }
+    }, async (put) => {
+        localRef.current.mic?.stop();
+        put(null);
+        try { await tr.current?.setMic(null); } catch { /* خودِ میکروفون بسته شده است */ }
+    });
+    const toggleCam = (on) => flip('cam', on, async () => {
+        if (!isMod && !mineRef.current?.can_video) { toast('معلم هنوز اجازه‌ی دوربین نداده.', 'info'); return null; }
+        try {
+            // با سرورِ رسانه، تصویرِ معلم HD گرفته می‌شود (سرور برای هر دستگاه کیفیتِ مناسب را می‌فرستد)
+            const hd = media === 'livekit' && isHost;
+            const base = { width: { ideal: hd ? 1280 : 640 }, height: { ideal: hd ? 720 : 360 }, frameRate: { ideal: hd ? 24 : 20, max: 24 } };
+            let t = (await grab('video', base, pref('oc-cam'))).getVideoTracks()[0];
+            // لپ‌تاپ/تبلت‌هایی که پیش‌فرضشان دوربینِ پشت است: بارِ اول خودکار دوربینِ جلو
+            if (!pref('oc-cam') && BACK.test(t.label)) {
+                const list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+                const front = list.find((d) => FRONT.test(d.label) && !BACK.test(d.label)) || list.find((d) => d.deviceId !== t.getSettings().deviceId && !BACK.test(d.label));
+                if (front) {
+                    try { const n = (await grab('video', base, front.deviceId)).getVideoTracks()[0]; t.stop(); t = n; } catch { /* همان قبلی */ }
+                }
+            }
+            listDevices();
+            return t;
+        } catch { toast('اجازه‌ی دوربین داده نشد.'); return null; }
+    }, async (put) => {
+        localRef.current.cam?.stop();
+        put(null);
+        try { await tr.current?.setCam(null); } catch { /* خودِ دوربین بسته شده است */ }
+    });
     /** فهرستِ دوربین‌ها و میکروفون‌ها (نام‌ها فقط پس از اجازه معلوم است). */
     const listDevices = async () => {
         try {
@@ -1265,18 +1393,18 @@ export default function Room({ room, me, config, back }) {
         } catch (e) { toast(e?.response?.data?.message || 'انجام نشد.'); return null; }
     };
 
+    /** پیش از ورق‌زدن ذخیره می‌کند، ولی روی اینترنتِ کند معلم را بیش از ۲ ثانیه منتظر نمی‌گذارد (بقیه‌اش پشتِ صحنه). */
+    const saveSoon = () => Promise.race([saveBoard(true), new Promise((r) => setTimeout(r, 2000))]);
     const goPage = async (p) => {
         if (!isHost || p < 0) return;
-        await saveBoard(true);
-        loaded.current = { page: -1, version: -1 };
+        await saveSoon();
         await control('page', p);
     };
     const addPage = async (bg = 'blank') => {
         if (job) { toast('کمی صبر کنید تا همه‌ی صفحه‌های فایل اضافه شود.', 'info'); return; }
-        await saveBoard(true);
+        await saveSoon();
         const p = pageCount;
         await axios.post(R('board.save'), { page: p, bg, ops: '[]' });
-        loaded.current = { page: -1, version: -1 };
         await control('page', p);
     };
     const setBg = (bg) => {
@@ -1301,6 +1429,8 @@ export default function Room({ room, me, config, back }) {
         if (pageCount <= 1 || !confirm('این صفحه‌ی تخته حذف شود؟')) return;
         const p = loaded.current.page;
         await axios.post(R('board.save'), { page: p, remove: true });
+        // شماره‌ی صفحه‌های بعدی یکی کم شد
+        outbox.current = new Map([...outbox.current].filter(([n]) => n !== p).map(([n, e]) => [n > p && n < 1000 ? n - 1 : n, e]));
         loaded.current = { page: -1, version: -1 };
         await control('page', Math.max(0, p - 1));
     };
@@ -1387,7 +1517,6 @@ export default function Room({ room, me, config, back }) {
                 async (url, i) => {
                     await axios.post(R('board.save'), { page: start + i, bg: url, ops: '[]' });
                     if (i === 0) {
-                        loaded.current = { page: -1, version: -1 };
                         await control('page', start);
                         setBusy(null);
                     }
@@ -1444,14 +1573,19 @@ export default function Room({ room, me, config, back }) {
         </div>
     );
     const examAnswer = async (k, value, skip = false) => {
-        try {
-            await axios.post(R('exam.answer'), { k, value, skip });
-            sync.current?.now();
-            return true;
-        } catch (e) {
-            toast(e?.response?.data?.message || 'جوابت ثبت نشد.', 'error');
-            sync.current?.now();
-            return false;
+        for (let i = 0; ; i += 1) {
+            try {
+                await axios.post(R('exam.answer'), { k, value, skip }, { timeout: 8000 });
+                sync.current?.now();
+                return true;
+            } catch (e) {
+                // جوابی از سرور نرسید (اینترنتِ ضعیف): همان جواب دوباره فرستاده می‌شود؛ سرور جوابِ تکراری را یک بار حساب می‌کند
+                if (!e?.response && i < 2) { await new Promise((r) => setTimeout(r, 600 * (i + 1))); continue; }
+                sync.current?.now();
+                if (i > 0 && e?.response?.status === 409) return true;   // بارِ اول رسیده بود و سؤال جلو رفته
+                toast(e?.response?.data?.message || 'اینترنت ضعیف است؛ جوابت ثبت نشد. دوباره بزن.', 'error');
+                return false;
+            }
         }
     };
     const deletePoll = (id) => axios.delete(R('poll.destroy', id)).then(() => { setPollHidden(null); sync.current?.now(); send({ t: 'sync' }); }).catch(() => toast('پاک نشد.'));
@@ -1936,8 +2070,8 @@ export default function Room({ room, me, config, back }) {
                             <DragBox id="pips" className="oc-pips" onTap={isMod ? setViewer : undefined}
                                 extra={!kidFull && floatTiles.length > 0 ? <button type="button" onClick={() => setCamPref('side')} title="تصویرها کنارِ صفحه، در یک نوار" aria-label="چسباندنِ تصویرها کنارِ صفحه">⇥</button> : null}>
                                 {floatTiles.map((t, i) => camTile(t, { cls: `oc-pip ${i === 0 && t.main ? '' : 'small'}`, click: false }))}
-                                {camTiles.filter((t) => t.track).length > floatTiles.length + (stage === 'cam' ? 1 : 0) && (
-                                    <button type="button" className="oc-more-cams" onClick={() => setCamPref('side')}>+{fa(camTiles.filter((t) => t.track).length - floatTiles.length - (stage === 'cam' ? 1 : 0))} تصویرِ دیگر</button>
+                                {camTiles.filter((t) => t.track).length + camHidden > floatTiles.length + (stage === 'cam' ? 1 : 0) && (
+                                    <button type="button" className="oc-more-cams" onClick={() => setCamPref('side')}>+{fa(camTiles.filter((t) => t.track).length + camHidden - floatTiles.length - (stage === 'cam' ? 1 : 0))} تصویرِ دیگر</button>
                                 )}
                             </DragBox>
                         )}
@@ -2002,12 +2136,12 @@ export default function Room({ room, me, config, back }) {
             <nav className="oc-bar">
                 {(isMod || mine?.can_speak) && (
                     <button type="button" className={`oc-cb ${local.mic ? 'on' : 'off'}`} onClick={() => toggleMic()} role="switch" aria-checked={!!local.mic}>
-                        <span><Ic n="mic" off={!local.mic} /></span><small>{local.mic ? 'میک روشن' : 'میک خاموش'}</small>
+                        <span><Ic n="mic" off={!local.mic} /></span><small>{waking.mic ? 'وصل می‌شود…' : local.mic ? 'میک روشن' : 'میک خاموش'}</small>
                     </button>
                 )}
                 {(isMod || mine?.can_video) && (
                     <button type="button" className={`oc-cb ${local.cam ? 'on' : 'off'}`} onClick={() => toggleCam()} role="switch" aria-checked={!!local.cam}>
-                        <span><Ic n="cam" off={!local.cam} /></span><small>{local.cam ? 'دوربین روشن' : 'دوربین خاموش'}</small>
+                        <span><Ic n="cam" off={!local.cam} /></span><small>{waking.cam ? 'وصل می‌شود…' : local.cam ? 'دوربین روشن' : 'دوربین خاموش'}</small>
                     </button>
                 )}
                 {((local.cam && devs.cams.length > 1) || (local.mic && devs.mics.length > 1)) && (

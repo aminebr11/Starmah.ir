@@ -39,7 +39,9 @@ class AssignmentController extends Controller
             'due_at'         => ['nullable', 'date'],
         ]);
 
-        Assignment::create([
+        $classroom = Classroom::where('teacher_id', $request->user()->id)->findOrFail($data['classroom_id']);
+
+        $assignment = Assignment::create([
             'school_id'      => $request->user()->school_id,
             'classroom_id'   => $data['classroom_id'],
             'teacher_id'     => $request->user()->id,
@@ -51,6 +53,13 @@ class AssignmentController extends Controller
             'is_published'   => true,
         ]);
 
-        return redirect()->route('teacher.dashboard')->with('flash', 'تکلیف ساخته شد ✅');
+        // بچه باید خبردار شود و از همان اعلان واردش شود
+        if ($ids = $classroom->students()->pluck('users.id')->all()) {
+            \App\Models\Announcement::create(['school_id' => $assignment->school_id, 'sender_id' => $assignment->teacher_id, 'audience' => 'personal',
+                'title' => '📝 تمرینِ جدید — ' . $assignment->title, 'body' => "معلمت تمرینِ تازه‌ای گذاشت: «{$assignment->title}». روی همین اعلان بزن و شروع کن.", 'link' => '/exams']
+                + \App\Models\Announcement::about($assignment))->recipients()->sync($ids);
+        }
+
+        return redirect()->route('teacher.dashboard')->with('flash', 'تکلیف ساخته شد و به دانش‌آموزان خبر داده شد ✅');
     }
 }

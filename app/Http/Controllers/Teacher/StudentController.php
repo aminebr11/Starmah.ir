@@ -69,8 +69,8 @@ class StudentController extends Controller
         if ($maxPerClass !== null && $classroom->students()->count() >= $maxPerClass) {
             return back()->withErrors(['phone' => "ظرفیتِ این کلاس (حداکثر {$maxPerClass} دانش‌آموز) تکمیل است."]);
         }
-        if (User::where('school_id', $classroom->school_id)->where('phone', $data['phone'])->exists()) {
-            return back()->withErrors(['phone' => 'این شماره قبلاً در این مدرسه ثبت شده است.']);
+        if ($m = \App\Support\PhoneShare::problem($classroom->school_id, $data['phone'], trim($data['first_name'] . ' ' . $data['last_name']))) {
+            return back()->withErrors(['phone' => $m]);
         }
 
         $password = $data['password'] ?: (string) random_int(100000, 999999);

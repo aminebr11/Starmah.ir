@@ -30,6 +30,9 @@ class SmartExamAnalyticsService
                 'percent' => $best->max_score ? (int) round($best->score / $best->max_score * 100) : 0,
                 'duration' => (int) $g->avg('duration_sec'),
                 'status' => $best->status,
+                // تلاش‌های باطل‌شده‌ی دیگرِ همین دانش‌آموز (تا معلم بتواند برشان گرداند)
+                'voided' => $g->filter($isShadow)->where('id', '!=', $best->id)->whereIn('status', SmartExamAttempt::DONE)->sortBy('attempt_no')
+                    ->map(fn ($a) => ['attempt_id' => $a->id, 'no' => (int) $a->attempt_no, 'score' => $a->score, 'max' => $a->max_score])->values(),
             ];
         })->sortByDesc('percent')->values();
 

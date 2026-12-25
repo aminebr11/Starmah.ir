@@ -162,6 +162,12 @@ class MissionController extends Controller
     public function claimCombo(Request $request, GamificationService $game): RedirectResponse
     {
         $user = $request->user();
+
+        return GamificationService::oneAtATime($user->id, fn () => $this->comboOnce($user, $game));
+    }
+
+    private function comboOnce($user, GamificationService $game): RedirectResponse
+    {
         $today = now()->toDateString();
 
         if (MissionCombo::where('student_id', $user->id)->whereDate('play_date', $today)->exists()) {
@@ -262,8 +268,10 @@ class MissionController extends Controller
      * آیا فعالیتِ موردنیازِ مأموریت امروز واقعاً انجام شده؟ (ضدِ تقلب)
      * اگر معلم موردِ مشخصی انتخاب کرده، فقط همان مورد به‌حساب می‌آید.
      */
-    private function activityDoneToday($user, Mission $m): bool
+    private function activityDoneToday($user, Mission $m, bool $counted = false): bool
     {
+        // $counted: فقط کاری که ثبت شده («👻 ثبت نشود» جایزه نمی‌گیرد)
+        $real = fn ($q, string $table) => $counted ? \App\Services\ShadowService::scope($q, $table) : $q;
         $today = now()->toDateString();
         $rid = $m->resource_id;
 
@@ -283,12 +291,12 @@ class MissionController extends Controller
                 ->when($rid, fn ($q) => $q->where('worksheet_id', $rid))
                 ->whereHas('worksheet', fn ($q) => $q->where('teacher_id', $m->teacher_id))
                 ->exists(),
-            'game' => EduGameAttempt::where('student_id', $user->id)
+            'game' => $real(EduGameAttempt::where('student_id', $user->id), 'edu_game_attempts')
                 ->where('status', 'completed')->whereDate('completed_at', $today)
                 ->when($rid, fn ($q) => $q->where('edu_game_id', $rid))
                 ->whereHas('game', fn ($q) => $q->where('teacher_id', $m->teacher_id))
                 ->exists(),
-            'exam' => SmartExamAttempt::where('student_id', $user->id)
+            'exam' => $real(SmartExamAttempt::where('student_id', $user->id), 'smart_exam_attempts')
                 ->whereIn('status', ['completed', 'needs_review'])
                 ->whereDate('finished_at', $today)
                 ->when($rid, fn ($q) => $q->where('smart_exam_id', $rid))
@@ -305,12 +313,25 @@ class MissionController extends Controller
         abort_unless($this->availableQuery($user)->whereKey($mission->id)->exists(), 403);
         abort_unless(in_array($mission->type ?? 'quiz', Mission::ACTIVITY_TYPES, true), 400);
 
+        return GamificationService::oneAtATime($user->id, fn () => $this->claimOnce($user, $mission, $game));
+    }
+
+    private function claimOnce($user, Mission $mission, GamificationService $game): RedirectResponse
+    {
         $today = now()->toDateString();
         if (MissionCompletion::where('mission_id', $mission->id)->where('student_id', $user->id)->whereDate('play_date', $today)->exists()) {
             return back()->with('flash', 'جایزهٔ این مأموریت را امروز گرفته‌ای.');
         }
         if (! $this->activityDoneToday($user, $mission)) {
             return back()->with('flash', 'اول باید فعالیتِ این مأموریت را انجام بدهی، بعد جایزه بگیری.');
+        }
+
+        if (! $this->activityDoneToday($user, $mission, true)) {
+            // فقط تلاشِ «👻»: برای خودش انجام‌شده است، ولی بی‌امتیاز و بیرون از آمار (total = ۰)
+            MissionCompletion::create(['mission_id' => $mission->id, 'student_id' => $user->id, 'play_date' => $today,
+                'score' => 0, 'total' => 0, 'xp_awarded' => 0]);
+
+            return back()->with('flash', 'آفرین! مأموریت انجام شد 🎉');
         }
 
         $xp = XpRules::apply($user, 'mission', (int) $mission->xp_reward);
@@ -552,7 +573,8 @@ class MissionController extends Controller
         if ($done = $request->session()->get("mission_done.{$data['token']}")) {
             return response()->json($done);
         }
-        $res = $this->submitOnce($request, $data, $game, $learning);
+        // دو برگه‌ی هم‌زمان از همان مأموریت هم فقط یک‌بار امتیاز می‌گیرند
+        $res = GamificationService::oneAtATime($request->user()->id, fn () => $this->submitOnce($request, $data, $game, $learning));
         $request->session()->put('mission_done', [$data['token'] => $res->getData(true)]);
 
         return $res;

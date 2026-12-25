@@ -4,13 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\SmartExam;
 use App\Models\SmartExamAttempt;
-use App\Models\SmartExamReward;
-use App\Services\GamificationService;
-use App\Services\MasteryService;
-use App\Services\RemediationService;
-use App\Services\ShadowService;
 use App\Services\SmartExamGrader;
-use App\Support\XpRules;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -28,12 +22,12 @@ class RegradeSmartExams extends Command
 
     protected $description = 'تصحیحِ دوباره‌ی آزمون‌های هوشمندِ تطبیقی و جای‌خالی (اول پیش‌نمایش)';
 
-    public function handle(GamificationService $game): int
+    public function handle(): int
     {
         $apply = (bool) $this->option('apply');
         $rows = []; $lost = []; $n = 0;
 
-        SmartExam::withoutGlobalScopes()->with(['questions', 'teacher'])->whereHas('attempts')->chunkById(50, function ($exams) use ($game, $apply, &$rows, &$lost, &$n) {
+        SmartExam::withoutGlobalScopes()->with(['questions', 'teacher'])->whereHas('attempts')->chunkById(50, function ($exams) use ($apply, &$rows, &$lost, &$n) {
             foreach ($exams as $exam) {
                 $attempts = $exam->attempts()->with(['answers', 'student'])->whereNull('online_exam_id')->whereIn('status', SmartExamAttempt::DONE)->get()
                     ->filter(fn ($a) => (($a->progress ?? [])['v'] ?? 0) < SmartExamAttempt::PROGRESS_V);
@@ -54,7 +48,7 @@ class RegradeSmartExams extends Command
                     $n++;
                     $rows[] = [$exam->id, $exam->title, $a->student?->name, "{$a->score} / {$a->max_score}", "{$new['score']} / {$a->max_score}"];
                     if ($apply) {
-                        DB::transaction(fn () => $this->save($exam, $a, $new, $game));
+                        DB::transaction(fn () => $this->save($exam, $a, $new));
                     }
                 }
             }
@@ -96,7 +90,7 @@ class RegradeSmartExams extends Command
         return ['auto' => $auto, 'score' => $auto + (int) $a->desc_score, 'changed' => $changed, 'answers' => $out];
     }
 
-    private function save(SmartExam $exam, SmartExamAttempt $a, array $new, GamificationService $game): void
+    private function save(SmartExam $exam, SmartExamAttempt $a, array $new): void
     {
         $questions = $exam->questions->values();
         $right = [];
@@ -109,26 +103,6 @@ class RegradeSmartExams extends Command
             }
         }
         $a->update(['auto_score' => $new['auto'], 'score' => $new['score'], 'progress' => ['v' => SmartExamAttempt::PROGRESS_V]]);
-        if (RemediationService::ready() && $right) {
-            // مروری که برای یک جوابِ درست ساخته شده بود
-            \App\Models\Remediation::where('source', 'exam')->where('source_id', $a->id)->where('status', 'open')->where('tries', 0)->whereIn('q_key', $right)->delete();
-        }
-        // مابه‌التفاوتِ امتیاز؛ فقط رو به بالا و فقط برای تلاشی که امتیازش حساب شده بود
-        $max = (int) $questions->whereIn('type', ['mc', 'tf', 'blank'])->sum('points');
-        $student = $a->student;
-        if ($student && $a->status === 'completed' && $max > 0 && ! ShadowService::is($a)) {
-            $rewards = SmartExamReward::whereIn('attempt_id', SmartExamAttempt::where('smart_exam_id', $exam->id)->where('student_id', $student->id)->pluck('id'))->get();
-            $mine = $rewards->firstWhere('attempt_id', $a->id);
-            if ($mine || $rewards->isEmpty()) {
-                $xp = XpRules::apply($student, 'smart_exam', (int) round($new['auto'] / $max * 100));
-                $diff = $xp - (int) ($mine?->xp ?? 0);
-                if ($diff > 0) {
-                    SmartExamReward::updateOrCreate(['attempt_id' => $a->id], ['student_id' => $student->id, 'xp' => $xp]);
-                    $a->update(['rewarded' => true]);
-                    $game->award($student, $diff, '🧪 اصلاحِ نمره‌ی آزمون — ' . $exam->title, $exam->teacher, SmartExamReward::class, $a->id);
-                }
-            }
-        }
-        MasteryService::forgetMany([(int) $a->student_id]);
+        app(SmartExamGrader::class)->raise($exam, $a, $right);
     }
 }

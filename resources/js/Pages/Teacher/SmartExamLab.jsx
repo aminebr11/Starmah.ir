@@ -36,6 +36,7 @@ export default function SmartExamLab() {
     const setR = (k, v) => form.setData('rules', { ...form.data.rules, [k]: v });
     const toggleArr = (field, id) => form.setData(field, form.data[field].includes(id) ? form.data[field].filter((x) => x !== id) : [...form.data[field], id]);
 
+    const locked = !!editing?.answered; // جواب دارد: فقط اصلاح، نه کم و زیاد
     const setQ = (i, k, v) => { const qs = [...form.data.questions]; qs[i] = { ...qs[i], [k]: v }; form.setData('questions', qs); };
     const setChoice = (qi, ci, v) => { const qs = [...form.data.questions]; const ch = [...qs[qi].choices]; ch[ci] = { ...ch[ci], value: v }; qs[qi] = { ...qs[qi], choices: ch }; form.setData('questions', qs); };
     const setCorrect = (qi, ci) => { const qs = [...form.data.questions]; qs[qi] = { ...qs[qi], choices: qs[qi].choices.map((c, j) => ({ ...c, correct: j === ci })) }; form.setData('questions', qs); };
@@ -180,11 +181,12 @@ export default function SmartExamLab() {
                     {/* گام ۳ — سؤال‌ها (دستی + AI + بانک) */}
                     {step === 3 && (
                         <div>
-                            <div className="qk-actions" style={{ marginTop: 0, marginBottom: 12 }}>
+                            {locked && <div className="qc-warn">🔒 {fa(editing.answered)} نفر به این آزمون جواب داده‌اند. می‌توانید متن، گزینه، پاسخِ درست و نمره‌ی سؤال‌ها را اصلاح کنید؛ برگه‌ها خودکار دوباره تصحیح می‌شوند و از کسی امتیاز کم نمی‌شود. برای کم یا زیاد کردنِ سؤال، از گزارشِ آزمون «🔁 دوباره» را بزنید.</div>}
+                            {!locked && <div className="qk-actions" style={{ marginTop: 0, marginBottom: 12 }}>
                                 {aiEnabled && <button type="button" onClick={() => setPanel(panel === 'ai' ? null : 'ai')} className={`smart-btn ${panel === 'ai' ? '' : 'ghost'}`}>🤖 طراحی با هوش مصنوعی</button>}
                                 <button type="button" onClick={() => setPanel(panel === 'bank' ? null : 'bank')} className={`smart-btn ${panel === 'bank' ? '' : 'ghost'}`}>🗄️ از بانکِ سؤالات</button>
                                 <span className="smart-muted" style={{ fontSize: 12.5 }}>{fa(form.data.questions.filter((q) => q.prompt.trim()).length)} سؤال در آزمون</span>
-                            </div>
+                            </div>}
                             {panel === 'ai' && aiEnabled && (
                                 <AiQuestionPanel onContext={setCtx} endpoint={route('teacher.smart.ai')} context={form.data} classes={classes}
                                     types={['mc', 'tf', 'blank', 'desc']} maxCount={20} kind={form.data.kind}
@@ -208,7 +210,7 @@ export default function SmartExamLab() {
                                     {qErr(qi).map((m, k) => <div key={k} style={{ color: '#c0392b', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>⚠️ {m}</div>)}
                                     <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
                                         <span className="smart-tag man" style={{ background: q.source === 'ai' ? '#ede9fe' : q.source === 'sample' ? '#fef3c7' : '#e0f2fe', color: q.source === 'ai' ? '#6d28d9' : q.source === 'sample' ? '#b45309' : '#0369a1' }}>{fa(qi + 1)} · {q.source === 'ai' ? 'AI' : q.source === 'sample' ? 'نمونه' : q.source === 'bank' ? 'بانک' : 'دستی'}</span>
-                                        <select className="smart-input" style={{ width: 'auto', padding: '5px 8px' }} value={q.type} onChange={(e) => setType(qi, e.target.value)}>
+                                        <select className="smart-input" style={{ width: 'auto', padding: '5px 8px' }} value={q.type} disabled={locked} onChange={(e) => setType(qi, e.target.value)}>
                                             <option value="mc">چهارگزینه‌ای</option><option value="tf">درست/نادرست</option><option value="desc">تشریحی</option><option value="blank">جای خالی</option>
                                         </select>
                                         <input type="number" min={1} max={20} className="smart-input" style={{ width: 70, padding: '5px 8px' }} value={q.points} onChange={(e) => setQ(qi, 'points', +e.target.value)} title="بارم" dir="ltr" />
@@ -218,7 +220,7 @@ export default function SmartExamLab() {
                                             <option value="easy">آسان</option><option value="medium">متوسط</option><option value="hard">دشوار</option>
                                         </select>
                                         <QuestionChapter value={q.chapter_id} parentId={form.data.chapter_id} chapters={chapterList} onChange={(v) => setQ(qi, 'chapter_id', v)} />
-                                        <button onClick={() => rmQ(qi)} className="smart-btn ghost sm" style={{ marginInlineStart: 'auto', color: '#e8505b' }}>🗑️</button>
+                                        {!locked && <button onClick={() => rmQ(qi)} className="smart-btn ghost sm" style={{ marginInlineStart: 'auto', color: '#e8505b' }}>🗑️</button>}
                                     </div>
                                     <input className="smart-input" value={q.prompt} onChange={(e) => setQ(qi, 'prompt', e.target.value)} placeholder="متن سؤال" style={{ marginBottom: 8 }} />
                                     <QuestionFigure value={q.media_url} onChange={(u) => setQ(qi, 'media_url', u)} question={q} context={form.data} />
@@ -230,7 +232,7 @@ export default function SmartExamLab() {
                                                     <input className="smart-input" value={c.value} onChange={(e) => setChoice(qi, ci, e.target.value)} placeholder={`گزینه ${fa(ci + 1)}`} />
                                                 </div>
                                             ))}
-                                            {q.type === 'mc' && (q.choices || []).length < 4 && <button onClick={() => addChoice(qi)} className="smart-btn ghost sm" style={{ width: 'fit-content' }}>+ گزینه</button>}
+                                            {!locked && q.type === 'mc' && (q.choices || []).length < 4 && <button onClick={() => addChoice(qi)} className="smart-btn ghost sm" style={{ width: 'fit-content' }}>+ گزینه</button>}
                                         </div>
                                     ) : q.type === 'blank' ? (
                                         <input className="smart-input" value={q.answer || ''} onChange={(e) => setQ(qi, 'answer', e.target.value)} placeholder="پاسخ صحیح (متن)" />
@@ -240,7 +242,7 @@ export default function SmartExamLab() {
                                     <input className="smart-input" value={q.explanation || ''} onChange={(e) => setQ(qi, 'explanation', e.target.value)} placeholder="توضیح آموزشی پس از پاسخ (اختیاری)" style={{ marginTop: 8 }} />
                                 </div>
                             ))}
-                            <button onClick={addQ} className="smart-btn ghost">+ افزودن سؤال دستی</button>
+                            {!locked && <button onClick={addQ} className="smart-btn ghost">+ افزودن سؤال دستی</button>}
                         </div>
                     )}
 
