@@ -1,6 +1,7 @@
 import { usePage, router, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import DashLayout, { teacherMenu } from '@/Layouts/DashLayout';
+import mt from '@/lib/mathText';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const TYPE = { mc: 'چهارگزینه‌ای', tf: 'درست/نادرست', desc: 'تشریحی', blank: 'جای خالی' };
@@ -38,7 +39,7 @@ export default function SmartQuestionBank() {
                                     <span className="smart-muted" style={{ fontSize: 12 }}>{TYPE[q.type]} · {DIFF[q.difficulty]}{q.subject ? ` · ${q.subject}` : ''}{q.topic ? ` · ${q.topic}` : ''} · استفاده: {fa(q.used)}</span>
                                     {q.mine && <button onClick={() => confirm('این سؤال از بانک حذف شود؟') && router.delete(route('teacher.smart.bank.destroy', q.id), { preserveScroll: true })} className="smart-btn ghost sm" style={{ marginInlineStart: 'auto', color: '#e8505b' }}>🗑️</button>}
                                 </div>
-                                <b style={{ fontSize: 14 }}>{q.prompt}</b>
+                                <b style={{ fontSize: 14 }}>{mt(q.prompt)}</b>
                                 {(q.choices || []).length > 0 && <div className="smart-muted" style={{ fontSize: 12.5, marginTop: 4 }}>{(q.choices || []).map((c) => (c.correct ? '✅ ' : '▫️ ') + c.value).join('   ')}</div>}
                             </div>
                         ))}

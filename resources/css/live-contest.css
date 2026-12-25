@@ -316,3 +316,18 @@
 .lvh-sh li.on { background: #efe9ff; }
 .lvh-sh li.on button { background: #7c5cff; color: #fff; border-color: #7c5cff; }
 .lvh-sh li button:disabled { cursor: default; }
+
+/* ── 🌿 مسابقه‌ی آرام: توضیحِ جواب و سهمِ تیم‌ها ── */
+.lvp-why, .lvh-why { background: rgba(255,255,255,.95); color: #24313f; border-radius: 16px; padding: 12px 15px; line-height: 2; font-weight: 600; text-align: right; }
+.lvp-why { font-size: 15.5px; width: 100%; max-width: 420px; }
+.lvh-why { font-size: clamp(18px, 2vw, 28px); width: 100%; margin: 12px 0; }
+.lvp-calmsum { font-size: 17px; font-weight: 800; margin: 0; }
+.lv-teams { display: grid; gap: 9px; width: 100%; max-width: 420px; }
+.lv-teams > div { display: grid; grid-template-columns: minmax(0, 1.2fr) 1fr 48px; gap: 9px; align-items: center; background: rgba(255,255,255,.14); border-radius: 13px; padding: 9px 12px; font-size: 14px; text-align: right; }
+.lv-teams > div.mine { background: rgba(255,255,255,.26); outline: 2px solid rgba(255,255,255,.55); }
+.lv-teams i { height: 11px; border-radius: 9px; background: rgba(0,0,0,.25); overflow: hidden; }
+.lv-teams em { display: block; height: 100%; border-radius: 9px; background: #7fe3b0; transition: width .8s; }
+.lv-teams.big { max-width: 900px; margin: 0 auto; }
+.lv-teams.big > div { font-size: clamp(16px, 1.8vw, 24px); grid-template-columns: minmax(0, 1fr) 1.4fr 80px; }
+.lv-teams.big i { height: 18px; }
+@media (prefers-reduced-motion: reduce) { .lv-teams em { transition: none; } }

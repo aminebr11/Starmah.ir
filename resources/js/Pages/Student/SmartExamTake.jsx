@@ -4,6 +4,7 @@ import useLeaveGuard from '@/lib/useLeaveGuard';
 import axios from 'axios';
 import ThemedDash from '@/Layouts/ThemedDash';
 import ReadAloud from '@/Components/ReadAloud';
+import mt from '@/lib/mathText';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 
@@ -149,7 +150,7 @@ export default function SmartExamTake() {
                 {a11y?.readAloud !== false && <ReadAloud text={question.prompt} />}
             </div>
             {question.media && <img src={question.media} alt="" style={{ maxWidth: '100%', borderRadius: 12, marginBottom: 10 }} />}
-            <div style={{ fontWeight: 800, fontSize: a11y?.largeText ? 22 : 17, lineHeight: 2 }}>{question.prompt}</div>
+            <div style={{ fontWeight: 800, fontSize: a11y?.largeText ? 22 : 17, lineHeight: 2 }}>{mt(question.prompt)}</div>
             {question.type === 'desc' || question.type === 'blank' ? (
                 <textarea style={{ marginTop: 12, minHeight: question.type === 'desc' ? 90 : 44, width: '100%', borderRadius: 14, padding: 14, fontFamily: 'inherit', fontSize: 15.5, background: 'rgba(255,255,255,.08)', color: '#fff', border: '1.5px solid rgba(255,255,255,.22)', resize: 'vertical' }}
                     value={answers[i]?.value || ''} onChange={(e) => setAns(i, e.target.value)} placeholder={question.type === 'blank' ? 'پاسخ کوتاه' : 'پاسخ تشریحی خود را بنویس…'} />
@@ -161,7 +162,7 @@ export default function SmartExamTake() {
                             <button key={ci} onClick={() => setAns(i, c.value)}
                                 style={{ padding: 14, borderRadius: 14, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', fontSize: 15.5, color: '#fff',
                                     background: sel ? 'linear-gradient(180deg,#7c3aed,#5b21b6)' : 'rgba(255,255,255,.08)', border: sel ? '2px solid #c4b5fd' : '1px solid rgba(255,255,255,.16)' }}>
-                                {c.value}
+                                {mt(c.value)}
                             </button>
                         );
                     })}
@@ -281,14 +282,14 @@ function PreviewResult({ pv, exam, preview, onRetry }) {
                             border: `1px solid ${r.auto ? (r.ok ? 'rgba(43,182,115,.45)' : 'rgba(232,80,91,.45)') : 'rgba(255,255,255,.18)'}`,
                         }}>
                             <div style={{ fontWeight: 800, fontSize: 13.5 }}>
-                                {r.auto ? (r.ok ? '✅' : '❌') : '✍️'} {fa(r.i + 1)}. {r.prompt}
+                                {r.auto ? (r.ok ? '✅' : '❌') : '✍️'} {fa(r.i + 1)}. {mt(r.prompt)}
                             </div>
                             <div style={{ fontSize: 12.5, marginTop: 4, opacity: .92 }}>
                                 پاسخِ تو: <b>{r.given ?? '—'}</b>
                                 {r.auto && <> · پاسخِ درست: <b>{r.right ?? '⚠️ مشخص نشده'}</b></>}
                                 {!r.auto && ' · تشریحی — معلم دستی تصحیح می‌کند'}
                             </div>
-                            {r.explanation && <div style={{ fontSize: 12.5, opacity: .8, marginTop: 4 }}>💡 {r.explanation}</div>}
+                            {r.explanation && <div style={{ fontSize: 12.5, opacity: .8, marginTop: 4 }}>💡 {mt(r.explanation)}</div>}
                         </div>
                     ))}
                 </div>

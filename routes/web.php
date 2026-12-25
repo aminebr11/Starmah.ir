@@ -196,6 +196,13 @@ Route::middleware(['auth', 'role:school_admin'])->prefix('school')->name('school
     Route::put('/mahoo', [\App\Http\Controllers\MahooSettingsController::class, 'save'])->name('mahoo.save');
 });
 
+/* ---------------- آزمایشگاه (دانش‌آموز؛ معلم هم برای نشان‌دادن روی تخته) ---------------- */
+Route::middleware(['auth', 'role:student|teacher'])->group(function () {
+    Route::get('/lab/{tool?}', [\App\Http\Controllers\LabController::class, 'show'])->name('lab');
+    Route::post('/lab/{tool}/challenge', [\App\Http\Controllers\LabController::class, 'challenge'])->middleware('throttle:60,1,lab-new')->name('lab.challenge');
+    Route::post('/lab/{tool}/check', [\App\Http\Controllers\LabController::class, 'check'])->middleware('throttle:90,1,lab-check')->name('lab.check');
+});
+
 /* ---------------- دانش‌آموز ---------------- */
 Route::middleware(['auth', 'role:student'])->group(function () {
     Route::get('/world', [ThemeController::class, 'index'])->name('world.choose');
@@ -486,6 +493,8 @@ Route::middleware(['auth', 'role:teacher'])->prefix('teacher')->name('teacher.')
     });
     // بانکِ سؤالاتِ معلم (همیشه در دسترس؛ مستقل از آزمایشگاه هوشمند)
     Route::get('/my-bank', [\App\Http\Controllers\Teacher\MyBankController::class, 'index'])->name('mybank');
+    Route::get('/starter', [\App\Http\Controllers\Teacher\StarterController::class, 'index'])->name('starter');
+    Route::post('/starter/approve', [\App\Http\Controllers\Teacher\StarterController::class, 'approve'])->name('starter.approve');
     Route::get('/my-bank/list', [\App\Http\Controllers\Teacher\MyBankController::class, 'list'])->name('mybank.list');
     Route::post('/my-bank/move', [\App\Http\Controllers\Teacher\MyBankController::class, 'move'])->name('mybank.move');
     Route::put('/my-bank/{question}', [\App\Http\Controllers\Teacher\MyBankController::class, 'update'])->name('mybank.update');

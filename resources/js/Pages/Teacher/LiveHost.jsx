@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Head } from '@inertiajs/react';
 import axios from 'axios';
+import Teams from '@/Components/LiveTeams';
 import '@/../css/live-contest.css';
+import mt from '@/lib/mathText';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const SHAPES = ['▲', '◆', '●', '■'];
@@ -132,7 +134,7 @@ export default function LiveHost({ contest }) {
             setLead(Math.ceil(ld / 1000));
             if (got.current.ends != null) setEndLeft(Math.max(0, Math.ceil(got.current.ends - since / 1000)));
             setLeft(sec);
-            if (s?.phase === 'question' && sec <= 5 && sec > 0 && lastTick.current !== sec) { lastTick.current = sec; beep(sound, 520, 70); }
+            if (s?.phase === 'question' && !contest.calm && sec <= 5 && sec > 0 && lastTick.current !== sec) { lastTick.current = sec; beep(sound, 520, 70); }
         }, 200);
         return () => clearInterval(id);
     }, [s?.phase, sound]);
@@ -153,7 +155,7 @@ export default function LiveHost({ contest }) {
     useEffect(() => () => clearTimeout(autoTimer.current), []);
 
     const primary = !s ? null : s.phase === 'lobby' || s.phase === 'draft' ? ['start', '▶ شروعِ مسابقه'] : s.phase === 'question' ? ['reveal', '👀 نمایشِ جواب']
-        : s.phase === 'reveal' ? ['next', s.current + 1 >= s.total ? '🏆 پایان و سکوی قهرمانی' : 'سؤالِ بعد ←'] : null;
+        : s.phase === 'reveal' ? ['next', s.current + 1 >= s.total ? (contest.calm ? '🌿 پایان' : '🏆 پایان و سکوی قهرمانی') : 'سؤالِ بعد ←'] : null;
 
     useEffect(() => {
         const onKey = (e) => { if ((e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowLeft') && primary && !e.repeat && !e.target?.closest?.('button,input,textarea,select')) { e.preventDefault(); go(primary[0]); } };
@@ -167,7 +169,7 @@ export default function LiveHost({ contest }) {
     const topScore = Math.max(1, ...((s?.top || []).map((r) => r.score)));
 
     return (
-        <div className="lvh">
+        <div className={`lvh ${contest.calm ? 'calm' : ''}`}>
             <Head title={`🏆 ${contest.title}`} />
             <header className="lvh-top">
                 <a href={route('teacher.live')} className="lvh-x" aria-label="بستن">✕</a>
@@ -208,13 +210,20 @@ export default function LiveHost({ contest }) {
 
             {!s ? <div className="lvh-center"><div className="lvh-spin" /></div> : s.phase === 'lobby' || s.phase === 'draft' ? (
                 <main className="lvh-lobby">
-                    <div className="lvh-trophy">🏆</div>
+                    <div className="lvh-trophy">{contest.calm ? '🌿' : '🏆'}</div>
                     <h1>{contest.title}</h1>
                     <p className="lvh-how">بچه‌ها! با گوشی یا تبلت وارد <b>ستاره ماه</b> شوید و از منو <b>«🏆 مسابقه‌ی زنده»</b> را بزنید.</p>
+                    {contest.calm && <p className="lvh-how">این مسابقه <b>آرام و تیمی</b> است: عجله لازم نیست و بعد از هر سؤال، جواب را با هم می‌خوانیم.</p>}
                     <div className="lvh-count"><b>{fa(s.players)}</b><span>نفر آماده‌اند{s.audience ? ` از ${fa(s.audience)}` : ''}</span></div>
                     {s.starts_in != null && <div className="lvh-starts">⏰ {s.starts_in > 0 ? <>شروعِ خودکار تا <b className="lvh-clock">{mmss(s.starts_in)}</b> دیگر</> : 'الان شروع می‌شود…'}</div>}
                     {s.starts_in != null && s.mode !== 'auto' && <p className="lvh-how" style={{ fontSize: 'clamp(14px,1.6vw,20px)' }}>سرِ ساعت خودش شروع می‌شود؛ رفتن به سؤالِ بعد با شماست (اگر تخته را ببندید، خودش جلو می‌رود).</p>}
                     <div className="lvh-names">{(s.names || []).map((n, i) => <span key={n + i} style={{ animationDelay: `${(i % 10) * 0.08}s` }}>{n}</span>)}</div>
+                </main>
+            ) : s.phase === 'end' && contest.calm ? (
+                <main className="lvh-end">
+                    <h1>🌿 با هم به آخرِ «{contest.title}» رسیدیم!</h1>
+                    <Teams rows={s.teams} big />
+                    <button type="button" className="lvh-btn ghost" onClick={() => confirm('مسابقه از نو اجرا شود؟ (نتیجه‌ی این دور پاک می‌شود)') && go('reset')}>🔁 اجرای دوباره</button>
                 </main>
             ) : s.phase === 'end' ? (
                 <main className="lvh-end">
@@ -241,11 +250,11 @@ export default function LiveHost({ contest }) {
                     {s.phase === 'question' && lead > 0 && <div className="lvh-ready"><span>آماده باشید…</span><b key={lead}>{fa(lead)}</b></div>}
                     <div className="lvh-qrow">
                         {s.phase === 'question' ? (
-                            <div className="lvh-timer" style={{ '--p': `${Math.min(100, (left / s.seconds) * 100)}%` }} data-low={left <= 5}>
+                            <div className="lvh-timer" style={{ '--p': `${Math.min(100, (left / s.seconds) * 100)}%` }} data-low={left <= 5 && !contest.calm}>
                                 <span>{fa(left)}</span>
                             </div>
                         ) : <div className="lvh-timer done"><span>✓</span></div>}
-                        <h2 className="lvh-q" dir={dirOf(q?.prompt)}>{q?.prompt}</h2>
+                        <h2 className="lvh-q" dir={dirOf(q?.prompt)}>{mt(q?.prompt)}</h2>
                         <div className="lvh-ans"><b>{fa(s.answered)}</b><span>جواب</span></div>
                     </div>
                     <div className={`lvh-tiles n${q?.choices.length} ${s.phase === 'question' && lead > 0 ? 'hidden' : ''}`}>
@@ -254,7 +263,7 @@ export default function LiveHost({ contest }) {
                             const faded = s.phase === 'reveal' && s.answer !== k;
                             return (
                                 <div key={k} className={`lvh-tile c${k} ${isOk ? 'ok' : ''} ${faded ? 'faded' : ''}`}>
-                                    <i>{SHAPES[k]}</i><span dir={dirOf(c)}>{c}</span>
+                                    <i>{SHAPES[k]}</i><span dir={dirOf(c)}>{mt(c)}</span>
                                     {s.phase === 'reveal' && (
                                         <div className="lvh-bar"><b>👤 {fa(s.dist[k])}</b><span><em style={{ width: `${(s.dist[k] / maxDist) * 100}%` }} /></span></div>
                                     )}
@@ -264,7 +273,9 @@ export default function LiveHost({ contest }) {
                         })}
                     </div>
                     {s.phase === 'question' && <div className="lvh-progress"><i style={{ width: `${s.online ? Math.min(100, (s.answered / s.online) * 100) : 0}%` }} /></div>}
-                    {s.phase === 'reveal' && (
+                    {s.phase === 'reveal' && s.why && <div className="lvh-why"><b>💡 چرا؟</b> {mt(s.why)}</div>}
+                    {s.phase === 'reveal' && contest.calm && <div className="lvh-board"><h3>🤝 سهمِ تیم‌ها</h3><Teams rows={s.teams} big /></div>}
+                    {s.phase === 'reveal' && !contest.calm && (
                         <div className="lvh-board">
                             <h3>📊 جدولِ امتیاز</h3>
                             {(s.top || []).map((r, i) => (

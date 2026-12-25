@@ -1,5 +1,6 @@
 import { usePage, router } from '@inertiajs/react';
 import ThemedDash from '@/Layouts/ThemedDash';
+import mt from '@/lib/mathText';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const card = { background: 'rgba(255,255,255,.07)', border: '1px solid rgba(255,255,255,.12)', borderRadius: 18, padding: 16, color: '#fff' };
@@ -31,7 +32,7 @@ export default function ExamReview() {
                                     ? <span style={{ fontSize: 12, fontWeight: 700, color: '#ffd27a' }}>✍️ تشریحی{q.desc_score != null ? ` — نمره: ${fa(q.desc_score)}` : ' — در انتظار تصحیح معلم'}</span>
                                     : <span style={{ fontSize: 12, fontWeight: 800, color: ok ? '#7be05a' : '#ff8f9a' }}>{ok ? '✅ درست' : '❌ نادرست'}</span>}
                             </div>
-                            <div style={{ fontWeight: 700, lineHeight: 1.9 }}>{q.prompt}</div>
+                            <div style={{ fontWeight: 700, lineHeight: 1.9 }}>{mt(q.prompt)}</div>
 
                             {q.type === 'desc' ? (
                                 <div style={{ marginTop: 8, background: 'rgba(255,255,255,.06)', borderRadius: 10, padding: 10, fontSize: 13.5 }}>
@@ -56,7 +57,7 @@ export default function ExamReview() {
                                 </div>
                             )}
 
-                            {q.explanation && <div style={{ marginTop: 8, fontSize: 12.5, opacity: .85, background: 'rgba(255,255,255,.05)', borderRadius: 10, padding: '8px 12px' }}>💡 {q.explanation}</div>}
+                            {q.explanation && <div style={{ marginTop: 8, fontSize: 12.5, opacity: .85, background: 'rgba(255,255,255,.05)', borderRadius: 10, padding: '8px 12px' }}>💡 {mt(q.explanation)}</div>}
                         </div>
                     );
                 })}

@@ -118,9 +118,22 @@ class GameController extends Controller
         // قاعده‌ی امتیازِ مدرسه (ضریب یا خاموش)
         $earned = \App\Support\XpRules::apply($user, 'class_game', $earned);
 
+        // مرورِ جواب‌ها پس از پایان. تا جایزه‌ای ثبت نشده جوابِ درست گفته نمی‌شود، وگرنه دورِ بعد حفظی امتیاز می‌داد
+        $review = fn (bool $reveal) => ['review' => $questions->map(function ($q, $i) use ($data, $reveal) {
+            $choices = collect($q['choices'] ?? [])->values();
+            $picked = $data['answers'][$i] ?? null;
+            $right = $choices->search(fn ($c) => ! empty($c['correct']));
+            $ok = $right !== false && $picked !== null && (int) $picked === (int) $right;
+
+            return ['prompt' => $q['prompt'] ?? '', 'ok' => $ok, 'picked' => $picked !== null ? ($choices[$picked]['value'] ?? null) : null,
+                'answer' => $reveal && $right !== false ? ($choices[$right]['value'] ?? null) : null,
+                'why' => $reveal || $ok ? ($q['explanation'] ?? null) : null, 'hint' => ! $ok && ! $reveal ? ($q['hint'] ?? $q['hint1'] ?? null) : null];
+        })->values()->all()];
+        $payable = \App\Support\XpRules::apply($user, 'class_game', (int) $classActivity->points) > 0;
+
         // «👻 ثبت نشود»: نتیجه را می‌بیند، ولی امتیاز و جایزه ثبت نمی‌شود
         if (\App\Services\ShadowService::marked((int) $user->id, (int) $classActivity->teacher_id, 'game')) {
-            return $this->savedMessage($request, "آفرین! {$correct} از {$total} درست 🎉");
+            return $this->savedMessage($request, "آفرین! {$correct} از {$total} درست 🎉", $review(! $payable || $earned > 0));
         }
 
         // فقط بار اول XP می‌دهیم (idempotent با ActivityAward)
@@ -151,6 +164,7 @@ class GameController extends Controller
 
         return $this->savedMessage($request, $already
             ? "این بازی را قبلاً انجام داده‌ای؛ نتیجه‌ی این دور: {$correct} از {$total} ✅"
-            : "آفرین! {$correct} از {$total} درست — +{$earned} امتیاز 🎉");
+            : ($correct ? 'آفرین! ' : 'این بار نشد؛ دوباره امتحان کن 💪 ') . "{$correct} از {$total} درست" . ($earned > 0 ? " — +{$earned} امتیاز 🎉" : ''),
+            $review($already || $earned > 0 || ! $payable));
     }
 }

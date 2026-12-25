@@ -33,6 +33,55 @@ class LiveContestTest extends TestCase
         return [$teacher, $classroom, $student, LiveContest::firstOrFail()];
     }
 
+    /** «آرام»: سرعت و زنجیره بی‌اثر، بدونِ رتبه‌ی فردی، با سهمِ تیم و توضیحِ جواب. */
+    public function test_calm_contest_is_team_based_without_speed_or_ranks(): void
+    {
+        $qs = $this->questions();
+        $qs[0]['why'] = '۲ تا و ۳ تا روی هم ۵ تا می‌شود.';
+        $qs[] = ['prompt' => '۱ + ۱ = ?', 'choices' => ['۲', '۳'], 'answer' => 0];
+        [$teacher, $classroom, $student, $c] = $this->make(['style' => 'calm', 'questions' => $qs]);
+        $slow = $this->addStudent($teacher->school, $classroom);
+        $a = \App\Models\Theme::create(['key' => 'a', 'name' => 'ستاره‌ها', 'skin' => [], 'narrative' => []]);
+        $b = \App\Models\Theme::create(['key' => 'b', 'name' => 'ماهی‌ها', 'skin' => [], 'narrative' => []]);
+        $student->update(['theme_id' => $a->id]);
+        $slow->update(['theme_id' => $b->id]);
+        foreach ([$student, $slow] as $u) {
+            $this->actingAs($u)->get(route('live.play', $c))->assertOk();
+        }
+        $go = fn ($x) => $this->actingAs($teacher)->postJson(route('teacher.live.go', $c), ['action' => $x])->assertOk();
+        $go('start');
+        foreach ([[1, 1], [0, 1], [0, 1]] as $i => [$right, $wrong]) {
+            $this->travel(4)->seconds();
+            $this->actingAs($student)->postJson(route('live.answer', $c), ['q' => $i, 'choice' => $right])->assertOk();
+            $this->travel(9)->seconds();
+            $poll = $this->actingAs($slow)->getJson(route('live.poll', $c))->json();
+            $this->assertNull($poll['why'] ?? null, 'توضیح پیش از بسته‌شدنِ سؤال لو نرود');
+            $this->actingAs($slow)->postJson(route('live.answer', $c), ['q' => $i, 'choice' => $i === 0 ? $right : $wrong])->assertOk();
+            $go('reveal');
+            $poll = $this->actingAs($slow)->getJson(route('live.poll', $c))->assertJsonPath('golden', false)->json();
+            if ($i === 0) {
+                $this->assertSame('۲ تا و ۳ تا روی هم ۵ تا می‌شود.', $poll['why']);
+                $this->assertSame([100, 100], LiveContestPlayer::pluck('score')->map(fn ($v) => (int) $v)->all(), 'سرعت امتیاز ندارد');
+            }
+            $this->assertNull($poll['me']['rank']);
+            $this->assertNull($poll['me']['above']);
+            $go('next');
+        }
+        $poll = $this->actingAs($slow)->getJson(route('live.poll', $c))->assertJsonPath('phase', 'end')->json();
+        $this->assertNull($poll['podium']);
+        $teams = collect($poll['teams'])->keyBy('name');
+        $this->assertSame(100, $teams['ستاره‌ها']['percent']);
+        $this->assertSame(33, $teams['ماهی‌ها']['percent']);
+        $this->assertTrue($teams['ماهی‌ها']['mine']);
+        // تخته هم نامِ بچه‌ها را رتبه‌بندی نمی‌کند
+        $this->actingAs($teacher)->getJson(route('teacher.live.state', $c))->assertJsonPath('top', null);
+        // امتیازِ کارنامه: شرکت + درست‌ها، بدونِ سکو
+        $this->assertSame(2 + 3 * 3, (int) XpEntry::where('student_id', $student->id)->where('source_type', 'live_contest')->sum('amount'));
+        $this->assertSame(0, (int) \App\Models\LiveContestResult::where('student_id', $student->id)->value('rank'));
+        $this->actingAs($student)->get(route('live'))->assertOk();
+        $this->actingAs($teacher)->getJson(route('teacher.live.results', $c))->assertOk();
+    }
+
     public function test_full_manual_round_with_scoring_and_xp(): void
     {
         [$teacher, $classroom, $student, $c] = $this->make();

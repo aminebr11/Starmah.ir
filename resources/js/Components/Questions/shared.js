@@ -4,7 +4,7 @@ export const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷
 export const TYPE_FA = { mc: 'چهارگزینه‌ای', tf: 'درست/نادرست', blank: 'جای خالی', desc: 'تشریحی', short: 'پاسخِ کوتاه' };
 export const DIFF_FA = { easy: 'آسان', medium: 'متوسط', hard: 'دشوار', mixed: 'ترکیبی' };
 export const BLOOM_FA = { remember: 'یادآوری', understand: 'درک', apply: 'کاربرد', analyze: 'تحلیل', mixed: 'ترکیبی' };
-export const SOURCE_FA = { ai: 'هوش مصنوعی', manual: 'دستی', bank: 'بانک', worksheet: 'کاربرگ', sample: 'نمونه', imported: 'واردشده' };
+export const SOURCE_FA = { ai: 'هوش مصنوعی', manual: 'دستی', bank: 'بانک', worksheet: 'کاربرگ', sample: 'نمونه', imported: 'واردشده', starter: 'بسته‌ی آغازین' };
 export const DIFF_COLOR = { easy: '#16a34a', medium: '#d97706', hard: '#dc2626' };
 
 /** خلاصه‌ی یک‌خطیِ زمینه‌ی درسی: «کلاس چهارم الف · ریاضی · فصل ۳ — ضرب و تقسیم · ضرب» */

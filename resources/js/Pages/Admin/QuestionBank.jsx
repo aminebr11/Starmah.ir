@@ -2,6 +2,7 @@ import { usePage, router, useForm } from '@inertiajs/react';
 import { useState, useEffect, useMemo, createContext, useContext } from 'react';
 import axios from 'axios';
 import DashLayout, { adminMenu, schoolMenu } from '@/Layouts/DashLayout';
+import mt from '@/lib/mathText';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const TYPE = { mc: 'چهارگزینه‌ای', tf: 'درست/نادرست', desc: 'تشریحی', blank: 'جای خالی' };
@@ -209,7 +210,7 @@ function AddTab({ isSuper, cur, aiOn, onDone }) {
                     <button type="button" onClick={runAi} disabled={aiBusy || !add.data.subject} className="btn btn-sm">{aiBusy ? '…' : '✨ تولید'}</button>
                 </div>
                 {aiMsg && <div style={{ marginTop: 8, fontSize: 12.5, color: aiMsg.ok ? '#166534' : '#b91c1c', fontWeight: 700 }}>{aiMsg.text}</div>}
-                {aiRes.length > 0 && <div style={{ marginTop: 8 }}>{aiRes.map((q, i) => <div key={i} style={{ fontSize: 13, padding: '3px 0' }}>• {q.prompt}</div>)}<button type="button" onClick={addAiToList} className="btn btn-sm" style={{ marginTop: 6 }}>➕ افزودن به فهرست</button></div>}
+                {aiRes.length > 0 && <div style={{ marginTop: 8 }}>{aiRes.map((q, i) => <div key={i} style={{ fontSize: 13, padding: '3px 0' }}>• {mt(q.prompt)}</div>)}<button type="button" onClick={addAiToList} className="btn btn-sm" style={{ marginTop: 6 }}>➕ افزودن به فهرست</button></div>}
             </div>
 
             <div style={{ marginTop: 12, opacity: catReady ? 1 : .55, pointerEvents: catReady ? 'auto' : 'none' }}>
@@ -335,7 +336,7 @@ function BankRow({ q }) {
                             </span>
                         )}
                     </div>
-                    <b style={{ fontSize: 14 }}>{q.prompt}</b>
+                    <b style={{ fontSize: 14 }}>{mt(q.prompt)}</b>
                     {q.media && <div style={{ marginTop: 6 }}><img src={q.media} alt="" style={{ maxWidth: '100%', maxHeight: 180, borderRadius: 8, border: '1px solid var(--line)' }} /></div>}
                     {(q.choices || []).length > 0 && <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 3 }}>{(q.choices || []).map((c) => (c.correct ? '✅ ' : '▫️ ') + c.value).join('   ')}</div>}
                 </>

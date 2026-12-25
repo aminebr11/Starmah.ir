@@ -4,6 +4,7 @@ import DashLayout, { teacherMenu } from '@/Layouts/DashLayout';
 import { useSort, SortTh, SortBar, firstName, lastName } from '@/lib/useSort';
 import { useRestart, RestartBar } from '@/Components/RestartTools';
 import { enDigits } from '@/lib/digits';
+import mt from '@/lib/mathText';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const mins = (s) => s >= 60 ? `${fa(Math.floor(s / 60))}د` : `${fa(s)}ث`;
@@ -67,7 +68,7 @@ export default function SmartExamReport() {
                         {hard.length === 0 && <p className="smart-muted">سؤال بسیار دشواری دیده نمی‌شود.</p>}
                         {hard.map((h, i) => (
                             <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '7px 0', borderBottom: '1px solid var(--sm-line)' }}>
-                                <span style={{ fontSize: 13 }}>{h.prompt}</span><b style={{ color: '#e8505b', flex: 'none' }}>{fa(h.pct)}٪</b>
+                                <span style={{ fontSize: 13 }}>{mt(h.prompt)}</span><b style={{ color: '#e8505b', flex: 'none' }}>{fa(h.pct)}٪</b>
                             </div>
                         ))}
                         {weakTopics.length > 0 && <div style={{ marginTop: 10 }}><b style={{ fontSize: 13 }}>مباحث ضعیف: </b>{weakTopics.map((w, i) => <span key={i} className="smart-tag sample" style={{ marginInlineEnd: 4 }}>{w.topic} ({fa(w.pct)}٪)</span>)}</div>}
@@ -200,7 +201,7 @@ function Sheet({ a }) {
             </div>
             {a.items.map((q) => (
                 <div key={q.id} style={{ marginTop: 10, paddingTop: 10, borderTop: '1px dashed var(--sm-line, #eee)' }}>
-                    <div style={{ fontWeight: 700, fontSize: 13.5, lineHeight: 1.9 }}>{fa(q.i + 1)}. {q.prompt}</div>
+                    <div style={{ fontWeight: 700, fontSize: 13.5, lineHeight: 1.9 }}>{fa(q.i + 1)}. {mt(q.prompt)}</div>
                     <div style={{ background: '#f6f4fd', color: '#2b2440', borderRadius: 10, padding: '8px 12px', marginTop: 6, fontSize: 14, lineHeight: 2, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{q.text || <span style={{ opacity: .6 }}>جوابی ننوشته است.</span>}</div>
                     {q.model && <div className="smart-muted" style={{ marginTop: 4 }}>پاسخِ نمونه: {q.model}</div>}
                     <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
@@ -224,7 +225,7 @@ function SmartQStat({ p }) {
     return (
         <div style={{ border: '1px solid var(--sm-line, #eee)', borderRadius: 10, padding: 10 }}>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                <span style={{ fontSize: 13, flex: 1 }}>{fa(p.i + 1)}. {p.prompt}</span>
+                <span style={{ fontSize: 13, flex: 1 }}>{fa(p.i + 1)}. {mt(p.prompt)}</span>
                 {p.type === 'desc'
                     ? <span className="smart-tag sample" style={{ fontSize: 11 }}>تشریحی</span>
                     : <>

@@ -8,42 +8,75 @@ use App\Support\Curriculum;
 use Illuminate\Database\Seeder;
 
 /**
- * فصل‌های آغازینِ چند کتاب — سراسری و قابلِ ویرایش در «ادمین کل → دروس و کتاب‌ها».
+ * فصل‌های «پیشنهادیِ» کتاب‌های دبستان — سراسری و قابلِ ویرایش در «ادمین کل → دروس و کتاب‌ها».
  *
- * فقط کتاب‌هایی اینجا آمده‌اند که فهرستِ فصل‌هایشان سال‌هاست ثابت مانده؛
- * بقیه را ادمین کل با «چسباندنِ فهرستِ فصل‌ها» در همان صفحه در چند ثانیه
- * اضافه می‌کند. اجرای دوباره چیزی را تکراری نمی‌سازد.
+ * فهرست در database/data/chapters.txt است. به کتابی که از قبل فصل دارد دست
+ * نمی‌زند؛ تنها استثنا فهرستِ قدیمیِ خودمان برای ریاضیِ چهارم و پنجم است و آن
+ * هم فقط اگر کسی ویرایشش نکرده باشد: ردیف‌ها می‌مانند و عنوان و شماره‌شان
+ * درست می‌شود تا سؤال‌هایی که به فصل وصل‌اند جابه‌جا نشوند.
  */
 class CurriculumChapterSeeder extends Seeder
 {
-    public const DATA = [
-        'چهارم' => ['ریاضی' => [
-            'عدد و الگوهای عددی', 'کسر', 'ضرب و تقسیم', 'اندازه‌گیری',
-            'عددهای مخلوط و کسرهای اعشاری', 'محیط و مساحت', 'آمار و احتمال',
-        ]],
-        'پنجم' => ['ریاضی' => [
-            'عدد و الگوهای عددی', 'کسر', 'عدد اعشاری', 'تقارن و مختصات',
-            'اندازه‌گیری', 'تناسب و درصد', 'آمار و احتمال',
-        ]],
-        'ششم' => ['ریاضی' => [
-            'عدد و الگوهای عددی', 'کسر', 'اعداد اعشاری', 'تقارن و مختصات',
-            'اندازه‌گیری', 'تناسب و درصد', 'تقریب',
-        ]],
+    /** فهرستِ قدیمی به ترتیبِ شماره → شماره‌ی همان مبحث در فهرستِ تازه. */
+    private const OLD = [
+        'چهارم' => ['عدد و الگوهای عددی' => 1, 'کسر' => 2, 'ضرب و تقسیم' => 3, 'اندازه‌گیری' => 4,
+            'عددهای مخلوط و کسرهای اعشاری' => 5, 'محیط و مساحت' => 6, 'آمار و احتمال' => 7],
+        'پنجم' => ['عدد و الگوهای عددی' => 1, 'کسر' => 2, 'عدد اعشاری' => 5, 'تقارن و مختصات' => 4,
+            'اندازه‌گیری' => 6, 'تناسب و درصد' => 3, 'آمار و احتمال' => 7],
     ];
+
+    /** @return array<string,array<string,array<int,array{title:string,lessons:array<int,string>}>>> پایه → درس → فصل‌ها */
+    public static function data(): array
+    {
+        $out = [];
+        $grade = $subject = null;
+        foreach (file(database_path('data/chapters.txt'), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+            $line = trim($line);
+            if ($line === '' || $line[0] === '#') {
+                continue;
+            }
+            if (str_starts_with($line, '==')) {
+                [$grade, $subject] = array_map('trim', explode('|', trim($line, '= ')));
+
+                continue;
+            }
+            $parts = array_map('trim', explode('؛', $line));
+            $out[$grade][$subject][] = ['title' => array_shift($parts), 'lessons' => $parts];
+        }
+
+        return $out;
+    }
 
     public function run(): void
     {
-        foreach (self::DATA as $grade => $subjects) {
+        foreach (self::data() as $grade => $subjects) {
             $level = Curriculum::levelOf($grade);
-            foreach ($subjects as $subject => $titles) {
-                $book = CurriculumBook::where('level', $level)->where('grade', $grade)->where('name', $subject)->first();
-                foreach ($titles as $i => $title) {
-                    CurriculumChapter::firstOrCreate(
-                        ['school_id' => null, 'grade' => $grade, 'subject' => $subject, 'number' => $i + 1],
-                        ['title' => $title, 'level' => $level, 'curriculum_book_id' => $book?->id]
-                    );
+            foreach ($subjects as $subject => $chapters) {
+                $rows = CurriculumChapter::whereNull('school_id')->where('grade', $grade)->where('subject', $subject)->orderBy('number')->get();
+                if ($rows->isNotEmpty()) {
+                    $this->fixOld($rows, $subject === 'ریاضی' ? (self::OLD[$grade] ?? []) : [], $chapters);
+
+                    continue;
+                }
+                $book = CurriculumBook::where('level', $level)->where('grade', $grade)->where('name', $subject)->value('id');
+                foreach ($chapters as $i => $c) {
+                    CurriculumChapter::create(['school_id' => null, 'grade' => $grade, 'subject' => $subject, 'number' => $i + 1,
+                        'title' => $c['title'], 'lessons' => $c['lessons'] ?: null, 'level' => $level, 'curriculum_book_id' => $book]);
                 }
             }
+        }
+    }
+
+    private function fixOld($rows, array $old, array $chapters): void
+    {
+        $untouched = $old && $rows->pluck('title')->all() === array_keys($old)
+            && $rows->every(fn ($r) => empty($r->lessons) && $r->is_active !== false);
+        if (! $untouched) {
+            return;
+        }
+        foreach ($rows as $r) {
+            $n = $old[$r->title];
+            $r->update(['number' => $n, 'title' => $chapters[$n - 1]['title'], 'lessons' => $chapters[$n - 1]['lessons'] ?: null]);
         }
     }
 }

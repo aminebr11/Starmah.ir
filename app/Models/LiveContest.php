@@ -17,11 +17,12 @@ use Illuminate\Support\Facades\DB;
  */
 class LiveContest extends Model
 {
-    protected $fillable = ['school_id', 'teacher_id', 'classroom_id', 'title', 'code', 'mode', 'starts_at', 'phase', 'current', 'phase_at', 'seconds', 'questions', 'rewarded', 'music_track_id', 'ends_at', 'duration_min', 'started_at', 'round'];
+    protected $fillable = ['school_id', 'teacher_id', 'classroom_id', 'title', 'code', 'mode', 'starts_at', 'phase', 'current', 'phase_at', 'seconds', 'questions', 'rewarded', 'music_track_id', 'ends_at', 'duration_min', 'started_at', 'round', 'style'];
 
     protected $casts = ['questions' => 'array', 'starts_at' => 'datetime', 'ends_at' => 'datetime', 'started_at' => 'datetime', 'duration_min' => 'integer', 'round' => 'integer', 'rewarded' => 'boolean', 'current' => 'integer', 'phase_at' => 'integer', 'seconds' => 'integer'];
 
     public const REVEAL_MS = 7000;   // نمایشِ جواب در حالتِ خودکار
+    public const REVEAL_CALM_MS = 15000; // «آرام»: وقت برای خواندنِ توضیحِ جواب
     public const GRACE_MS = 1500;    // تأخیرِ شبکه‌ی گوشیِ بچه‌ها
     public const LEAD_MS = 3500;     // «۳، ۲، ۱» پیش از هر سؤال: بچه‌ها سؤال را می‌خوانند، بعد گزینه‌ها باز می‌شوند
     public const HOST_IDLE_S = 12;   // اگر تخته‌ی معلم این‌قدر باز نبود، مسابقه خودش جلو می‌رود
@@ -55,10 +56,45 @@ class LiveContest extends Model
         return $this->phase === 'question' && $this->phase_at ? max(0, $this->phase_at - self::nowMs()) : 0;
     }
 
+    /** «آرام»: تیمی، بدونِ امتیازِ سرعت و زنجیره و رتبه‌ی فردی، با توضیحِ جواب. */
+    public function calm(): bool
+    {
+        return $this->getAttribute('style') === 'calm';
+    }
+
+    public static function calmReady(): bool
+    {
+        return DbSchema::hasColumn('live_contests', 'style');
+    }
+
+    /**
+     * سهمِ هر تیم در حالتِ آرام: میانگینِ درصدِ درستِ اعضا تا همین سؤال؛
+     * تیمِ کم‌نفر و پرنفر برابر سنجیده می‌شوند. بازیکنِ سایه حساب نمی‌شود.
+     */
+    public function teams(?int $forStudent = null): array
+    {
+        $players = $this->players()->with('student:id,theme_id', 'student.theme:id,name,emoji')->get();
+        if (\App\Services\ShadowService::ready('live_contest_players')) {
+            $players = $players->reject(fn ($p) => $p->shadow && (int) $p->student_id !== (int) $forStudent);
+        }
+        // سؤالِ جاری تا نمایشِ جواب شمرده نمی‌شود
+        $asked = max(0, $this->phase === 'question' ? $this->current : $this->current + 1);
+        $late = $this->phase === 'question' ? $this->answers()->where('q_index', $this->current)->where('correct', true)->pluck('student_id')->flip() : collect();
+
+        return $players->groupBy(fn ($p) => (int) $p->student?->theme_id)->map(function ($g, $id) use ($asked, $late, $forStudent) {
+            $t = $g->first()->student?->theme;
+            $right = $g->sum(fn ($p) => $p->correct - ($late->has($p->student_id) ? 1 : 0));
+
+            return ['id' => (int) $id, 'name' => $t?->name ?? 'گروهِ کلاس', 'emoji' => $t?->emoji ?? '🌟', 'members' => $g->count(),
+                'percent' => $asked ? (int) round(100 * $right / ($asked * $g->count())) : 0,
+                'mine' => $forStudent !== null && $g->contains(fn ($p) => (int) $p->student_id === (int) $forStudent)];
+        })->sortBy('name')->values()->all();
+    }
+
     /** سؤالِ طلایی: آخرین سؤال (از سه سؤال به بالا) امتیازِ دوبرابر دارد. */
     public function golden(int $q): bool
     {
-        return $this->total() >= 3 && $q === $this->total() - 1;
+        return ! $this->calm() && $this->total() >= 3 && $q === $this->total() - 1;
     }
 
     /** تخته‌ی معلم همین الان باز است؟ (هر بار که تخته وضعیت می‌گیرد، علامت می‌خورد) */
@@ -190,7 +226,7 @@ class LiveContest extends Model
                 if (! $this->moveTo('reveal')) return;
                 continue;
             }
-            if ($this->phase === 'reveal' && $this->elapsed() >= self::REVEAL_MS && $this->selfDriving()) {
+            if ($this->phase === 'reveal' && $this->elapsed() >= ($this->calm() ? self::REVEAL_CALM_MS : self::REVEAL_MS) && $this->selfDriving()) {
                 if (! $this->next()) return;
                 continue;
             }
@@ -210,6 +246,9 @@ class LiveContest extends Model
     /** امتیازِ یک پاسخِ درست: ۵۰۰ پایه + تا ۵۰۰ برای سرعت + جایزه‌ی زنجیره. */
     public function points(int $ms, int $streakBefore): int
     {
+        if ($this->calm()) {
+            return 100;
+        }
         $t = max(1, $this->seconds * 1000);
         $base = 500 + (int) round(500 * (1 - min($ms, $t) / $t)) + min(300, 100 * $streakBefore);
 
@@ -297,7 +336,7 @@ class LiveContest extends Model
             'answered' => $rows->count(), 'correct' => $correct,
             'accuracy' => $this->total() ? (int) round(100 * $correct / $this->total()) : 0,
             'avg_s' => $rows->where('correct', true)->count() ? round($rows->where('correct', true)->avg('ms') / 1000, 1) : null,
-            'best_streak' => $best, 'xp' => \App\Support\XpRules::forSchool($this->school_id, 'live_contest', self::xpFor($correct, $rank)),
+            'best_streak' => $best, 'xp' => \App\Support\XpRules::forSchool($this->school_id, 'live_contest', $this->xp($correct, $rank)),
         ];
     }
 
@@ -314,7 +353,7 @@ class LiveContest extends Model
                 $sum = $this->summaryFor($r['id'], $r['rank']);
                 LiveContestResult::updateOrCreate(
                     ['live_contest_id' => $this->id, 'round' => (int) ($this->round ?: 1), 'student_id' => $r['id']],
-                    ['rank' => $r['rank'], 'players' => $players, 'score' => $r['score'], 'correct' => $r['correct'], 'answered' => $sum['answered'],
+                    ['rank' => $this->calm() ? 0 : $r['rank'], 'players' => $players, 'score' => $r['score'], 'correct' => $r['correct'], 'answered' => $sum['answered'],
                         'total' => $this->total(), 'accuracy' => $sum['accuracy'], 'best_streak' => $sum['best_streak'],
                         'avg_ms' => $sum['avg_s'] !== null ? (int) round($sum['avg_s'] * 1000) : null, 'xp' => $this->rewarded_now ? $sum['xp'] : 0,
                         'finished_at' => now()],
@@ -325,6 +364,12 @@ class LiveContest extends Model
 
     /** آیا XPِ همین پایان داده شد؟ (دورهای بعدی XPِ دوباره نمی‌دهند) */
     public bool $rewarded_now = false;
+
+    /** امتیازِ کارنامه‌ی همین مسابقه؛ «آرام» سکو ندارد. */
+    public function xp(int $correct, int $rank): int
+    {
+        return self::xpFor($correct, $this->calm() ? 0 : $rank);
+    }
 
     /** امتیازِ کارنامه (XP): شرکت ۲، هر پاسخِ درست ۳، سکو ۱۵/۱۰/۵. */
     public static function xpFor(int $correct, int $rank): int
@@ -365,7 +410,7 @@ class LiveContest extends Model
                 LiveContestResult::where('live_contest_id', $this->id)->where('round', $round)->where('student_id', $studentId)->delete();
                 $rest = LiveContestResult::where('live_contest_id', $this->id)->where('round', $round)->orderBy('rank')->get();
                 foreach ($rest->values() as $i => $r) {
-                    $r->forceFill(['rank' => $i + 1, 'players' => $rest->count()])->save();
+                    $r->forceFill(['rank' => $this->calm() ? 0 : $i + 1, 'players' => $rest->count()])->save();
                 }
             }
 
@@ -389,21 +434,21 @@ class LiveContest extends Model
                 $xp = (int) array_sum(array_column($rows, 'amount'));
             } elseif (! $has && $this->rewarded && (int) ($this->round ?: 1) === 1 && ($student = User::find($p->student_id))) {
                 // از اول ثبت نشده بود: امتیازِ همین نتیجه حالا داده می‌شود
-                $xp = \App\Support\XpRules::apply($student, 'live_contest', self::xpFor($me['correct'], $me['rank']));
+                $xp = \App\Support\XpRules::apply($student, 'live_contest', $this->xp($me['correct'], $me['rank']));
                 if ($xp > 0) {
-                    app(GamificationService::class)->award($student, $xp, '🏆 مسابقه‌ی زنده: ' . $this->title . ' (رتبه‌ی ' . $me['rank'] . ')', User::find($this->teacher_id), 'live_contest', $this->id);
+                    app(GamificationService::class)->award($student, $xp, '🏆 مسابقه‌ی زنده: ' . $this->title . ($this->calm() ? '' : ' (رتبه‌ی ' . $me['rank'] . ')'), User::find($this->teacher_id), 'live_contest', $this->id);
                 }
             }
             if (LiveContestResult::ready()) {
                 $round = (int) ($this->round ?: 1);
                 $sum = $this->summaryFor((int) $p->student_id, $me['rank']);
                 LiveContestResult::updateOrCreate(['live_contest_id' => $this->id, 'round' => $round, 'student_id' => $p->student_id],
-                    ['rank' => $me['rank'], 'players' => $ranking->count(), 'score' => $me['score'], 'correct' => $me['correct'], 'answered' => $sum['answered'],
+                    ['rank' => $this->calm() ? 0 : $me['rank'], 'players' => $ranking->count(), 'score' => $me['score'], 'correct' => $me['correct'], 'answered' => $sum['answered'],
                         'total' => $this->total(), 'accuracy' => $sum['accuracy'], 'best_streak' => $sum['best_streak'],
                         'avg_ms' => $sum['avg_s'] !== null ? (int) round($sum['avg_s'] * 1000) : null, 'xp' => $xp, 'finished_at' => now()]);
                 foreach ($ranking as $r) {
                     LiveContestResult::where('live_contest_id', $this->id)->where('round', $round)->where('student_id', $r['id'])
-                        ->update(['rank' => $r['rank'], 'players' => $ranking->count()]);
+                        ->update(['rank' => $this->calm() ? 0 : $r['rank'], 'players' => $ranking->count()]);
                 }
             }
 
@@ -434,15 +479,15 @@ class LiveContest extends Model
             foreach ($this->ranking() as $r) {
                 $student = User::find($r['id']);
                 // قاعده‌ی امتیازِ مدرسه (ضریب یا خاموش)
-                $xp = \App\Support\XpRules::apply($student, 'live_contest', self::xpFor($r['correct'], $r['rank']));
+                $xp = \App\Support\XpRules::apply($student, 'live_contest', $this->xp($r['correct'], $r['rank']));
                 if ($student && $xp > 0) {
-                    $game->award($student, $xp, '🏆 مسابقه‌ی زنده: ' . $this->title . ' (رتبه‌ی ' . $r['rank'] . ')', $teacher, 'live_contest', $this->id);
+                    $game->award($student, $xp, '🏆 مسابقه‌ی زنده: ' . $this->title . ($this->calm() ? '' : ' (رتبه‌ی ' . $r['rank'] . ')'), $teacher, 'live_contest', $this->id);
                 }
             }
         }, null, true);
     }
 
-    /** سؤال‌ها را به شکلِ یکسان درمی‌آورد: {prompt, choices[str], answer:int}. */
+    /** سؤال‌ها را به شکلِ یکسان درمی‌آورد: {prompt, choices[str], answer:int, why?}. */
     public static function normalize(array $qs): array
     {
         return collect($qs)->map(function ($q) {
@@ -454,11 +499,13 @@ class LiveContest extends Model
             $keep = $choices->keys()->filter(fn ($k) => $choices[$k] !== '')->values();
             $answer = $answer === false ? -1 : $keep->search($answer);
 
+            $why = mb_substr(trim((string) ($q['why'] ?? $q['explanation'] ?? '')), 0, 600);
+
             return [
                 'prompt' => trim((string) ($q['prompt'] ?? '')),
                 'choices' => $keep->map(fn ($k) => mb_substr($choices[$k], 0, 120))->take(4)->values()->all(),
                 'answer' => $answer === false || $answer > 3 ? -1 : (int) $answer,
-            ];
+            ] + ($why !== '' ? ['why' => $why] : []);
         })->filter(fn ($q) => $q['prompt'] !== '' && count($q['choices']) >= 2 && $q['answer'] >= 0)->values()->all();
     }
 

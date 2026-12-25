@@ -5,6 +5,7 @@ import BankPicker from '@/Components/Questions/BankPicker';
 import AiQuestionPanel from '@/Components/Questions/AiQuestionPanel';
 import { Modal } from '@/online/parts';
 import { useLeft } from '@/online/exam';
+import mt from '@/lib/mathText';
 
 /**
  * «📝 آزمونِ کلاسی» — بخشِ معلم (جدا بارگذاری می‌شود تا صفحه‌ی بچه‌ها سنگین نشود):
@@ -211,7 +212,7 @@ export function ExamBuilder({ R, onClose, onStarted }) {
                             {!open.questions && <li className="oc-empty">در حالِ بارگذاری…</li>}
                             {open.questions?.map((q, i) => (
                                 <li key={i}>
-                                    <span><em>{TYPE[q.type] || q.type}</em>{q.prompt}</span>
+                                    <span><em>{TYPE[q.type] || q.type}</em>{mt(q.prompt)}</span>
                                     <button type="button" disabled={have.has(keyOf(q))} onClick={() => add([q], kind)}>{have.has(keyOf(q)) ? '✓' : '➕'}</button>
                                 </li>
                             ))}
@@ -254,7 +255,7 @@ export function ExamBuilder({ R, onClose, onStarted }) {
                                     {mist.rows?.map((q) => (
                                         <li key={q.key}>
                                             <span>
-                                                <em className="bad">❌ {fa(q.wrong)} نفر</em><em>{TYPE[q.type] || q.type}</em>{q.prompt}
+                                                <em className="bad">❌ {fa(q.wrong)} نفر</em><em>{TYPE[q.type] || q.type}</em>{mt(q.prompt)}
                                                 <small>{q.who?.slice(0, 6).join('، ')}{q.who?.length > 6 ? ` و ${fa(q.who.length - 6)} نفرِ دیگر` : ''} · {q.from?.map((f) => `${KIND[f.kind] || ''} ${f.title}`).slice(0, 2).join('، ')}{q.last ? ` · ${q.last}` : ''}</small>
                                             </span>
                                             <button type="button" disabled={have.has(keyOf(q))} onClick={() => add([q], 'manual')}>{have.has(keyOf(q)) ? '✓' : '➕'}</button>
@@ -338,7 +339,7 @@ export function ExamBuilder({ R, onClose, onStarted }) {
                             {basket.map((q, i) => (
                                 <li key={q.uid ?? keyOf(q) + i}>
                                     <span className="n">{fa(i + 1)}</span>
-                                    <span className="t"><em>{TYPE[q.type]}</em>{q.prompt}
+                                    <span className="t"><em>{TYPE[q.type]}</em>{mt(q.prompt)}
                                         {(q.type === 'mc' || q.type === 'tf') && <small>✅ {q.choices.find((c) => c.correct)?.value || '—'}</small>}
                                         {q.type === 'blank' && <small>✅ {q.answer || '—'}</small>}
                                     </span>
@@ -413,7 +414,7 @@ export function ExamMonitor({ ex, skew, canControl, smartlab, onControl, onNew, 
                         <div className="oc-exm-kpi"><span>👥 شرکت‌کننده<b>{fa(s.count)}</b></span><span>📈 میانگین<b>{fa(s.avg)}٪</b></span></div>
                         {s.wait > 0 && <div className="oc-empty">⏳ تصحیحِ {fa(s.wait)} نفر در جریان است…</div>}
                         {s.top?.length > 0 && <ol className="oc-ex-top">{s.top.map((t, i) => <li key={i}><span>{['🥇', '🥈', '🥉'][i]}</span>{t.name}<b>{fa(t.score)}/{fa(t.max)}</b></li>)}</ol>}
-                        {s.hardest && <div className="oc-exm-hard">😓 سخت‌ترین سؤال ({fa(s.hardest.pct)}٪ درست): {s.hardest.prompt}</div>}
+                        {s.hardest && <div className="oc-exm-hard">😓 سخت‌ترین سؤال ({fa(s.hardest.pct)}٪ درست): {mt(s.hardest.prompt)}</div>}
                         {s.shadow?.length > 0 && <div className="oc-exm-hard">👻 ثبت نشد (در رتبه‌بندی و میانگین نیست): {s.shadow.map((t) => `${t.name} (${fa(t.score)}/${fa(t.max)})`).join('، ')}</div>}
                         {smartlab && s.report && <a className="oc-btn" href={s.report} target="_blank" rel="noreferrer">📊 گزارشِ کاملِ آزمون</a>}
                     </div>
@@ -453,7 +454,7 @@ export function ExamMonitor({ ex, skew, canControl, smartlab, onControl, onNew, 
             )}
             {q && (
                 <div className="oc-exm-q">
-                    <div className="oc-poll-q">{q.prompt}</div>
+                    <div className="oc-poll-q">{mt(q.prompt)}</div>
                     {q.media && <img src={q.media} alt="" />}
                     {q.choices?.length > 0 ? q.choices.map((c, i) => {
                         const n = q.counts?.[c] || 0; const pct = totalAns ? Math.round((100 * n) / totalAns) : 0;

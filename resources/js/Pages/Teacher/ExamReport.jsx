@@ -2,6 +2,7 @@ import { usePage, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import DashLayout, { teacherMenu } from '@/Layouts/DashLayout';
 import { useSort, SortTh, SortBar, firstName, lastName } from '@/lib/useSort';
+import mt from '@/lib/mathText';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const pctColor = (p) => p === null ? 'var(--muted)' : p >= 75 ? '#16a34a' : p >= 50 ? '#d97706' : '#dc2626';
@@ -141,7 +142,7 @@ function DescGrader({ exam, r }) {
                 <div style={{ marginTop: 10 }}>
                     {r.descAnswers.map((d) => (
                         <div key={d.i} style={{ background: 'var(--cream)', borderRadius: 10, padding: 12, marginBottom: 8 }}>
-                            <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 4 }}>❓ {d.prompt}</div>
+                            <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 4 }}>❓ {mt(d.prompt)}</div>
                             <div style={{ background: '#fff', border: '1px solid var(--line)', borderRadius: 8, padding: '8px 10px', fontSize: 14, minHeight: 40, whiteSpace: 'pre-wrap' }}>{d.answer || <span style={{ color: 'var(--muted)' }}>— بدون پاسخ —</span>}</div>
                             <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
                                 {SCORE_OPTS.map(([v, t]) => (
@@ -168,7 +169,7 @@ function QStat({ q }) {
         <div style={{ border: '1px solid var(--line)', borderRadius: 12, padding: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <span style={{ fontWeight: 800, color: 'var(--muted)' }}>سؤال {fa(q.i + 1)}</span>
-                <span style={{ fontWeight: 700, fontSize: 13.5, flex: 1, minWidth: 160 }}>{q.prompt}</span>
+                <span style={{ fontWeight: 700, fontSize: 13.5, flex: 1, minWidth: 160 }}>{mt(q.prompt)}</span>
                 {q.type === 'desc'
                     ? <span className="tag" style={{ background: '#fef3c7', color: '#b45309' }}>تشریحی</span>
                     : <>

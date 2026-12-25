@@ -335,6 +335,7 @@ export const teacherMenu = [
     { key: 'online', label: 'کلاسِ آنلاین', icon: '🎥', href: '/teacher/online', flag: 'online' },
     { key: 'live', label: 'مسابقه‌ی زنده', icon: '🏆', href: '/teacher/live' },
     { key: 'studio', label: 'استودیوی بازی', icon: '🎮', href: '/teacher/studio' },
+    { key: 'lab', label: 'آزمایشگاه (برای تخته)', icon: '🔬', href: '/lab' },
     { key: 'online-sup', label: 'نظارتِ کلاس‌ها', icon: '🛡️', href: '/teacher/supervise', flag: 'onlineSup' },
 
     { divider: 'امتیاز و رفتار' },

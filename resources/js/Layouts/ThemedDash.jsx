@@ -52,6 +52,7 @@ export default function ThemedDash({ title, active = '', children, actions = nul
         { key: 'practice', label: 'مأموریت‌های من', icon: '🎯', href: '/missions' },
         { key: 'review', label: 'مرورِ اشتباه‌های من', icon: '🔁', href: '/review' },
         { key: 'gameworld', label: 'دنیای بازی‌ها', icon: '🎮', href: '/game-world' },
+        { key: 'lab', label: 'آزمایشگاه', icon: '🔬', href: '/lab' },
         { key: 'live', label: 'مسابقه‌ی زنده', icon: '🏆', href: '/live' },
         ...(onlineClass ? [{ key: 'online', label: 'کلاسِ آنلاین', icon: '🎥', href: '/online' }] : []),
         ...(smartLab ? [{ key: 'smart', label: 'آزمونِ هوشمند', icon: '🧠', href: '/student/smart-exams' }] : []),

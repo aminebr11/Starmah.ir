@@ -4,6 +4,7 @@ import { useRestart, RestartBar } from '@/Components/RestartTools';
 import DashLayout, { teacherMenu } from '@/Layouts/DashLayout';
 import { useSort, SortTh, SortBar, firstName, lastName } from '@/lib/useSort';
 import '@/../css/game-report.css';
+import mt from '@/lib/mathText';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const mins = (s) => s >= 60 ? `${fa(Math.floor(s / 60))}د ${fa(s % 60)}ث` : `${fa(s)}ث`;
@@ -136,7 +137,7 @@ function HardQuestions({ game, list, errors }) {
                         <div className="hq-row">
                             {make && h.id && <input type="checkbox" checked={pick.includes(h.id)} onChange={() => toggle(h.id)} aria-label="انتخابِ سؤال" />}
                             <button type="button" className="hq-btn" onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i}>
-                                <span className="hq-p">{fa(h.index + 1)}. {h.prompt}</span>
+                                <span className="hq-p">{fa(h.index + 1)}. {mt(h.prompt)}</span>
                                 <b>{fa(h.wrong)} از {fa(h.answered)} غلط</b>
                                 <i>{open === i ? '▲' : '▼'}</i>
                             </button>

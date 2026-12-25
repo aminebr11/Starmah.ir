@@ -27,13 +27,13 @@ export default function LiveContests() {
 
     const Card = ({ c }) => (
         <Link href={route('live.play', c.id)} className={`k3-card lt-card lv-scard ${c.phase}`}>
-            <div className="lt-card-ic">{c.phase === 'end' ? (c.rank === 1 ? '🥇' : c.rank === 2 ? '🥈' : c.rank === 3 ? '🥉' : '🏁') : '🏆'}</div>
+            <div className="lt-card-ic">{c.phase === 'end' ? (c.rank === 1 ? '🥇' : c.rank === 2 ? '🥈' : c.rank === 3 ? '🥉' : '🏁') : c.calm ? '🌿' : '🏆'}</div>
             <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 900, fontSize: 16 }}>{c.title}</div>
                 <div style={{ fontSize: 12.5, opacity: .85 }}>{fa(c.questions)} سؤال · {c.when ? `🗓️ ${c.when}` : c.date}</div>
                 {c.ends && c.phase !== 'end' && <div className="lv-left" style={{ color: '#ffb3b3' }}>🏁 پایان: {c.ends}</div>}
                 {c.phase === 'lobby' && left(c) != null && <div className="lv-left">⏳ {left(c) > 0 ? <>شروع تا <b>{clock(left(c))}</b></> : 'الان شروع می‌شود؛ وارد شو!'}</div>}
-                {c.phase === 'end' && c.score != null && <div style={{ fontWeight: 800, marginTop: 3 }}>رتبه‌ی {fa(c.rank)} · {fa(c.score)} امتیاز · {fa(c.correct)} درست</div>}
+                {c.phase === 'end' && c.score != null && <div style={{ fontWeight: 800, marginTop: 3 }}>{c.calm ? `${fa(c.correct)} جوابِ درست از ${fa(c.questions)}` : <>رتبه‌ی {fa(c.rank)} · {fa(c.score)} امتیاز · {fa(c.correct)} درست</>}</div>}
             </div>
             <span className="lt-status" style={{ background: c.phase === 'end' ? 'rgba(255,255,255,.18)' : c.phase === 'lobby' ? '#ffd23f' : '#e8505b', color: c.phase === 'lobby' ? '#2b1d00' : '#fff' }}>
                 {c.phase === 'end' ? 'نتیجه' : c.phase === 'lobby' ? 'ورود ←' : '🔴 الان!'}
@@ -47,7 +47,7 @@ export default function LiveContests() {
                 <div className="lt-hero-ic">🏆</div>
                 <div>
                     <div style={{ fontWeight: 900, fontSize: 20 }}>مسابقه‌ی زنده</div>
-                    <div style={{ opacity: .92, fontSize: 13.5, lineHeight: 1.9 }}>سؤال روی تخته می‌آید؛ تو همین‌جا رنگ و شکلِ جوابِ درست را بزن. سریع‌تر = امتیازِ بیشتر ⚡ چند جوابِ درستِ پشتِ سرِ هم = 🔥 جایزه!</div>
+                    <div style={{ opacity: .92, fontSize: 13.5, lineHeight: 1.9 }}>سؤال روی تخته می‌آید؛ تو همین‌جا رنگ و شکلِ جوابِ درست را بزن. در مسابقه‌ی «آرام» 🌿 عجله لازم نیست و تیمی بازی می‌کنید.</div>
                 </div>
             </div>
             {contests.length === 0 && <div className="k3-card" style={{ marginTop: 14, textAlign: 'center' }}>فعلاً مسابقه‌ای نیست. وقتی معلم مسابقه بسازد، اینجا و در اعلان‌ها خبردار می‌شوی.</div>}
@@ -60,16 +60,16 @@ export default function LiveContests() {
                     <div className="lv-hist">
                         {history.map((h) => (
                             <div key={h.id} className="k3-card lv-hrow">
-                                <div className="lv-hmedal">{h.rank === 1 ? '🥇' : h.rank === 2 ? '🥈' : h.rank === 3 ? '🥉' : '🏅'}</div>
+                                <div className="lv-hmedal">{h.rank === 1 ? '🥇' : h.rank === 2 ? '🥈' : h.rank === 3 ? '🥉' : h.rank > 0 ? '🏅' : '🌿'}</div>
                                 <div style={{ flex: 1, minWidth: 0 }}>
                                     <b>{h.title}{h.round > 1 ? ` · دورِ ${fa(h.round)}` : ''}</b>
                                     <small>{h.date}</small>
                                     <div className="lv-hstats">
-                                        <span>رتبه‌ی {fa(h.rank)} از {fa(h.players)}</span>
-                                        <span>⭐ {fa(h.score)}</span>
+                                        {h.rank > 0 && <><span>رتبه‌ی {fa(h.rank)} از {fa(h.players)}</span>
+                                        <span>⭐ {fa(h.score)}</span></>}
                                         <span>✅ {fa(h.correct)}/{fa(h.total)}</span>
                                         <span>🎯 {fa(h.accuracy)}٪</span>
-                                        {h.best_streak > 1 && <span>🔥 {fa(h.best_streak)}</span>}
+                                        {h.rank > 0 && h.best_streak > 1 && <span>🔥 {fa(h.best_streak)}</span>}
                                         {h.xp > 0 && <span>+{fa(h.xp)} امتیاز</span>}
                                     </div>
                                 </div>

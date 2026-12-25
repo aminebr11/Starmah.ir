@@ -148,6 +148,6 @@ class ChapterController extends Controller
 
     private static function splitLessons(string $s): array
     {
-        return array_values(array_filter(array_map(fn ($x) => mb_substr(trim($x), 0, 120), preg_split('/[،,؛;]/u', $s))));
+        return array_values(array_filter(array_map(fn ($x) => mb_substr(trim($x), 0, 120), preg_split(preg_match('/[؛;]/u', $s) ? '/[؛;]/u' : '/[،,]/u', $s))));
     }
 }

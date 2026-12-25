@@ -64,21 +64,22 @@ class LiveContestController extends Controller
 
         return Inertia::render('Teacher/LiveContests', [
             'ready' => LiveContest::ready(),
+            'calmReady' => LiveContest::calmReady(),
             'contests' => $contests->map(fn ($c) => [
-                'id' => $c->id, 'title' => $c->title, 'phase' => $c->phase, 'mode' => $c->mode, 'code' => $c->code,
+                'id' => $c->id, 'title' => $c->title, 'phase' => $c->phase, 'calm' => $c->calm(), 'mode' => $c->mode, 'code' => $c->code,
                 'classroom' => $c->classroom_id ? $rooms->firstWhere('id', $c->classroom_id)?->name : 'همه‌ی کلاس‌هایم',
                 'questions' => $c->total(), 'seconds' => $c->seconds, 'players' => (int) $c->players_count,
                 'when' => self::when($c), 'date' => Jalali::format($c->created_at),
-                'winner' => $c->phase === 'end' ? $c->players()->with('student:id,name')->orderByDesc('score')->first()?->student?->name : null,
+                'winner' => $c->phase === 'end' && ! $c->calm() ? $c->players()->with('student:id,name')->orderByDesc('score')->first()?->student?->name : null,
                 'started' => $c->phase !== 'lobby' || (int) $c->players_count > 0,
                 'music' => $c->music_track_id,
                 'ends' => self::endLabel($c), 'round' => (int) ($c->round ?: 1),
                 'edit' => [
-                    'title' => $c->title, 'classroom_id' => $c->classroom_id ?? '', 'mode' => $c->mode, 'seconds' => $c->seconds,
+                    'title' => $c->title, 'classroom_id' => $c->classroom_id ?? '', 'mode' => $c->mode, 'style' => $c->calm() ? 'calm' : 'speed', 'seconds' => $c->seconds,
                     'starts_at' => $c->starts_at?->format('Y-m-d H:i') ?? '', 'music_track_id' => $c->music_track_id ?? '',
                     'end_type' => $c->ends_at ? 'at' : ($c->duration_min ? 'duration' : 'none'), 'duration_min' => $c->duration_min ?: 5,
                     'ends_at' => $c->ends_at?->format('Y-m-d H:i') ?? '',
-                    'questions' => collect($c->questions ?? [])->map(fn ($q) => ['prompt' => $q['prompt'], 'choices' => $q['choices'], 'answer' => $q['answer']])->values(),
+                    'questions' => collect($c->questions ?? [])->map(fn ($q) => ['prompt' => $q['prompt'], 'choices' => $q['choices'], 'answer' => $q['answer'], 'why' => $q['why'] ?? ''])->values(),
                     'locked' => $c->live() ? $c->current + 1 : 0,
                 ],
             ])->values(),
@@ -126,12 +127,14 @@ class LiveContestController extends Controller
             'title' => ['required', 'string', 'max:150'],
             'classroom_id' => ['nullable', 'integer'],
             'mode' => ['required', 'in:manual,auto'],
+            'style' => ['nullable', 'in:speed,calm'],
             'starts_at' => ['nullable', 'date', 'required_if:mode,auto'],
             'seconds' => ['required', 'integer', 'min:5', 'max:120'],
             'questions' => ['required', 'array', 'min:1', 'max:40'],
             'questions.*.prompt' => ['required', 'string', 'max:500'],
             'questions.*.choices' => ['required', 'array', 'min:2', 'max:4'],
             'questions.*.answer' => ['required', 'integer', 'min:0', 'max:3'],
+            'questions.*.why' => ['nullable', 'string', 'max:600'],
             'music_track_id' => ['nullable', 'integer'],
             'end_type' => ['nullable', 'in:none,duration,at'],
             'duration_min' => ['nullable', 'integer', 'min:1', 'max:600', 'required_if:end_type,duration'],
@@ -171,6 +174,10 @@ class LiveContestController extends Controller
             'classroom_id' => $data['classroom_id'] ?: null, 'title' => $data['title'], 'mode' => $data['mode'],
             'starts_at' => $data['starts_at'] ?? null, 'seconds' => $data['seconds'], 'questions' => $qs,
         ];
+        // سبکِ مسابقه وسطِ اجرا عوض نمی‌شود (امتیازِ سؤال‌های پرسیده‌شده با همان حساب شده)
+        if (LiveContest::calmReady() && isset($data['style']) && ! $editing?->live()) {
+            $attrs['style'] = $data['style'];
+        }
         if (\App\Models\LiveContestResult::ready()) {
             $attrs['duration_min'] = $endType === 'duration' ? (int) $data['duration_min'] : null;
             $attrs['ends_at'] = $endType === 'at' ? $data['ends_at'] : null;
@@ -218,7 +225,7 @@ class LiveContestController extends Controller
             $ann = Announcement::create([
                 'school_id' => $c->school_id, 'sender_id' => $c->teacher_id, 'audience' => 'personal',
                 'title' => ($updated ? '✏️ تغییر در مسابقه‌ی زنده — ' : '🏆 مسابقه‌ی زنده — ') . $c->title,
-                'body' => ($c->starts_at ? 'زمانِ شروع: ' . self::when($c) . '. ' : '') . (self::endLabel($c) ? 'پایان: ' . self::endLabel($c) . '. ' : '') . 'سؤال‌ها روی تخته می‌آید و تو با گوشی یا تبلت جواب می‌دهی. هر چه سریع‌تر و درست‌تر، امتیازِ بیشتر! ⚡',
+                'body' => ($c->starts_at ? 'زمانِ شروع: ' . self::when($c) . '. ' : '') . (self::endLabel($c) ? 'پایان: ' . self::endLabel($c) . '. ' : '') . 'سؤال‌ها روی تخته می‌آید و تو با گوشی یا تبلت جواب می‌دهی. ' . ($c->calm() ? 'این مسابقه آرام و تیمی است؛ عجله لازم نیست. 🌿' : 'هر چه سریع‌تر و درست‌تر، امتیازِ بیشتر! ⚡'),
                 'link' => route('live.play', $c->id, false),
             ]);
             $ann->recipients()->sync($ids);
@@ -230,7 +237,7 @@ class LiveContestController extends Controller
         $this->mine($request, $contest);
 
         return Inertia::render('Teacher/LiveHost', ['contest' => ['id' => $contest->id, 'title' => $contest->title, 'code' => $contest->code,
-            'mode' => $contest->mode, 'total' => $contest->total(), 'seconds' => $contest->seconds, 'when' => self::when($contest),
+            'mode' => $contest->mode, 'total' => $contest->total(), 'seconds' => $contest->seconds, 'calm' => $contest->calm(), 'when' => self::when($contest),
             'music' => $this->musicFor($contest)]]);
     }
 
@@ -256,10 +263,13 @@ class LiveContestController extends Controller
                 ? max(0, (int) now()->diffInSeconds($contest->starts_at, false)) : null,
             'question' => $question ? ['prompt' => $question['prompt'], 'choices' => $question['choices']] : null,
             'answer' => $contest->phase === 'reveal' && $question ? $question['answer'] : null,
+            'why' => $contest->phase === 'reveal' && $question ? ($question['why'] ?? null) : null,
+            'calm' => $contest->calm(),
+            'teams' => $contest->calm() && in_array($contest->phase, ['reveal', 'end'], true) ? $contest->teams() : null,
             'dist' => $contest->phase === 'reveal' && $question ? $contest->distribution($q) : null,
             'answered' => $answered, 'players' => $players, 'online' => $online,
             'names' => $contest->phase === 'lobby' ? $ranking->pluck('name')->take(60)->values() : null,
-            'top' => $contest->phase === 'lobby' ? null : $ranking->take($contest->phase === 'end' ? 50 : 6)->values(),
+            'top' => $contest->phase === 'lobby' || $contest->calm() ? null : $ranking->take($contest->phase === 'end' ? 50 : 6)->values(),
             'audience' => $contest->phase === 'lobby' ? count($contest->audienceIds()) : null,
             // برای «👻 ثبت نشود»: همه‌ی بازیکن‌ها با برچسبِ سایه (فقط روی صفحه‌ی معلم)
             'roster' => \App\Services\ShadowService::ready('live_contest_players')

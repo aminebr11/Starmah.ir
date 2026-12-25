@@ -3,6 +3,7 @@ import { useState } from 'react';
 import SendState, { useSendResult } from '@/Components/SendState';
 import ThemedDash from '@/Layouts/ThemedDash';
 import useLeaveGuard from '@/lib/useLeaveGuard';
+import mt from '@/lib/mathText';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 
@@ -13,6 +14,7 @@ export default function GamePlay() {
     const [answers, setAnswers] = useState({});
     const [done, setDone] = useState(false);
     const [result, setResult] = useState(null);
+    const [review, setReview] = useState([]);
     const { state, send } = useSendResult();
     useLeaveGuard(state !== 'saved' && state !== 'failed' && !alreadyPlayed && (questions?.length || 0) > 0, 'بازی هنوز تمام نشده و نتیجه‌اش ثبت نشده. هر وقت برگشتی می‌توانی دوباره بازی کنی.\n\nبیرون می‌روی؟');
 
@@ -22,7 +24,7 @@ export default function GamePlay() {
 
     const finish = () => {
         setDone(true);
-        send(route('games.submit', game.id), { answers }, (d) => setResult(d.message));
+        send(route('games.submit', game.id), { answers }, (d) => { setResult(d.message); setReview(d.review || []); });
     };
 
     const answered = answers[step] != null;
@@ -51,7 +53,7 @@ export default function GamePlay() {
             {!done && q && (
                 <div className="k3-card">
                     <div style={{ fontSize: 12.5, opacity: .75, marginBottom: 6 }}>سؤال {fa(step + 1)} از {fa(questions.length)}</div>
-                    <div style={{ fontWeight: 800, fontSize: 18, lineHeight: 2 }}>{q.prompt}</div>
+                    <div style={{ fontWeight: 800, fontSize: 18, lineHeight: 2 }}>{mt(q.prompt)}</div>
                     <div style={{ display: 'grid', gap: 10, marginTop: 16, gridTemplateColumns: q.choices.length > 2 ? '1fr 1fr' : '1fr' }}>
                         {q.choices.map((c, ci) => {
                             const sel = answers[step] === ci;
@@ -61,7 +63,7 @@ export default function GamePlay() {
                                         background: sel ? 'linear-gradient(180deg,var(--p1),var(--p2))' : 'rgba(255,255,255,.08)',
                                         border: sel ? '2px solid var(--acc)' : '1px solid rgba(255,255,255,.16)',
                                         boxShadow: sel ? '0 4px 0 rgba(0,0,0,.35), inset 0 2px 0 rgba(255,255,255,.25)' : 'inset 0 2px 4px rgba(0,0,0,.25)' }}>
-                                    {c.value}
+                                    {mt(c.value)}
                                 </button>
                             );
                         })}
@@ -75,8 +77,22 @@ export default function GamePlay() {
             {done && (
                 <div className="k3-card" style={{ textAlign: 'center' }}>
                     <div style={{ fontSize: 54 }}>{state === 'saved' ? '🎉' : '🏁'}</div>
-                    <div style={{ fontWeight: 900, fontSize: 20, marginTop: 6 }}>{result || (state === 'saved' ? 'نتیجه ثبت شد!' : 'بازی تمام شد!')}</div>
+                    <div style={{ fontWeight: 900, fontSize: 20, marginTop: 6 }}>{(result && fa(result)) || (state === 'saved' ? 'نتیجه ثبت شد!' : 'بازی تمام شد!')}</div>
                     <SendState state={state} />
+                    {review.length > 0 && (
+                        <div style={{ textAlign: 'start', display: 'grid', gap: 9, marginTop: 16 }}>
+                            {review.map((r, i) => (
+                                <div key={i} style={{ background: 'rgba(255,255,255,.1)', borderRadius: 14, padding: '10px 13px', fontSize: 14, lineHeight: 1.95 }}>
+                                    <b>{r.ok ? '✅' : '🌱'} {fa(i + 1)}. {mt(r.prompt)}</b>
+                                    {r.picked && <div>جوابِ تو: {r.picked}</div>}
+                                    {!r.ok && r.answer && <div>جوابِ درست: <b>{r.answer}</b></div>}
+                                    {r.why && <div>📚 {mt(r.why)}</div>}
+                                    {r.hint && <div>💡 {mt(r.hint)}</div>}
+                                </div>
+                            ))}
+                            {review.some((r) => !r.ok && !r.answer) && <button type="button" className="k3-btn" onClick={() => window.location.reload()}>🔁 دوباره امتحان می‌کنم</button>}
+                        </div>
+                    )}
                     <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 18, flexWrap: 'wrap' }}>
                         <Link href={route('games')} className="k3-btn">🎮 بازی‌های دیگر</Link>
                         <Link href="/dashboard" className="k3-btn ghost">🏠 خانه</Link>

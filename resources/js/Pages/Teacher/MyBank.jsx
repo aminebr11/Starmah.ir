@@ -1,4 +1,4 @@
-import { usePage, router } from '@inertiajs/react';
+import { Link, usePage, router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import DashLayout, { teacherMenu } from '@/Layouts/DashLayout';
@@ -62,6 +62,11 @@ export default function MyBank() {
         <DashLayout title="بانکِ سؤالاتِ من" roleLabel="معلم" menu={teacherMenu} active="mybank">
             {banner && <div className="panel" style={{ borderColor: 'var(--gold)', background: '#fff8e8' }}><b>{banner}</b></div>}
 
+            <div className="panel" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', padding: 14 }}>
+                <span style={{ flex: '1 1 260px', fontSize: 14, lineHeight: 1.9 }}>🌱 <b>بسته‌ی آغازین:</b> سؤال‌های آماده‌ی ریاضی، فارسی و مهارتِ زندگی با راهنما و توضیح. هر کدام را بپسندید به بانکِ شما می‌آید.</span>
+                <Link href={route('teacher.starter')} className="btn btn-sm">دیدن و تأیید</Link>
+            </div>
+
             <div className="dash-cards" style={{ gridTemplateColumns: 'repeat(3,1fr)' }}>
                 <div className="dcard"><div className="ic" style={{ background: '#e0f2fe' }}>🗄️</div><div className="lbl">سؤالِ در دسترس</div><div className="val">{fa(total)}</div></div>
                 <div className="dcard"><div className="ic" style={{ background: '#fef3c7' }}>✍️</div><div className="lbl">ساخته‌ی خودم</div><div className="val">{fa(mine)}</div></div>
@@ -106,7 +111,7 @@ export default function MyBank() {
                                 <option value="">همه‌ی سطح‌ها</option>{['easy', 'medium', 'hard'].map((d) => <option key={d} value={d}>{DIFF_FA[d]}</option>)}
                             </select>
                             <select className="qk-input" value={f.source} onChange={(e) => apply({ source: e.target.value })}>
-                                <option value="">همه‌ی منبع‌ها</option>{['ai', 'manual', 'worksheet'].map((s) => <option key={s} value={s}>{SOURCE_FA[s]}</option>)}
+                                <option value="">همه‌ی منبع‌ها</option>{['ai', 'manual', 'worksheet', 'starter'].map((s) => <option key={s} value={s}>{SOURCE_FA[s]}</option>)}
                             </select>
                             <label className="qk-check" style={{ whiteSpace: 'nowrap' }}><input type="checkbox" checked={f.mine} onChange={(e) => apply({ mine: e.target.checked })} /> فقط مالِ خودم</label>
                         </div>

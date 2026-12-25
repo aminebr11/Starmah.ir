@@ -5,6 +5,7 @@ import ThemedDash from '@/Layouts/ThemedDash';
 import Confetti from '@/Components/Confetti';
 import ReadAloud from '@/Components/ReadAloud';
 import useGameSound from '@/hooks/useGameSound';
+import mt from '@/lib/mathText';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const CHEER = ['آفرین! 🎉', 'عالی بود! 🌟', 'ایول! 💪', 'درسته! ✅', 'کارِت درسته! 🚀'];
@@ -22,6 +23,7 @@ export default function MissionPlay() {
     const { mission = {}, token, questions = [], a11y } = usePage().props;
     const sound = useGameSound();
     const [idx, setIdx] = useState(0);
+    const [intro, setIntro] = useState(!!mission.example?.steps?.length);
     const [st, setSt] = useState({});           // وضعیتِ هر سؤال: { picked:[], wrong:[], removed, ok, done, answer, explanation, hint, hinted, msg }
     const [busy, setBusy] = useState(false);
     const [err, setErr] = useState('');
@@ -164,10 +166,10 @@ export default function MissionPlay() {
                                         background: r.ok ? 'rgba(43,182,115,.14)' : 'rgba(232,80,91,.14)',
                                         border: `1px solid ${r.ok ? 'rgba(43,182,115,.45)' : 'rgba(232,80,91,.45)'}` }}>
                                         <div style={{ fontWeight: 800, fontSize: 14 }}>
-                                            {r.ok ? (r.tries > 1 ? '🔁' : '✅') : '❌'} {qq?.prompt}
+                                            {r.ok ? (r.tries > 1 ? '🔁' : '✅') : '❌'} {mt(qq?.prompt)}
                                         </div>
                                         {!r.ok && <div style={{ fontSize: 13, marginTop: 4 }}>پاسخِ درست: <b>{r.answer}</b></div>}
-                                        {r.explanation && <div style={{ fontSize: 13, opacity: .85, marginTop: 4 }}>💡 {r.explanation}</div>}
+                                        {r.explanation && <div style={{ fontSize: 13, opacity: .85, marginTop: 4 }}>💡 {mt(r.explanation)}</div>}
                                     </div>
                                 );
                             })}
@@ -182,6 +184,9 @@ export default function MissionPlay() {
             </ThemedDash>
         );
     }
+
+    /* ── مثالِ حل‌شده پیش از شروع ── */
+    if (intro) return <ThemedDash title={mission.title} active="practice"><Example ex={mission.example} big={big} speak={a11y?.readAloud !== false} onStart={() => { setIntro(false); window.scrollTo({ top: 0 }); }} /></ThemedDash>;
 
     /* ── پرسش ── */
     return (
@@ -210,12 +215,12 @@ export default function MissionPlay() {
                     {a11y?.readAloud !== false ? <ReadAloud text={`${q.prompt}. ${q.choices.map((c, k) => `${LETTERS[k] || k + 1}: ${c.value}`).join('. ')}`} /> : <span />}
                     {q.objective && <span style={{ fontSize: 12, opacity: .8, background: 'rgba(0,0,0,.2)', borderRadius: 20, padding: '3px 10px' }}>🎯 {q.objective}</span>}
                 </div>
-                <div style={{ fontWeight: 800, fontSize: qSize, lineHeight: 2 }}>{q.prompt}</div>
+                <div style={{ fontWeight: 800, fontSize: qSize, lineHeight: 2 }}>{mt(q.prompt)}</div>
             </div>
 
             {s.hint && (
                 <div style={{ marginTop: 12, borderRadius: 16, padding: '11px 14px', background: 'rgba(79,210,255,.13)', border: '1.5px dashed rgba(79,210,255,.7)', fontSize: big ? 17 : 14.5, lineHeight: 1.9 }}>
-                    💡 <b>راهنما:</b> {s.hint}
+                    💡 <b>راهنما:</b> {mt(s.hint)}
                 </div>
             )}
 
@@ -250,7 +255,7 @@ export default function MissionPlay() {
 
             {s.done && s.explanation && (
                 <div style={{ marginTop: 10, borderRadius: 16, padding: '11px 14px', background: 'rgba(255,255,255,.07)', border: '1px solid rgba(255,255,255,.14)', fontSize: big ? 16.5 : 14, lineHeight: 1.95 }}>
-                    📖 <b>چرا؟</b> {s.explanation}
+                    📖 <b>چرا؟</b> {mt(s.explanation)}
                 </div>
             )}
 
@@ -315,3 +320,29 @@ const opt = ({ isWrong, isRight, gone, size, center }) => ({
     boxShadow: isRight ? '0 0 0 4px rgba(59,224,143,.25)' : 'none',
     transition: 'background .2s, border-color .2s',
 });
+
+/** مثالِ حل‌شده: قدم‌ها یکی‌یکی باز می‌شوند تا بچه پیش از هر قدم فرصتِ فکر داشته باشد. */
+function Example({ ex, big, speak, onStart }) {
+    const [n, setN] = useState(0);
+    const all = n >= ex.steps.length;
+    const size = big ? 20 : 16;
+    return (
+        <div className="k3-card">
+            <div style={{ fontWeight: 900, fontSize: 18 }}>📖 اول یک مثال با هم ببینیم</div>
+            <div style={{ marginTop: 12, background: 'rgba(0,0,0,.22)', borderRadius: 16, padding: '13px 15px', fontSize: size + 2, fontWeight: 800, lineHeight: 2 }}>{mt(ex.prompt)}</div>
+            {speak && <div style={{ marginTop: 8 }}><ReadAloud text={`${ex.prompt}. ${ex.steps.slice(0, n).join(' ')}`} /></div>}
+            <ol aria-live="polite" style={{ listStyle: 'none', margin: '14px 0 0', padding: 0, display: 'grid', gap: 9 }}>
+                {ex.steps.slice(0, n).map((t, i) => (
+                    <li key={i} className="g-pop" style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: size, lineHeight: 1.95 }}>
+                        <b style={{ flex: 'none', width: 30, height: 30, borderRadius: 11, display: 'grid', placeItems: 'center', background: '#ffd15c', color: '#2b1d00' }}>{fa(i + 1)}</b><span>{mt(t)}</span>
+                    </li>
+                ))}
+            </ol>
+            {all && ex.answer && <div style={{ marginTop: 12, background: 'rgba(43,182,115,.28)', border: '1px solid rgba(43,182,115,.7)', borderRadius: 14, padding: '10px 14px', fontSize: size + 1, fontWeight: 900 }}>✅ جواب: {mt(ex.answer)}</div>}
+            <button type="button" className="k3-btn" style={{ width: '100%', marginTop: 16, fontSize: 16 }} onClick={() => (all ? onStart() : setN(n + 1))}>
+                {all ? 'فهمیدم، حالا نوبتِ من است ←' : n ? 'قدمِ بعدی ←' : 'قدمِ اول را ببین ←'}
+            </button>
+            {!all && <button type="button" onClick={onStart} style={{ display: 'block', margin: '10px auto 0', minHeight: 40, border: 0, background: 'none', color: 'inherit', opacity: .85, fontFamily: 'inherit', fontSize: 13.5, textDecoration: 'underline', cursor: 'pointer' }}>بلدم، برو سراغِ سؤال‌ها</button>}
+        </div>
+    );
+}

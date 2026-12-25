@@ -1557,7 +1557,7 @@ class BotQuiz
             'reveal' => '▶️ در حالِ اجرا — نمایشِ جوابِ سؤالِ ' . Jalali::fa((string) ($c->current + 1)), 'end' => '🏁 تمام شد'][$c->phase] ?? $c->phase;
         $L = ['🏆 ' . $c->title, $phase . ' · ' . Jalali::fa((string) $rank->count()) . ' شرکت‌کننده', ''];
         foreach ($rank->take(15) as $r) {
-            $L[] = (['🥇', '🥈', '🥉'][$r['rank'] - 1] ?? Jalali::fa((string) $r['rank']) . '.') . ' ' . $r['name'] . ' — ' . Jalali::fa((string) $r['score']) . ' امتیاز · ' . Jalali::fa((string) $r['correct']) . ' درست';
+            $L[] = ($c->calm() ? '🌿' : (['🥇', '🥈', '🥉'][$r['rank'] - 1] ?? Jalali::fa((string) $r['rank']) . '.')) . ' ' . $r['name'] . ' — ' . ($c->calm() ? '' : Jalali::fa((string) $r['score']) . ' امتیاز · ') . Jalali::fa((string) $r['correct']) . ' درست';
         }
         if ($rank->isEmpty()) {
             $L[] = 'هنوز کسی وارد نشده.';

@@ -27,7 +27,7 @@ class CurriculumController extends Controller
                 ->groupBy(fn ($c) => $c->grade . '|' . $c->subject)
                 ->map(fn ($g) => $g->map(fn ($c) => [
                     'id' => $c->id, 'number' => $c->number, 'title' => $c->title,
-                    'lessons' => implode('، ', (array) ($c->lessons ?? [])),
+                    'lessons' => implode('؛ ', (array) ($c->lessons ?? [])),
                 ])->values()),
         ]);
     }

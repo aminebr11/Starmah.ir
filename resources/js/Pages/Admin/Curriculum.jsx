@@ -104,13 +104,14 @@ function Chapters({ book, rows }) {
                 تا سؤال را دقیقاً از محتوای همان فصل بسازد. معلم‌ها اگر فصلی را پیدا نکنند، می‌توانند برای مدرسه‌ی خودشان اضافه کنند.
             </p>
 
+            {rows.length > 0 && book.level === 'دبستان' && <p style={{ background: '#fff8e8', border: '1px solid #ffd98a', borderRadius: 12, padding: '9px 13px', fontSize: 13, lineHeight: 2 }}>📌 اگر این فهرست را خودتان وارد نکرده‌اید، <b>پیشنهادی</b> است. یک بار با فهرستِ کتابِ چاپِ امسال تطبیق بدهید و هر فرق را با ✏️ درست کنید.</p>}
             {rows.length === 0 && <div style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 12 }}>هنوز فصلی ثبت نشده — فهرستِ فصل‌های کتاب را پایین بچسبانید.</div>}
             <div style={{ display: 'grid', gap: 8, marginBottom: 16 }}>
                 {rows.map((c) => edit?.id === c.id ? (
                     <div key={c.id} style={{ display: 'grid', gridTemplateColumns: '70px 1fr', gap: 8, border: '2px solid var(--gold)', borderRadius: 12, padding: 10 }}>
                         <input className="input" type="number" min={1} value={edit.number} onChange={(e) => setEdit({ ...edit, number: +e.target.value })} dir="ltr" />
                         <input className="input" value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} />
-                        <input className="input" style={{ gridColumn: '1/-1' }} value={edit.lessons} onChange={(e) => setEdit({ ...edit, lessons: e.target.value })} placeholder="درس‌ها/مبحث‌های فصل (با ویرگول جدا کنید) — اختیاری" />
+                        <input className="input" style={{ gridColumn: '1/-1' }} value={edit.lessons} onChange={(e) => setEdit({ ...edit, lessons: e.target.value })} placeholder="درس‌ها/مبحث‌های فصل (با «؛» جدا کنید) — اختیاری" />
                         <div style={{ gridColumn: '1/-1', display: 'flex', gap: 8 }}>
                             <button type="button" onClick={save} className="btn btn-sm">💾 ذخیره</button>
                             <button type="button" onClick={() => setEdit(null)} className="btn btn-ghost btn-sm">انصراف</button>

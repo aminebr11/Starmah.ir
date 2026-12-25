@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import ThemedDash from '@/Layouts/ThemedDash';
+import mt from '@/lib/mathText';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const when = (d) => (d === 0 ? 'همان روز' : d === 1 ? 'فردا' : `${fa(d)} روز بعد`);
@@ -127,7 +128,7 @@ function Row({ r }) {
                 <span style={{ marginInlineStart: 'auto', opacity: .8 }}>{r.created}</span>
             </div>
             <div style={{ fontWeight: 800, marginTop: 6, fontSize: 14 }}>{r.title}</div>
-            {r.prompt && <div style={{ fontSize: 13, opacity: .9, marginTop: 4, lineHeight: 1.8 }}>«{r.prompt}»</div>}
+            {r.prompt && <div style={{ fontSize: 13, opacity: .9, marginTop: 4, lineHeight: 1.8 }}>«{mt(r.prompt)}»</div>}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, flexWrap: 'wrap', fontSize: 12.5 }}>
                 <span className="rv-dots" title={`${fa(r.step)} از ${fa(r.steps)} نوبت`}>
                     {Array.from({ length: r.steps || 0 }).map((_, k) => <i key={k} className={k < r.step ? 'on' : ''} />)}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import mt from '@/lib/mathText';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 60 ? `${fa(Math.floor(s / 60))}:${fa(String(s % 60).padStart(2, '0'))}` : fa(s); };
@@ -139,7 +140,7 @@ export function ExamStage({ ex, skew, onAnswer, onTick, onClose }) {
                 <Dots n={ex.n} pos={ex.pos ?? ex.k} />
                 {ex.phase === 'question' ? <Ring left={left} dur={ex.dur} /> : <div className="oc-ex-ring done">{rv ? (rv.ok ? '🎉' : rv.ok === false ? '💪' : '👀') : '⏭️'}</div>}
             </div>
-            <div className="oc-ex-q">{q.prompt}</div>
+            <div className="oc-ex-q">{mt(q.prompt)}</div>
             {q.media && <img className="oc-ex-img" src={q.media} alt="" loading="eager" />}
 
             {(q.type === 'mc' || q.type === 'tf') && (
@@ -173,7 +174,7 @@ export function ExamStage({ ex, skew, onAnswer, onTick, onClose }) {
                     <>
                         {rv.ok === true ? '🎉 آفرین! درست بود.' : rv.ok === false ? '💪 این بار نشد.' : locked ? '✍️ ثبت شد.' : '⏰ وقت تمام شد.'}
                         {rv.ok !== true && rv.correct && q.type !== 'desc' && <span className="oc-ex-ans"> جوابِ درست: <b>{rv.correct}</b></span>}
-                        {rv.explanation && <div className="oc-ex-why">💡 {rv.explanation}</div>}
+                        {rv.explanation && <div className="oc-ex-why">💡 {mt(rv.explanation)}</div>}
                     </>
                 ) : ex.phase === 'reveal' ? '⏭️ سؤالِ بعدی…'
                     : sending ? '📤 در حالِ فرستادن…'

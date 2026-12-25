@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import ThemedDash from '@/Layouts/ThemedDash';
+import mt from '@/lib/mathText';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 
@@ -58,9 +59,9 @@ export default function SmartExamResult() {
                                         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                                             <span style={{ flex: 'none', marginTop: 2 }}><SadFace size={30} /></span>
                                             <div style={{ flex: 1, minWidth: 0 }}>
-                                                <div style={{ fontWeight: 800, fontSize: 14.5 }}>{w.prompt}</div>
+                                                <div style={{ fontWeight: 800, fontSize: 14.5 }}>{mt(w.prompt)}</div>
                                                 {w.topic && <span style={{ display: 'inline-block', marginTop: 5, background: 'rgba(255,255,255,.25)', borderRadius: 20, padding: '2px 10px', fontSize: 11, fontWeight: 700 }}>سرفصل: {w.topic}</span>}
-                                                {w.explanation && <div style={{ marginTop: 8, background: 'rgba(255,255,255,.18)', borderRadius: 12, padding: '9px 12px', fontSize: 13, lineHeight: 1.9 }}>💡 {w.explanation}</div>}
+                                                {w.explanation && <div style={{ marginTop: 8, background: 'rgba(255,255,255,.18)', borderRadius: 12, padding: '9px 12px', fontSize: 13, lineHeight: 1.9 }}>💡 {mt(w.explanation)}</div>}
                                             </div>
                                         </div>
                                     </div>
@@ -86,7 +87,7 @@ export default function SmartExamResult() {
                                                     ? <span style={{ fontSize: 12, fontWeight: 700, color: '#ffd27a' }}>✍️ تشریحی{q.mark != null ? ` · نمره: ${fa(q.mark)} از ${fa(q.points)}` : ' · معلم هنوز تصحیح نکرده'}</span>
                                                     : <span style={{ fontSize: 12, fontWeight: 800, color: ok ? '#7be05a' : '#ff8f9a' }}>{ok ? '✅ درست' : '❌ نادرست'}</span>}
                                             </div>
-                                            <div style={{ fontWeight: 700, lineHeight: 1.9 }}>{q.prompt}</div>
+                                            <div style={{ fontWeight: 700, lineHeight: 1.9 }}>{mt(q.prompt)}</div>
                                             {q.type === 'desc' ? (
                                                 <div style={{ marginTop: 8, background: 'rgba(255,255,255,.06)', borderRadius: 10, padding: 10, fontSize: 13.5 }}><b style={{ opacity: .8 }}>پاسخ تو:</b> {q.mine || <span style={{ opacity: .6 }}>—</span>}</div>
                                             ) : (
@@ -107,7 +108,7 @@ export default function SmartExamResult() {
                                                     {!q.mine && <div style={{ fontSize: 12, color: '#ffb3ba' }}>به این سؤال پاسخ ندادی.</div>}
                                                 </div>
                                             )}
-                                            {q.explanation && <div style={{ marginTop: 8, fontSize: 12.5, opacity: .85, background: 'rgba(255,255,255,.05)', borderRadius: 10, padding: '8px 12px' }}>💡 {q.explanation}</div>}
+                                            {q.explanation && <div style={{ marginTop: 8, fontSize: 12.5, opacity: .85, background: 'rgba(255,255,255,.05)', borderRadius: 10, padding: '8px 12px' }}>💡 {mt(q.explanation)}</div>}
                                         </div>
                                     );
                                 })}

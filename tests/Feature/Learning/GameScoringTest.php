@@ -56,6 +56,36 @@ class GameScoringTest extends TestCase
         $this->assertSame(20, (int) XpEntry::where('student_id', $student->id)->sum('amount'));
     }
 
+    /** فرصتِ دوم نصفِ امتیاز دارد، تمرینِ بعد از تمام‌شدنِ جان‌ها هیچ، و «بلد بود» فقط با بارِ اول ثبت می‌شود. */
+    public function test_second_try_pays_half_and_practice_pays_nothing(): void
+    {
+        [, $student, $game] = $this->game();
+        $this->actingAs($student)->postJson(route('gameworld.finish', $game), [
+            'answers' => [0 => 0, 1 => 0, 2 => 1, 3 => 0, 4 => 1, 5 => 0], 'tries' => [0 => 1, 1 => 2, 2 => 2, 3 => 1, 4 => 2, 5 => 1], 'practice' => [3, 4, 5],
+        ])->assertOk();
+
+        $att = EduGameAttempt::firstOrFail();
+        $this->assertSame(15, (int) $att->score);           // ۱۰ + ۵
+        $this->assertSame(15, (int) XpEntry::where('source_type', EduGameAttempt::class)->where('student_id', $student->id)->sum('amount'));
+        $this->assertTrue($att->progress['answers'][1]['second']);
+        $this->assertTrue($att->progress['answers'][3]['practice']);
+        $this->assertSame(2, Remediation::where('student_id', $student->id)->count()); // فقط آن‌هایی که آخرش غلط ماند
+    }
+
+    /** بازیِ کلاسی: تا جایزه نگرفته جوابِ درست لو نمی‌رود؛ بعدش توضیح می‌آید. */
+    public function test_class_game_review_reveals_answers_only_after_the_reward_is_settled(): void
+    {
+        $this->seedRoles();
+        [$teacher, $classroom, $student] = $this->makeClass($this->makeSchool());
+        $q = ['prompt' => '۲+۳؟', 'choices' => [['value' => 'پنج', 'correct' => true], ['value' => 'شش', 'correct' => false]], 'explanation' => 'چون ۲ و ۳ می‌شود ۵'];
+        $act = \App\Models\ClassActivity::create(['school_id' => $teacher->school_id, 'classroom_id' => $classroom->id, 'teacher_id' => $teacher->id, 'type' => 'game', 'title' => 'بازی', 'points' => 10, 'status' => 'active', 'meta' => ['questions' => [$q]]]);
+        $this->actingAs($student)->postJson(route('games.submit', $act), ['answers' => [1]])->assertOk()
+            ->assertJsonPath('review.0.ok', false)->assertJsonPath('review.0.answer', null)->assertJsonPath('review.0.why', null);
+        $this->postJson(route('games.submit', $act), ['answers' => [0]])->assertOk()->assertJsonPath('review.0.why', 'چون ۲ و ۳ می‌شود ۵');
+        $this->postJson(route('games.submit', $act), ['answers' => [1]])->assertOk()->assertJsonPath('review.0.answer', 'پنج');
+        $this->assertSame(10, (int) XpEntry::where('student_id', $student->id)->sum('amount'));
+    }
+
     public function test_past_wrongly_scored_games_are_corrected(): void
     {
         [$teacher, $student, $game] = $this->game();

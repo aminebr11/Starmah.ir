@@ -3,6 +3,7 @@ import { useState } from 'react';
 import useLeaveGuard from '@/lib/useLeaveGuard';
 import SendState, { useSendResult } from '@/Components/SendState';
 import ThemedDash from '@/Layouts/ThemedDash';
+import mt from '@/lib/mathText';
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const card = { background: 'rgba(255,255,255,.07)', border: '1px solid rgba(255,255,255,.12)', borderRadius: 18, padding: 18, color: '#fff' };
 
@@ -65,7 +66,7 @@ export default function ExamTake() {
                 </div>
                 <div style={{ ...card, textAlign: 'center', background: 'linear-gradient(120deg,var(--p2),rgba(0,0,0,.25))' }}>
                     <div style={{ fontSize: 12, opacity: .8 }}>{skin.mascot} {q.skill}</div>
-                    <div style={{ fontWeight: 800, fontSize: 18, lineHeight: 2.1, marginTop: 10 }}>{q.prompt}</div>
+                    <div style={{ fontWeight: 800, fontSize: 18, lineHeight: 2.1, marginTop: 10 }}>{mt(q.prompt)}</div>
                 </div>
                 <SendState state={state} />
                 {q.type === 'desc' ? (

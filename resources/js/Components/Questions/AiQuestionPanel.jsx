@@ -4,6 +4,7 @@ import { aiFailText, salvageAiPayload } from '@/lib/aiErrors';
 import { filesToPages, MAX_PAGES } from '@/lib/aiSource';
 import CurriculumFields from './CurriculumFields';
 import { fa, TYPE_FA, DIFF_FA, BLOOM_FA, DIFF_COLOR, contextLine, contextPayload } from './shared';
+import mt from '@/lib/mathText';
 
 /**
  * دستیارِ طراحیِ سؤال با هوش مصنوعی — مشترکِ آزمون‌ساز و استودیوی بازی.
@@ -306,18 +307,18 @@ export function QuestionCard({ q, labels = TYPE_FA, picked, onToggle, meta, disa
                 {q.topic && <span className="qk-tag soft">{q.topic}</span>}
                 {disabled && <span className="qk-tag done">افزوده‌شده</span>}
             </div>
-            <div className="qk-q-prompt">{q.prompt}</div>
+            <div className="qk-q-prompt">{mt(q.prompt)}</div>
             {q.media_url && <img className="qk-q-fig" src={q.media_url} alt="شکلِ سؤال" loading="lazy" />}
             {isChoice && (
                 <ol className="qk-choices">
-                    {(q.choices || []).map((c, j) => <li key={j} className={c.correct ? 'right' : ''}>{c.value}{c.correct ? ' ✓' : ''}</li>)}
+                    {(q.choices || []).map((c, j) => <li key={j} className={c.correct ? 'right' : ''}>{mt(c.value)}{c.correct ? ' ✓' : ''}</li>)}
                 </ol>
             )}
             {!isChoice && q.answer && <div className="qk-answer">پاسخ: <b>{q.answer}</b></div>}
             {(q.explanation || q.hint) && (
                 <div className="qk-extra">
-                    {q.explanation && <div>💡 {q.explanation}</div>}
-                    {q.hint && <div>🧭 راهنما: {q.hint}</div>}
+                    {q.explanation && <div>💡 {mt(q.explanation)}</div>}
+                    {q.hint && <div>🧭 راهنما: {mt(q.hint)}</div>}
                 </div>
             )}
             {meta && <div className="qk-meta">{meta}</div>}

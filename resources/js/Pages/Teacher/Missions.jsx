@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import DashLayout, { teacherMenu } from '@/Layouts/DashLayout';
 import { useSort, SortBar } from '@/lib/useSort';
+import mt from '@/lib/mathText';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const DIFF = { easy: 'آسان', medium: 'متوسط', hard: 'دشوار' };
@@ -22,6 +23,7 @@ const TYPES = [
     { v: 'worksheet', ic: '🎨', t: 'کاربرگ', d: 'یک کاربرگ را پر و ارسال کن', make: '/teacher/worksheets/create', makeT: 'ساخت کاربرگ' },
     { v: 'game', ic: '🎮', t: 'بازی', d: 'یکی از بازی‌های کلاس را کامل کن', make: '/teacher/studio', makeT: 'استودیوی بازی' },
     { v: 'exam', ic: '🧪', t: 'آزمونِ هوشمند', d: 'یک آزمونِ منتشرشده را بده', make: '/teacher/smart-exams', makeT: 'آزمایشگاه آزمون', flag: 'smart' },
+    { v: 'lab', ic: '🔬', t: 'آزمایشگاه', d: 'چند چالش با ابزارِ دست‌ورزی', make: null, flag: 'lab' },
 ];
 const TYPE_LABEL = Object.fromEntries(TYPES.map((t) => [t.v, `${t.ic} ${t.t}`]));
 
@@ -31,10 +33,12 @@ const TEMPLATES = [
     { ic: '🎧', t: 'پادکستِ روز', p: { type: 'podcast', title: 'پادکستِ امروز را گوش بده', xp_reward: 25, badge_icon: '🎧' } },
     { ic: '🔥', t: 'آزمونِ سختِ هفته', p: { type: 'quiz', title: 'آزمونِ سختِ این هفته', question_count: 10, xp_reward: 60, difficulty: 'hard', badge_icon: '🔥', pass_percent: 70 } },
     { ic: '🎮', t: 'بازیِ کلاسی', p: { type: 'game', title: 'یک بازی را کامل کن', xp_reward: 30, badge_icon: '🎮' } },
+    { ic: '🌱', t: 'مهارتِ زندگی', life: true, p: { type: 'quiz', title: 'مهارتِ زندگیِ این هفته', subject: 'مهارتِ زندگی', question_count: 3, xp_reward: 20, badge_icon: '🌟', pass_percent: 50 } },
+    { ic: '🔬', t: 'چالشِ آزمایشگاه', flag: 'lab', p: { type: 'lab', tool: 'fraction', title: 'پنج چالشِ آزمایشگاه', question_count: 5, xp_reward: 25, badge_icon: '🔬' } },
 ];
 
 export default function Missions() {
-    const { missions = [], facets = [], classrooms = [], themes = [], resources = {}, stats = {}, bankTotal = 0, smartLab = false, flash } = usePage().props;
+    const { missions = [], facets = [], classrooms = [], themes = [], resources = {}, stats = {}, bankTotal = 0, smartLab = false, labTools = [], pickIds = [], examples = null, flash } = usePage().props;
     const mst = useSort(missions, { title: 'title', subject: 'subject', lesson: 'lesson_no', count: 'question_count', active: (m) => (m.is_active ? 1 : 0) }, { id: 'teacher-missions', firstDir: { count: 'desc', active: 'desc' } });
     const [banner, setBanner] = useState(null);
     const [editId, setEditId] = useState(null);
@@ -42,15 +46,17 @@ export default function Missions() {
     useEffect(() => { if (flash?.flash) { setBanner(typeof flash.flash === 'string' ? flash.flash : flash.flash.message); window.scrollTo({ top: 0, behavior: 'smooth' }); } }, [flash]);
 
     const blank = {
-        title: '', description: '', type: 'quiz', resource_id: '', theme_id: '', subject: '', lesson_no: '',
+        title: '', description: '', type: 'quiz', resource_id: '', tool: '', theme_id: '', subject: '', lesson_no: '',
         difficulty: '', classroom_id: '', question_ids: [], question_count: 5, pass_percent: 60,
         xp_reward: 20, badge_name: '', badge_icon: '🎖️', is_active: true,
         // دوره‌ی اجرا: روزانه (با بازه‌ی اختیاری) یا فقط یک روزِ مشخص
         repeat_mode: 'daily', starts_on: '', ends_on: '',
+        example: null,
     };
-    const form = useForm(blank);
+    const form = useForm(pickIds.length ? { ...blank, question_ids: pickIds, question_count: pickIds.length } : blank);
+    useEffect(() => { if (pickIds.length) setTimeout(() => formRef.current?.scrollIntoView({ block: 'start' }), 80); }, []); // eslint-disable-line react-hooks/exhaustive-deps
     const lessons = (facets.find((s) => s.subject === form.data.subject)?.lessons) || [];
-    const types = TYPES.filter((t) => !t.flag || smartLab);
+    const types = TYPES.filter((t) => !t.flag || (t.flag === 'lab' ? labTools.length > 0 : smartLab));
     const activeType = types.find((t) => t.v === form.data.type) || types[0];
 
     const submit = (e) => {
@@ -64,15 +70,18 @@ export default function Missions() {
         form.setData({
             ...blank, ...m,
             subject: m.subject || '', lesson_no: m.lesson_no || '', difficulty: m.difficulty || '',
-            classroom_id: m.classroom_id || '', theme_id: m.theme_id || '', resource_id: m.resource_id || '',
+            classroom_id: m.classroom_id || '', theme_id: m.theme_id || '', resource_id: m.resource_id || '', tool: m.tool || '',
             question_ids: m.question_ids || [], badge_name: m.badge_name || '', badge_icon: m.badge_icon || '🎖️',
             description: m.description || '', pass_percent: m.pass_percent ?? 60,
-            repeat_mode: m.repeat_mode || 'daily', starts_on: m.starts_on || '', ends_on: m.ends_on || '',
+            repeat_mode: m.repeat_mode || 'daily', starts_on: m.starts_on || '', ends_on: m.ends_on || '', example: m.example || null,
         });
         formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
     const cancel = () => { setEditId(null); form.reset(); };
-    const applyTemplate = (t) => { setEditId(null); form.setData({ ...blank, ...t.p }); formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    const applyTemplate = (t) => {
+        // هنوز سؤالِ مهارتِ زندگی تأیید نشده → اول بسته‌ی آغازین
+        if (t.life && !facets.some((x) => x.subject === t.p.subject)) { router.visit(`${route('teacher.starter')}#life`); return; }
+        setEditId(null); form.setData({ ...blank, ...t.p }); formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     const del = (m) => confirm(`مأموریت «${m.title}» حذف شود؟`) && router.delete(route('teacher.missions.destroy', m.id), { preserveScroll: true });
     const toggle = (m) => router.post(route('teacher.missions.toggle', m.id), {}, { preserveScroll: true });
     const dup = (m) => router.post(route('teacher.missions.duplicate', m.id), {}, { preserveScroll: true });
@@ -93,7 +102,7 @@ export default function Missions() {
             <div className="panel" style={{ paddingBottom: 12 }}>
                 <div style={{ fontWeight: 800, fontSize: 13.5, marginBottom: 8 }}>⚡ شروعِ سریع — یک الگو را بزن و فقط جزئیاتش را کامل کن</div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    {TEMPLATES.map((t) => (
+                    {TEMPLATES.filter((t) => t.flag !== 'lab' || labTools.length > 0).map((t) => (
                         <button key={t.t} type="button" onClick={() => applyTemplate(t)}
                             style={{ cursor: 'pointer', fontFamily: 'inherit', border: '1px solid var(--line)', background: '#fff', borderRadius: 12, padding: '9px 14px', fontWeight: 700, fontSize: 13 }}>
                             {t.ic} {t.t}
@@ -115,7 +124,7 @@ export default function Missions() {
                     <Step n="①" t="مأموریت از کجا بیاید؟" />
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 8, marginBottom: 6 }}>
                         {types.map((ty) => (
-                            <button type="button" key={ty.v} onClick={() => { form.setData('type', ty.v); form.setData('resource_id', ''); }}
+                            <button type="button" key={ty.v} onClick={() => { form.setData((x) => ({ ...x, type: ty.v, resource_id: '', tool: ty.v === 'lab' ? x.tool || 'solids' : '' })); }}
                                 style={{ textAlign: 'right', cursor: 'pointer', fontFamily: 'inherit', borderRadius: 12, padding: 10, border: form.data.type === ty.v ? '2px solid var(--gold)' : '1px solid var(--line)', background: form.data.type === ty.v ? '#fff8e8' : '#fff' }}>
                                 <div style={{ fontSize: 22 }}>{ty.ic}</div>
                                 <div style={{ fontWeight: 800, fontSize: 13, marginTop: 2 }}>{ty.t}</div>
@@ -125,10 +134,14 @@ export default function Missions() {
                     </div>
 
                     {/* ② منبع */}
-                    <Step n="②" t={form.data.type === 'quiz' ? 'کدام سؤال‌ها؟' : `کدام ${activeType?.t}؟`} />
+                    <Step n="②" t={form.data.type === 'quiz' ? 'کدام سؤال‌ها؟' : form.data.type === 'lab' ? 'کدام ابزار؟' : `کدام ${activeType?.t}؟`} />
                     {form.data.type === 'quiz'
                         ? <BankPicker form={form} facets={facets} lessons={lessons} bankTotal={bankTotal} />
+                        : form.data.type === 'lab'
+                        ? <LabPicker form={form} tools={labTools} />
                         : <ResourcePicker form={form} type={activeType} list={resources[form.data.type] || []} />}
+
+                    {form.data.type === 'quiz' && examples && <ExampleField form={form} examples={examples} />}
 
                     {/* ③ جزئیات */}
                     <Step n="③" t="جزئیات و جایزه" />
@@ -270,6 +283,7 @@ function BankPicker({ form, facets, lessons, bankTotal }) {
 
     return (
         <div style={{ border: '1px solid var(--line)', borderRadius: 14, padding: 12, background: '#fafbff', marginBottom: 6 }}>
+            <Link href={route('teacher.starter')} style={{ display: 'inline-block', fontSize: 13, fontWeight: 800, marginBottom: 10 }}>🌱 بسته‌ی آغازین: سؤال‌های آماده‌ی ریاضی، فارسی و مهارتِ زندگی را ببین و تأیید کن ←</Link>
             {bankTotal === 0 && (
                 <div style={{ background: '#fff4e5', border: '1px solid #ffd9a8', borderRadius: 12, padding: '10px 13px', fontSize: 13, lineHeight: 1.9, marginBottom: 10 }}>
                     ⚠️ بانکِ سؤالِ تو هنوز خالی است. همین‌جا با «➕ سؤالِ تازه» بساز — سؤال در <b>بانکِ سؤال</b> هم ذخیره می‌شود و بعداً در آزمون و بازی هم به‌کار می‌آید.
@@ -353,7 +367,7 @@ function QRow({ it, pinned, onToggle }) {
         <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', border: `1px solid ${pinned ? 'var(--gold)' : 'var(--line)'}`, background: pinned ? '#fff8e8' : '#fff', borderRadius: 12, padding: 10, cursor: 'pointer' }}>
             <input type="checkbox" checked={pinned} onChange={onToggle} style={{ marginTop: 4 }} />
             <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 700, fontSize: 13.5, lineHeight: 1.9 }}>{it.prompt}</div>
+                <div style={{ fontWeight: 700, fontSize: 13.5, lineHeight: 1.9 }}>{mt(it.prompt)}</div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 5 }}>
                     {it.subject && <span className="tag tag-info" style={{ fontSize: 10.5 }}>{it.subject}</span>}
                     {it.lesson_no && <span className="tag" style={{ fontSize: 10.5, background: '#f0f3f8' }}>درس {fa(it.lesson_no)}</span>}
@@ -447,7 +461,7 @@ function QuestionMaker({ form, onSaved }) {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 240, overflowY: 'auto' }}>
                         {ai.map((s, i) => (
                             <div key={i} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 9 }}>
-                                <div style={{ fontWeight: 700, fontSize: 13, lineHeight: 1.9 }}>{s.prompt}</div>
+                                <div style={{ fontWeight: 700, fontSize: 13, lineHeight: 1.9 }}>{mt(s.prompt)}</div>
                                 <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 3 }}>✅ {(s.choices || []).find((c) => c.correct)?.value || '—'}</div>
                                 <div style={{ display: 'flex', gap: 6, marginTop: 7 }}>
                                     <button type="button" disabled={busy} className="btn btn-sm" onClick={() => save({ prompt: s.prompt, choices: s.choices || [], explanation: s.explanation || '' })}>💾 ذخیره و سنجاق</button>
@@ -458,6 +472,64 @@ function QuestionMaker({ form, onSaved }) {
                     </div>
                 </div>
             )}
+        </div>
+    );
+}
+
+/* ═══════════════════ مثالِ حل‌شده‌ی پیش از شروع ═══════════════════ */
+function ExampleField({ form, examples }) {
+    const ex = form.data.example;
+    const set = (p) => form.setData('example', { prompt: '', steps: ['', '', ''], answer: '', ...ex, ...p });
+    if (!ex) {
+        return (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '4px 0 12px' }}>
+                <span style={{ fontSize: 13, fontWeight: 700 }}>📖 مثالِ حل‌شده پیش از شروع (اختیاری):</span>
+                <select className="input" style={{ width: 'auto', maxWidth: '100%' }} value="" aria-label="انتخابِ مثالِ آماده" onChange={(e) => { const x = examples[+e.target.value]; if (x) set({ prompt: x.prompt, steps: x.steps, answer: x.answer }); }}>
+                    <option value="">انتخاب از مثال‌های آماده…</option>
+                    {examples.map((x, i) => <option key={i} value={i}>{x.grade} · {x.subject} · {x.title}</option>)}
+                </select>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => set({})}>✍️ خودم می‌نویسم</button>
+            </div>
+        );
+    }
+    return (
+        <div style={{ border: '1px solid var(--line)', borderRadius: 14, padding: 12, background: '#fffdf5', marginBottom: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <b style={{ fontSize: 13.5 }}>📖 مثالِ حل‌شده</b>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => form.setData('example', null)}>حذفِ مثال</button>
+            </div>
+            <Field label="مسئله" err={form.errors['example.prompt']}><input className="input" maxLength={400} value={ex.prompt} onChange={(e) => set({ prompt: e.target.value })} /></Field>
+            {ex.steps.map((s, i) => (
+                <Field key={i} label={`قدمِ ${fa(i + 1)}`}><textarea className="input" rows={2} maxLength={250} value={s} onChange={(e) => set({ steps: ex.steps.map((x, j) => (j === i ? e.target.value : x)) })} /></Field>
+            ))}
+            {ex.steps.length < 6 && <button type="button" className="btn btn-ghost btn-sm" onClick={() => set({ steps: [...ex.steps, ''] })}>➕ قدمِ دیگر</button>}
+            <Field label="جواب"><input className="input" maxLength={200} value={ex.answer} onChange={(e) => set({ answer: e.target.value })} /></Field>
+            <div style={{ fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.9 }}>بچه پیش از سؤالِ اول، قدم‌ها را یکی‌یکی باز می‌کند. مثال را بخوانید و مطمئن شوید با سؤال‌های همین مأموریت جور است.</div>
+        </div>
+    );
+}
+
+/* ═══════════════════ ابزارِ آزمایشگاه ═══════════════════ */
+function LabPicker({ form, tools }) {
+    return (
+        <div style={{ border: '1px solid var(--line)', borderRadius: 14, padding: 12, background: '#fafbff', marginBottom: 6 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8 }}>
+                {tools.map((t) => (
+                    <button key={t.key} type="button" aria-pressed={form.data.tool === t.key} onClick={() => form.setData('tool', t.key)}
+                        style={{ textAlign: 'start', cursor: 'pointer', fontFamily: 'inherit', borderRadius: 12, padding: 10, border: form.data.tool === t.key ? '2px solid var(--gold)' : '1px solid var(--line)', background: form.data.tool === t.key ? '#fff8e8' : '#fff' }}>
+                        <b style={{ fontSize: 13.5 }}>{t.icon} {t.name}</b>
+                        <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.8 }}>{t.desc}</div>
+                    </button>
+                ))}
+            </div>
+            {form.errors.tool && <div style={{ color: '#e8505b', fontSize: 12.5, marginTop: 6 }}>{form.errors.tool}</div>}
+            <Field label={`چند چالشِ درست لازم است؟ ${fa(form.data.question_count)}`}>
+                <input type="range" min={1} max={15} value={Math.min(15, form.data.question_count)} onChange={(e) => form.setData('question_count', +e.target.value)} style={{ width: '100%' }} />
+            </Field>
+            <div style={{ fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.9 }}>
+                سختیِ چالش‌ها با پایه‌ی کلاس تنظیم می‌شود و سرور جواب را بررسی می‌کند.{' '}
+                {form.data.tool && <a href={`/lab/${form.data.tool}`} target="_blank" rel="noreferrer">👁️ دیدنِ ابزار</a>}
+            </div>
         </div>
     );
 }

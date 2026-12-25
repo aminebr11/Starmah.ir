@@ -160,12 +160,16 @@ class EduGameWorldController extends Controller
 
         $data = $request->validate([
             'answers' => ['required', 'array'],       // { i: choiceIndex }
+            'tries' => ['nullable', 'array'],         // { i: 1|2 } — ۲ یعنی در فرصتِ دوم جواب داده
+            'practice' => ['nullable', 'array'],      // سؤال‌هایی که بعد از تمام‌شدنِ جان‌ها و بی‌امتیاز جواب داده شد
+            'practice.*' => ['integer'],
             'hints_used' => ['nullable', 'integer', 'min:0'],
             'duration_sec' => ['nullable', 'integer', 'min:0'],
         ]);
 
         // امتیازدهیِ authoritative از روی دیتابیس
         $score = 0; $max = 0; $detail = [];
+        $practice = array_flip(array_map('intval', $data['practice'] ?? []));
         foreach ($eduGame->questions->values() as $i => $q) {
             $max += $q->points;
             $correctIdx = collect($q->choices ?? [])->search(fn ($c) => ! empty($c['correct']));
@@ -174,8 +178,11 @@ class EduGameWorldController extends Controller
             // قبلاً «بی‌پاسخ» به گزینه‌ی ۰ تبدیل می‌شد و اگر پاسخِ درست گزینه‌ی اول بود، امتیاز می‌گرفت.
             $answered = $picked !== null && $picked !== '' && is_numeric($picked);
             $ok = $answered && $correctIdx !== false && (int) $picked === (int) $correctIdx;
-            if ($ok) $score += $q->points;
-            $detail[$i] = ['picked' => $answered ? (int) $picked : null, 'correct' => $ok];
+            $second = is_numeric($data['tries'][$i] ?? null) && (int) $data['tries'][$i] > 1;
+            $drill = isset($practice[$i]);
+            // فرصتِ دوم نصفِ امتیاز دارد؛ تمرینِ بعد از تمام‌شدنِ جان‌ها امتیاز ندارد
+            if ($ok && ! $drill) $score += $second ? intdiv((int) $q->points, 2) : $q->points;
+            $detail[$i] = ['picked' => $answered ? (int) $picked : null, 'correct' => $ok] + ($second ? ['second' => true] : []) + ($drill ? ['practice' => true] : []);
         }
 
         return GamificationService::oneAtATime($user->id, fn () => $this->finishOnce($request, $eduGame, $user, $data, $game, $score, $max, $detail));
@@ -219,7 +226,9 @@ class EduGameWorldController extends Controller
                     $oid = \App\Support\Objectives::forQuestion($eduGame, $q, $q->bank_id ? ($objectiveOf[$q->bank_id] ?? null) : null);
                     $objOf[$i] = $oid;
                     if ($oid && isset($detail[$i]) && $detail[$i]['picked'] !== null) {
-                        $events[] = ['objective_id' => $oid, 'bank_id' => $q->bank_id, 'correct' => $detail[$i]['correct']];
+                        $events[] = ['objective_id' => $oid, 'bank_id' => $q->bank_id,
+                            // «بلد بود» فقط وقتی که بارِ اول درست زده باشد
+                            'correct' => $detail[$i]['correct'] && empty($detail[$i]['second'])];
                     }
                 }
                 app(\App\Services\LearningService::class)->record($user, $events, 'game', $att->id, false);

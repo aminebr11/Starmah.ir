@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useForm, router, usePage } from '@inertiajs/react';
 import { useSort, SortBar, SortTh, firstName, lastName } from '@/lib/useSort';
 import { useChapters } from '@/Components/Questions/QuestionChapter';
+import mt from '@/lib/mathText';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 
@@ -132,7 +133,7 @@ export default function RemediationPanel({ data }) {
                                         {rs.sorted.map((r) => (
                                             <tr key={r.id}>
                                                 <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{r.student}</td>
-                                                <td style={{ maxWidth: 280 }}><div className="rm-q">{r.prompt}</div><small style={{ color: 'var(--muted)' }}>{r.source} — {r.title}</small></td>
+                                                <td style={{ maxWidth: 280 }}><div className="rm-q">{mt(r.prompt)}</div><small style={{ color: 'var(--muted)' }}>{r.source} — {r.title}</small></td>
                                                 <td style={{ fontSize: 12.5 }}>{r.chapter || '—'}</td>
                                                 <td>
                                                     <span className="rm-steps">{Array.from({ length: r.steps }).map((_, k) => <i key={k} className={k < r.step ? 'on' : ''} />)}</span>

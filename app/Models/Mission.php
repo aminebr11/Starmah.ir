@@ -13,13 +13,13 @@ class Mission extends Model
     use BelongsToSchool;
 
     /** انواعِ مأموریت — هرکدام به یک بخشِ موجودِ سامانه وصل است. */
-    public const TYPES = ['quiz', 'podcast', 'video', 'material', 'worksheet', 'game', 'exam'];
+    public const TYPES = ['quiz', 'podcast', 'video', 'material', 'worksheet', 'game', 'exam', 'lab'];
 
     /** انواعی که به یک «فعالیت» وصل‌اند و جایزه پس از انجامِ واقعی داده می‌شود. */
-    public const ACTIVITY_TYPES = ['podcast', 'video', 'material', 'worksheet', 'game', 'exam'];
+    public const ACTIVITY_TYPES = ['podcast', 'video', 'material', 'worksheet', 'game', 'exam', 'lab'];
 
     protected $fillable = [
-        'school_id', 'teacher_id', 'classroom_id', 'theme_id', 'title', 'description', 'type', 'resource_id',
+        'school_id', 'teacher_id', 'classroom_id', 'theme_id', 'title', 'description', 'type', 'resource_id', 'tool', 'example',
         'subject', 'lesson_no', 'difficulty', 'question_ids', 'question_count', 'pass_percent',
         'xp_reward', 'badge_name', 'badge_icon', 'is_active',
         // دوره‌ی اجرا: یک‌بار در یک تاریخ، یا تکرارِ روزانه در یک بازه
@@ -29,6 +29,7 @@ class Mission extends Model
     protected $casts = [
         'is_active' => 'boolean',
         'question_ids' => 'array',
+        'example' => 'array',
         'starts_on' => 'date',
         'ends_on' => 'date',
     ];

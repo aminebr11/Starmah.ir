@@ -11,6 +11,7 @@ const P = {
     game: 'M6 12h4M8 10v4M15 13h.01M18 11h.01M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.9 7.2A3 3 0 0 0 4.78 19c.8 0 1.56-.32 2.12-.88L9 16h6l2.1 2.12c.56.56 1.32.88 2.12.88a3 3 0 0 0 2.98-3.21l-.9-7.2A4 4 0 0 0 17.32 5z',
     target: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
     db: 'M12 8c4.97 0 9-1.34 9-3s-4.03-3-9-3-9 1.34-9 3 4.03 3 9 3zM3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5M3 12c0 1.66 4 3 9 3s9-1.34 9-3',
+    flask: 'M9 3h6M10 3v6l-5.2 9A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-3L14 9V3M7.5 15h9',
     spark: 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z',
     bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',
     msg: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
@@ -60,6 +61,6 @@ export const MENU_ICON = {
     points: 'zap', activities: 'star', groups: 'trophy', discipline: 'star', levels: 'settings', reports: 'chart', visits: 'eye', ai: 'spark', spaces: 'users',
     examreports: 'chart', familynotes: 'lock', messages: 'msg', sms: 'send', notices: 'bell', announcements: 'megaphone',
     schools: 'school', plans: 'file', curriculum: 'book', themes: 'palette', 'game-templates': 'game', 'smart-lab': 'spark',
-    integrations: 'settings', settings: 'settings', profile: 'user', users: 'users', birthdays: 'gift',
+    integrations: 'settings', settings: 'settings', profile: 'user', lab: 'flask', users: 'users', birthdays: 'gift',
     practice: 'target', gameworld: 'game', report: 'chart', team: 'trophy', board: 'trophy', content: 'book', homework: 'file', family: 'lock', audio: 'headphones', listen: 'headphones', live: 'trophy', weekly: 'send', early: 'bell', wellbeing: 'heart',
 };

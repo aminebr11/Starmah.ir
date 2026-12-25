@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import axios from 'axios';
+import Teams from '@/Components/LiveTeams';
 import '@/../css/live-contest.css';
+import mt from '@/lib/mathText';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const SHAPES = ['▲', '◆', '●', '■'];
@@ -14,6 +16,7 @@ const clock = (s) => {
 const CHEERS = ['آفرین! 🌟', 'عالی بود! 🚀', 'دمت گرم! 💪', 'فوق‌العاده! ✨', 'مثلِ قهرمان‌ها! 🏅'];
 const HUGS = ['اشکالی ندارد، بعدی مالِ توست! 💛', 'ادامه بده، داری یاد می‌گیری! 🌱', 'نزدیک بود! 💪'];
 const TIPS = ['⚡ هر چه زودتر جواب بدهی، امتیازِ بیشتری می‌گیری.', '🔥 جواب‌های درستِ پشتِ سرِ هم جایزه دارند.', '🌟 سؤالِ آخر طلایی است: امتیازش دو برابر!', '🎯 اول سؤال را کامل بخوان، بعد بزن.'];
+const CALM_TIPS = ['🌿 عجله لازم نیست؛ زودتر جواب‌دادن امتیازِ بیشتری ندارد.', '🤝 هر جوابِ درست، سهمِ تیمت را بالا می‌برد.', '📖 بعد از هر سؤال، با هم می‌بینیم چرا.', '🎯 اول سؤال را کامل بخوان، بعد بزن.'];
 const buzz = (p) => { try { navigator.vibrate?.(p); } catch { /* */ } };
 
 /** گوشی/تبلتِ دانش‌آموز در «مسابقه‌ی زنده». */
@@ -127,9 +130,10 @@ export default function LivePlay({ contest }) {
     // امتیازِ ممکن همین لحظه (با گذشتِ زمان کم می‌شود)
     const potential = s && s.phase === 'question' ? Math.round((500 + 500 * (remMs / (s.seconds * 1000))) * (s.golden ? 2 : 1)) : 0;
     const n = q?.choices.length || 4;
+    const calm = !!(s?.calm ?? contest.calm);
 
     return (
-        <div className={`lvp phase-${s?.phase || 'wait'} ${s?.golden ? 'golden' : ''} ${s?.phase === 'reveal' ? (s.mine?.correct ? 'res-ok' : 'res-no') : ''}`}>
+        <div className={`lvp ${calm ? 'calm' : ''} phase-${s?.phase || 'wait'} ${s?.golden ? 'golden' : ''} ${s?.phase === 'reveal' ? (s.mine?.correct ? 'res-ok' : 'res-no') : ''}`}>
             <Head title={`🏆 ${contest.title}`} />
             <header className="lvp-top">
                 <Link href={route('live')} className="lvp-x" aria-label="خروج">✕</Link>
@@ -138,7 +142,7 @@ export default function LivePlay({ contest }) {
                     <button type="button" className={`lvp-mus ${blocked ? 'blocked' : ''} ${muted ? 'off' : ''}`} aria-label={muted ? 'پخشِ آهنگ' : 'قطعِ آهنگ'}
                         onClick={() => (blocked ? playMusic() : setMuted(!muted))}>{blocked ? '▶🎵' : muted ? '🔇' : '🎵'}</button>
                 )}
-                {s?.me && <span className="lvp-score"><small>امتیاز</small>{fa(s.me.score)}</span>}
+                {s?.me && !calm && <span className="lvp-score"><small>امتیاز</small>{fa(s.me.score)}</span>}
             </header>
             {msg && <div className="lvp-msg">{msg}</div>}
             {stale && !msg && <div className="lvp-msg lvp-weak">📶 اینترنتِ تو ضعیف است؛ صفحه ممکن است عقب باشد… در حالِ وصل شدن</div>}
@@ -162,8 +166,17 @@ export default function LivePlay({ contest }) {
                     {s.names?.length > 0 && (
                         <div className="lvp-names">{s.names.map((nm, i) => <span key={nm + i} style={{ animationDelay: `${(i % 8) * 0.06}s` }}>{nm}</span>)}</div>
                     )}
-                    <div className="lvp-tip" key={tip}>{TIPS[tip]}</div>
+                    <div className="lvp-tip" key={tip}>{(calm ? CALM_TIPS : TIPS)[tip]}</div>
                     <div className="lvp-pulse" />
+                </main>
+            ) : s.phase === 'end' && calm ? (
+                <main className="lvp-center lvp-end">
+                    <div className="lvp-big pop">🌿</div>
+                    <h2>با هم به آخر رسیدیم!</h2>
+                    {s.summary && <p className="lvp-calmsum">تو {fa(s.summary.correct)} تا از {fa(s.total)} سؤال را درست جواب دادی.</p>}
+                    <Teams rows={s.teams} />
+                    {s.summary?.xp > 0 && <p className="lvp-note">🎁 +{fa(s.summary.xp)} امتیاز به کارنامه‌ات اضافه شد.</p>}
+                    <Link href={route('live')} className="lvp-btn">بازگشت به مسابقه‌ها</Link>
                 </main>
             ) : s.phase === 'end' ? (
                 <main className="lvp-center lvp-end">
@@ -198,7 +211,7 @@ export default function LivePlay({ contest }) {
                             <>
                                 <div className="lvp-big pop">🎉</div>
                                 <h2>{CHEERS[s.current % CHEERS.length]}</h2>
-                                <div className="lvp-points">+{fa(s.mine.points)}</div>
+                                {calm ? <p className="lvp-calmsum">سهمِ تیمت بالا رفت 🤝</p> : <div className="lvp-points">+{fa(s.mine.points)}</div>}
                                 {s.golden && <div className="lvp-golden-tag">🌟 امتیازِ دوبرابرِ سؤالِ طلایی</div>}
                                 {s.me?.streak >= 2 && <div className="lvp-streak">🔥 {fa(s.me.streak)} درستِ پشتِ سرِ هم!</div>}
                             </>
@@ -214,7 +227,9 @@ export default function LivePlay({ contest }) {
                             <h2>زمان تمام شد!</h2>
                         </>
                     )}
-                    {(!s.mine || !s.mine.correct) && q && <p className="lvp-right">جوابِ درست: <b className={`lvp-chip c${s.answer}`}>{SHAPES[s.answer]} <span dir={dirOf(q.choices[s.answer])}>{q.choices[s.answer]}</span></b></p>}
+                    {(!s.mine || !s.mine.correct) && q && <p className="lvp-right">جوابِ درست: <b className={`lvp-chip c${s.answer}`}>{SHAPES[s.answer]} <span dir={dirOf(q.choices[s.answer])}>{mt(q.choices[s.answer])}</span></b></p>}
+                    {s.why && <div className="lvp-why"><b>💡 چرا؟</b> {mt(s.why)}</div>}
+                    {calm && <Teams rows={s.teams} />}
                     {s.me?.rank && (
                         <div className="lvp-rank">
                             <span>رتبه‌ی تو</span>
@@ -232,10 +247,10 @@ export default function LivePlay({ contest }) {
                         <span className="lvp-qn">سؤالِ {fa(s.current + 1)} از {fa(s.total)}</span>
                         {endsIn != null && <span className={`lvp-endsin ${endsIn <= 60 ? 'low' : ''}`}>🏁 {clock(endsIn)}</span>}
                         {s.golden && <span className="lvp-golden-tag">🌟 طلایی ×۲</span>}
-                        {leadMs === 0 && <span className={`lvp-time ${left <= 5 ? 'low' : ''}`}>⏱ {fa(left)}</span>}
+                        {leadMs === 0 && <span className={`lvp-time ${left <= 5 && !calm ? 'low' : ''}`}>⏱ {fa(left)}</span>}
                     </div>
                     <div className="lvp-tbar"><i style={{ width: `${leadMs > 0 ? 100 : Math.min(100, (remMs / (s.seconds * 1000)) * 100)}%` }} /></div>
-                    <div className="lvp-prompt" dir={dirOf(q?.prompt)}>{q?.prompt}</div>
+                    <div className="lvp-prompt" dir={dirOf(q?.prompt)}>{mt(q?.prompt)}</div>
                     {leadMs > 0 ? (
                         <div className="lvp-center lvp-ready">
                             <span>آماده باش…</span>
@@ -250,11 +265,11 @@ export default function LivePlay({ contest }) {
                         </div>
                     ) : (
                         <>
-                            <div className="lvp-potential">⚡ امتیازِ این لحظه: <b>{fa(potential)}</b></div>
+                            {calm ? <div className="lvp-potential">🌿 عجله نکن؛ خوب فکر کن.</div> : <div className="lvp-potential">⚡ امتیازِ این لحظه: <b>{fa(potential)}</b></div>}
                             <div className={`lvp-tiles n${n}`}>
                                 {q?.choices.map((c, k) => (
                                     <button key={k} type="button" className={`lvp-tile c${k}`} onClick={() => answer(k)} disabled={left <= 0}>
-                                        <i>{SHAPES[k]}</i><span dir={dirOf(c)}>{c}</span>
+                                        <i>{SHAPES[k]}</i><span dir={dirOf(c)}>{mt(c)}</span>
                                     </button>
                                 ))}
                             </div>

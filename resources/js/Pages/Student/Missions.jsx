@@ -15,6 +15,7 @@ const TYPE_META = {
     material:  { ic: '📄', label: 'جزوه و فایل', go: 'برو به جزوه‌ها', c1: '#3d7bf0', c2: '#2555c0' },
     worksheet: { ic: '🎨', label: 'کاربرگ', go: 'برو به کاربرگ‌ها', c1: '#f0952e', c2: '#c06712' },
     game:      { ic: '🎮', label: 'بازی', go: 'برو به بازی‌ها', c1: '#2bb673', c2: '#0f9d58' },
+    lab:       { ic: '🔬', label: 'آزمایشگاه', go: 'برو به آزمایشگاه', c1: '#4c6fff', c2: '#2c46c0' },
     exam:      { ic: '🧪', label: 'آزمونِ هوشمند', go: 'برو به آزمون‌ها', c1: '#00a3b4', c2: '#00727e' },
 };
 const meta = (t) => TYPE_META[t] || TYPE_META.quiz;
@@ -304,7 +305,7 @@ function MissionCard({ m }) {
             )}
 
             <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', fontSize: 12 }}>
-                {m.type === 'quiz' && <span className="k3-chip">📝 {fa(m.question_count)} سؤال</span>}
+                {(m.type === 'quiz' || m.type === 'lab') && <span className="k3-chip">📝 {fa(m.question_count)} {m.type === 'lab' ? 'چالش' : 'سؤال'}</span>}
                 <span className="k3-chip">⚡ {fa(m.xp_reward)}</span>
                 {m.badge_name && <span className="k3-chip">🎖️ {m.badge_name}</span>}
                 {m.teacher && <span className="k3-chip">👩‍🏫 {m.teacher}</span>}

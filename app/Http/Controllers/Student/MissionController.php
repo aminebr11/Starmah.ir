@@ -245,12 +245,16 @@ class MissionController extends Controller
             'worksheet' => $rid ? '/worksheets/' . $rid : '/class-content',
             'game' => $rid ? '/game-world/' . $rid . '/play' : '/game-world',
             'exam' => $rid ? '/student/smart-exams/' . $rid . '/take' : '/student/smart-exams',
+            'lab' => $m->tool ? '/lab/' . $m->tool . '?mission=' . $m->id : '/lab',
             default => null,
         };
     }
 
     private function resourceTitle(Mission $m): ?string
     {
+        if ($m->type === 'lab') {
+            return \App\Support\Lab::TOOLS[$m->tool]['name'] ?? null;
+        }
         if (! $m->resource_id) {
             return null;
         }
@@ -283,6 +287,10 @@ class MissionController extends Controller
                 ->when($rid, fn ($q) => $q->where('class_content_id', $rid))
                 ->whereHas('content', fn ($q) => $q->where('type', $m->type)->where('teacher_id', $m->teacher_id))
                 ->exists();
+        }
+
+        if ($m->type === 'lab') {
+            return \App\Models\LabRun::solvedToday($user->id, $m->tool) >= max(1, (int) $m->question_count);
         }
 
         return match ($m->type) {
@@ -392,6 +400,7 @@ class MissionController extends Controller
             'subject' => $mission->subject, 'xp_reward' => XpRules::apply($user, 'mission', (int) $mission->xp_reward),
             'pass_percent' => $mission->pass_percent ?? 60,
             'badge_name' => $mission->badge_name, 'badge_icon' => $mission->badge_icon,
+            'example' => $mission->example,
         ]);
     }
 

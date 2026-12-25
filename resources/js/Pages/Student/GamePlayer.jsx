@@ -6,9 +6,11 @@ import Confetti from '@/Components/Confetti';
 import SendState, { useSendResult } from '@/Components/SendState';
 import useGameSound from '@/hooks/useGameSound';
 import ReadAloud from '@/Components/ReadAloud';
+import mt from '@/lib/mathText';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const CHEER = ['آفرین! 🎉', 'عالی بود! 🌟', 'ایول! 💪', 'درسته! ✅', 'کارِت درسته! 🚀'];
+const AGAIN = ['نزدیک بودی! یک بارِ دیگر فکر کن 🤔', 'هنوز نه! یک فرصتِ دیگر داری 💛', 'سؤال را دوباره بخوان و باز بزن 🌱'];
 const NUDGE = ['اشکالی نداره، ادامه بده! 💛', 'دفعه‌ی بعد می‌گیریش! 🙂', 'یاد گرفتن مهم‌تره! 🌱'];
 
 export default function GamePlayer() {
@@ -31,6 +33,10 @@ export default function GamePlayer() {
     const [answers, setAnswers] = useState({});
     const [picked, setPicked] = useState(null);
     const [revealed, setRevealed] = useState(false);
+    const [missed, setMissed] = useState(null);      // گزینه‌ی اشتباهِ بارِ اول؛ یک فرصتِ دیگر می‌ماند
+    const [tries, setTries] = useState({});
+    const [practice, setPractice] = useState([]);    // سؤال‌هایی که بعد از تمام‌شدنِ جان‌ها و فقط برای تمرین جواب داده شد
+    const [training, setTraining] = useState(false);
     const [hintN, setHintN] = useState(0);
     const [hintsUsed, setHintsUsed] = useState(0);
     const [done, setDone] = useState(false);
@@ -68,11 +74,19 @@ export default function GamePlayer() {
         if (revealed) return;
         sound.play('click');
         const ok = ci === correctIdx;
+        const second = missed !== null;
+        // بارِ اولِ اشتباه: جواب لو نمی‌رود و جانی کم نمی‌شود (در سؤالِ دوگزینه‌ای فرصتِ دوم یعنی خودِ جواب)
+        if (!ok && !second && q.choices.length > 2) {
+            setMissed(ci); setShake(true); setTimeout(() => setShake(false), 500); sound.play('wrong');
+            return;
+        }
         setPicked(ci); setRevealed(true);
         setAnswers({ ...answers, [step]: ci });
+        setTries({ ...tries, [step]: second ? 2 : 1 });
+        if (training) setPractice([...practice, step]);
         if (ok) {
             const nc = correctCount + 1;
-            setScore(score + (q.points || 10));
+            setScore(score + (training ? 0 : second ? Math.floor((q.points || 10) / 2) : (q.points || 10)));
             setCorrect(nc);
             setFx(Date.now());
             setConfetti(Date.now());
@@ -82,15 +96,16 @@ export default function GamePlayer() {
             setShake(true);
             setTimeout(() => setShake(false), 500);
             sound.play('wrong');
-            if (rules.lives) setLives((l) => Math.max(0, l - 1));
+            if (rules.lives && !training) setLives((l) => Math.max(0, l - 1));
         }
     };
 
     const next = () => {
         sound.play('click');
-        const outOfLives = rules.lives && lives <= 0;
-        if (step < total - 1 && !outOfLives) {
-            setStep(step + 1); setPicked(null); setRevealed(false); setHintN(0);
+        // تمام‌شدنِ جان بازی را نمی‌بندد؛ بقیه‌ی سؤال‌ها تمرینِ بی‌امتیاز می‌شوند
+        if (rules.lives && lives <= 0) setTraining(true);
+        if (step < total - 1) {
+            setStep(step + 1); setPicked(null); setMissed(null); setRevealed(false); setHintN(0);
         } else finish();
     };
 
@@ -102,7 +117,7 @@ export default function GamePlayer() {
         // در پیش‌نمایشِ معلم هیچ‌چیز به سرور نمی‌رود: نه تلاشی ثبت می‌شود نه امتیازی
         if (preview) return;
         const duration = Math.round((Date.now() - startRef.current) / 1000);
-        send(route('gameworld.finish', game.id), { answers, hints_used: hintsUsed, duration_sec: duration }, (d) => setResult(d.message));
+        send(route('gameworld.finish', game.id), { answers, tries, practice, hints_used: hintsUsed, duration_sec: duration }, (d) => setResult(d.message));
     };
 
     const useHint = () => { if (hintN < 2) { sound.play('tick'); setHintN(hintN + 1); setHintsUsed(hintsUsed + 1); } };
@@ -166,6 +181,12 @@ export default function GamePlayer() {
                     </div>
                 )}
 
+                {training && !done && (
+                    <div className="k3-card" style={{ marginTop: 12, padding: '11px 15px', fontSize: 13.5, lineHeight: 1.9 }}>
+                        🌱 <b>جان‌ها تمام شد، ولی بازی ادامه دارد.</b> بقیه‌ی سؤال‌ها فقط برای یادگرفتن است و امتیاز ندارد.
+                    </div>
+                )}
+
                 {/* نوار پیشرفت */}
                 <div style={{ height: 12, borderRadius: 8, background: 'rgba(255,255,255,.14)', overflow: 'hidden', margin: '14px 0' }}>
                     <div style={{ width: `${pct}%`, height: '100%', background: 'linear-gradient(90deg,var(--gp1),var(--gacc))', transition: 'width .5s' }} />
@@ -175,11 +196,11 @@ export default function GamePlayer() {
                 {!done && q && (
                     <div className="k3-card">
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
-                            <span style={{ fontSize: 12.5, opacity: .75 }}>سؤال {fa(step + 1)} از {fa(total)} · ⚡ {fa(q.points)}</span>
+                            <span style={{ fontSize: 12.5, opacity: .75 }}>سؤال {fa(step + 1)} از {fa(total)} · {training ? '🌱 تمرین' : <>⚡ {fa(missed !== null ? Math.floor(q.points / 2) : q.points)}</>}</span>
                             {a11y?.readAloud !== false && <ReadAloud text={q.prompt} />}
                         </div>
                         {q.media && <img src={q.media} alt="" style={{ maxWidth: '100%', borderRadius: 12, marginBottom: 10 }} />}
-                        <div style={{ fontWeight: 800, fontSize: a11y?.largeText ? 23 : 18, lineHeight: 2 }}>{q.prompt}</div>
+                        <div style={{ fontWeight: 800, fontSize: a11y?.largeText ? 23 : 18, lineHeight: 2 }}>{mt(q.prompt)}</div>
 
                         <div style={{ display: 'grid', gap: 10, marginTop: 16, gridTemplateColumns: q.choices.length > 2 ? '1fr 1fr' : '1fr' }}>
                             {q.choices.map((c, ci) => {
@@ -189,19 +210,26 @@ export default function GamePlayer() {
                                     else if (ci === picked && ci !== correctIdx) { bg = 'linear-gradient(180deg,#e8505b,#b03340)'; bd = '2px solid #ffb3b3'; }
                                 } else if (ci === picked) { bg = 'linear-gradient(180deg,var(--gp1),var(--gp2))'; }
                                 return (
-                                    <button key={ci} onClick={() => answer(ci)} disabled={revealed}
-                                        style={{ padding: 15, borderRadius: 15, fontWeight: 800, cursor: revealed ? 'default' : 'pointer', fontFamily: 'inherit', fontSize: 16, color: '#fff', transition: '.15s', background: bg, border: bd, boxShadow: 'inset 0 2px 4px rgba(0,0,0,.2)' }}>
-                                        {c.value}{revealed && ci === correctIdx ? ' ✅' : (revealed && ci === picked && ci !== correctIdx ? ' ❌' : '')}
+                                    <button key={ci} onClick={() => answer(ci)} disabled={revealed || ci === missed}
+                                        style={{ padding: 15, borderRadius: 15, fontWeight: 800, cursor: revealed ? 'default' : 'pointer', opacity: ci === missed && !(revealed && ci === correctIdx) ? .45 : 1, textDecoration: ci === missed ? 'line-through' : 'none', fontFamily: 'inherit', fontSize: 16, color: '#fff', transition: '.15s', background: bg, border: bd, boxShadow: 'inset 0 2px 4px rgba(0,0,0,.2)' }}>
+                                        {mt(c.value)}{revealed && ci === correctIdx ? ' ✅' : (revealed && ci === picked && ci !== correctIdx ? ' ❌' : '')}
                                     </button>
                                 );
                             })}
                         </div>
 
+                        {!revealed && missed !== null && (
+                            <div role="status" style={{ marginTop: 12, background: 'rgba(255,209,92,.2)', border: '1px solid rgba(255,209,92,.6)', borderRadius: 14, padding: '10px 13px', fontSize: 14, lineHeight: 1.9 }}>
+                                <b>{AGAIN[step % AGAIN.length]}</b>
+                                {q.hint1 && hintN < 1 && <div>💡 {mt(q.hint1)}</div>}
+                            </div>
+                        )}
+
                         {!revealed && (q.hint1 || q.hint2) && (
                             <div style={{ marginTop: 12 }}>
                                 <button onClick={useHint} disabled={hintN >= 2 || (!q.hint2 && hintN >= 1)} className="k3-btn ghost" style={{ fontSize: 13 }}>💡 راهنما</button>
-                                {hintN >= 1 && q.hint1 && <div style={{ marginTop: 8, fontSize: 13, opacity: .9 }}>💡 {q.hint1}</div>}
-                                {hintN >= 2 && q.hint2 && <div style={{ marginTop: 6, fontSize: 13, opacity: .9 }}>💡 {q.hint2}</div>}
+                                {hintN >= 1 && q.hint1 && <div style={{ marginTop: 8, fontSize: 13, opacity: .9 }}>💡 {mt(q.hint1)}</div>}
+                                {hintN >= 2 && q.hint2 && <div style={{ marginTop: 6, fontSize: 13, opacity: .9 }}>💡 {mt(q.hint2)}</div>}
                             </div>
                         )}
 
@@ -210,9 +238,9 @@ export default function GamePlayer() {
                                 <div style={{ fontWeight: 800, fontSize: 15, color: picked === correctIdx ? '#7be05a' : '#ffb3b3' }}>
                                     {picked === correctIdx ? CHEER[step % CHEER.length] : NUDGE[step % NUDGE.length]}
                                 </div>
-                                {q.explanation && <div style={{ marginTop: 8, background: 'rgba(255,255,255,.08)', borderRadius: 12, padding: '10px 12px', fontSize: 13.5, lineHeight: 1.9 }}>📚 {q.explanation}</div>}
+                                {q.explanation && <div style={{ marginTop: 8, background: 'rgba(255,255,255,.08)', borderRadius: 12, padding: '10px 12px', fontSize: 13.5, lineHeight: 1.9 }}>📚 {mt(q.explanation)}</div>}
                                 <button onClick={next} className="k3-btn" style={{ width: '100%', marginTop: 14, fontSize: 16 }}>
-                                    {step < total - 1 && !(rules.lives && lives <= 0) ? 'سؤال بعدی ←' : '🏁 پایان بازی'}
+                                    {step < total - 1 ? (rules.lives && lives <= 0 && !training ? 'ادامه برای تمرین ←' : 'سؤال بعدی ←') : '🏁 پایان بازی'}
                                 </button>
                             </div>
                         )}
@@ -381,5 +409,5 @@ function Finish({ score, total, correct, result, rules, gameId, noXp, preview, s
     );
 }
 function Metric({ v, l }) {
-    return <div style={{ background: 'rgba(255,255,255,.1)', borderRadius: 14, padding: '12px 16px' }}><b style={{ fontSize: 20, color: 'var(--gacc)' }}>{v}</b><div style={{ fontSize: 11.5, opacity: .8 }}>{l}</div></div>;
+    return <div style={{ background: 'rgba(255,255,255,.1)', borderRadius: 14, padding: '12px 16px' }}><b style={{ fontSize: 20, color: 'var(--gacc)' }}>{v}</b><div style={{ fontSize: 12, opacity: .8 }}>{l}</div></div>;
 }

@@ -43,10 +43,10 @@ class PlayController extends Controller
             'history' => $history,
             'contests' => $list->map(function ($c) use ($mine) {
                 $p = $mine[$c->id] ?? null;
-                $rank = $p && $c->phase === 'end' ? LiveContestPlayer::where('live_contest_id', $c->id)->where('score', '>', (int) $p->score)->count() + 1 : null;
+                $rank = $p && $c->phase === 'end' && ! $c->calm() ? LiveContestPlayer::where('live_contest_id', $c->id)->where('score', '>', (int) $p->score)->count() + 1 : null;
 
                 return [
-                    'id' => $c->id, 'title' => $c->title, 'phase' => $c->phase, 'questions' => $c->total(),
+                    'id' => $c->id, 'title' => $c->title, 'calm' => $c->calm(), 'phase' => $c->phase, 'questions' => $c->total(),
                     'when' => LiveContestController::when($c), 'date' => Jalali::format($c->created_at),
                     'starts_in' => $c->phase === 'lobby' && $c->starts_at ? max(0, (int) now()->diffInSeconds($c->starts_at, false)) : null,
                     'ends' => LiveContestController::endLabel($c),
@@ -64,7 +64,7 @@ class PlayController extends Controller
         }
 
         return Inertia::render('Student/LivePlay', ['contest' => ['id' => $contest->id, 'title' => $contest->title, 'total' => $contest->total(), 'seconds' => $contest->seconds,
-            'music' => $this->trackId($contest)]]);
+            'calm' => $contest->calm(), 'music' => $this->trackId($contest)]]);
     }
 
     /** وضعیتِ سبک برای گوشیِ دانش‌آموز (هر ۱٫۵ ثانیه). */
@@ -84,7 +84,8 @@ class PlayController extends Controller
         $mine = $question ? LiveContestAnswer::where('live_contest_id', $contest->id)->where('student_id', $user->id)->where('q_index', $q)->first() : null;
         $ranking = $player && in_array($contest->phase, ['reveal', 'end'], true) ? $contest->ranking($user->id) : null;
         $row = $ranking?->firstWhere('id', $user->id);
-        $above = $row && $row['rank'] > 1 ? $ranking[$row['rank'] - 2] : null;
+        $calm = $contest->calm();
+        $above = ! $calm && $row && $row['rank'] > 1 ? $ranking[$row['rank'] - 2] : null;
         $online = $contest->live() ? LiveContestPlayer::where('live_contest_id', $contest->id)->where('last_seen_at', '>=', now()->subSeconds(20))->count() : null;
 
         return response()->json([
@@ -97,18 +98,22 @@ class PlayController extends Controller
                 ? max(0, (int) now()->diffInSeconds($contest->starts_at, false)) : null,
             'question' => $question ? ['prompt' => $question['prompt'], 'choices' => $question['choices']] : null,
             'answer' => $contest->phase === 'reveal' && $question ? $question['answer'] : null,
+            // توضیحِ جواب فقط بعد از بسته‌شدنِ سؤال
+            'why' => $contest->phase === 'reveal' && $question ? ($question['why'] ?? null) : null,
+            'calm' => $calm,
+            'teams' => $calm && in_array($contest->phase, ['reveal', 'end'], true) ? $contest->teams($user->id) : null,
             'mine' => $mine ? ['choice' => $mine->choice, 'correct' => $contest->phase === 'reveal' ? $mine->correct : null,
                 'points' => $contest->phase === 'reveal' ? $mine->points : null] : null,
             'me' => $player ? [
-                'score' => (int) $player->score, 'correct' => (int) $player->correct, 'streak' => (int) $player->streak,
-                'rank' => $row['rank'] ?? null, 'delta' => $row['delta'] ?? 0,
+                'score' => (int) $player->score, 'correct' => (int) $player->correct, 'streak' => $calm ? 0 : (int) $player->streak,
+                'rank' => $calm ? null : ($row['rank'] ?? null), 'delta' => $calm ? 0 : ($row['delta'] ?? 0),
                 'gap' => $above ? max(1, $above['score'] - $row['score']) : null, 'above' => $above['name'] ?? null,
             ] : null,
             'answered' => $question ? LiveContestAnswer::where('live_contest_id', $contest->id)->where('q_index', $q)->count() : null,
             'online' => $online,
             'players' => $contest->phase === 'lobby' || $contest->phase === 'end' ? $contest->players()->count() : null,
             'names' => $contest->phase === 'lobby' ? $contest->players()->with('student:id,name')->latest('id')->limit(24)->get()->map(fn ($p) => $p->student?->name)->filter()->values() : null,
-            'podium' => $contest->phase === 'end' ? $ranking?->take(3)->values() ?? $contest->ranking($user->id)->take(3)->values() : null,
+            'podium' => $contest->phase === 'end' && ! $calm ? $ranking?->take(3)->values() ?? $contest->ranking($user->id)->take(3)->values() : null,
             'summary' => $contest->phase === 'end' && $row ? $contest->summaryFor($user->id, $row['rank']) : null,
         ]);
     }

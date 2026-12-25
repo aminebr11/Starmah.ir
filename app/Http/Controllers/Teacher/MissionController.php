@@ -7,6 +7,7 @@ use App\Models\Announcement;
 use App\Models\Classroom;
 use App\Models\ClassContent;
 use App\Models\EduGame;
+use App\Models\LabRun;
 use App\Models\Mission;
 use App\Models\SmartExam;
 use App\Models\SmartQuestionBank;
@@ -15,7 +16,9 @@ use App\Models\Worksheet;
 use App\Services\SmartExamAiService;
 use App\Support\BankAccess;
 use App\Support\Jalali;
+use App\Support\Lab;
 use App\Support\SmartLab;
+use App\Support\StarterPack;
 use App\Support\WorksheetAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -58,7 +61,7 @@ class MissionController extends Controller
                 'difficulty' => $m->difficulty, 'question_count' => $m->question_count,
                 'question_ids' => $m->question_ids ?: [], 'pass_percent' => $m->pass_percent ?? 60,
                 'xp_reward' => $m->xp_reward, 'badge_name' => $m->badge_name, 'badge_icon' => $m->badge_icon,
-                'classroom_id' => $m->classroom_id, 'theme_id' => $m->theme_id, 'resource_id' => $m->resource_id,
+                'classroom_id' => $m->classroom_id, 'theme_id' => $m->theme_id, 'resource_id' => $m->resource_id, 'tool' => $m->tool, 'example' => $m->example,
                 'resource_title' => $this->resourceTitle($m),
                 'is_active' => $m->is_active,
                 'repeat_mode' => $m->repeat_mode ?? 'daily',
@@ -84,6 +87,10 @@ class MissionController extends Controller
                 ->orderBy('sort')->get(['id', 'name', 'emoji'])
                 ->map(fn ($t) => ['id' => $t->id, 'name' => $t->name, 'emoji' => $t->emoji])->values(),
             'resources' => $this->resources($teacher),
+            'labTools' => LabRun::ready() ? collect(Lab::TOOLS)->map(fn ($t, $k) => ['key' => $k] + $t)->values() : [],
+            // از «بسته‌ی آغازین»: سؤال‌های تازه‌تأییدشده در فرم انتخاب شوند
+            'pickIds' => $this->pickIds($request, $teacher),
+            'examples' => $this->exampleReady() ? StarterPack::examples(BankAccess::teacherGrades($teacher)) : null,
             'smartLab' => SmartLab::enabledFor($teacher),
             'stats' => $this->stats($teacher),
         ]);
@@ -134,6 +141,12 @@ class MissionController extends Controller
             return ['ok' => true, 'note' => "{$n} سؤال در دسترس است."];
         }
 
+        if ($type === 'lab') {
+            return isset(Lab::TOOLS[$m->tool])
+                ? ['ok' => true, 'note' => Jalali::fa((string) $m->question_count) . ' چالش با این ابزار؛ سرور درستی‌اش را بررسی می‌کند.']
+                : ['ok' => false, 'note' => 'ابزارِ آزمایشگاه انتخاب نشده است.'];
+        }
+
         if ($m->resource_id && ! $this->resourceTitle($m)) {
             return ['ok' => false, 'note' => 'موردی که انتخاب شده دیگر وجود ندارد یا منتشر نیست.'];
         }
@@ -143,6 +156,9 @@ class MissionController extends Controller
 
     private function resourceTitle(Mission $m): ?string
     {
+        if ($m->type === 'lab') {
+            return Lab::TOOLS[$m->tool]['name'] ?? null;
+        }
         if (! $m->resource_id) {
             return null;
         }
@@ -369,7 +385,7 @@ class MissionController extends Controller
             $label = [
                 'quiz' => '🧠 چند سؤال', 'podcast' => '🎧 یک پادکست', 'video' => '🎬 یک ویدیو',
                 'material' => '📄 یک جزوه', 'worksheet' => '🎨 یک کاربرگ', 'game' => '🎮 یک بازی',
-                'exam' => '🧪 یک آزمون',
+                'exam' => '🧪 یک آزمون', 'lab' => '🔬 چند چالشِ آزمایشگاه',
             ][$mission->type] ?? '🎯 یک مأموریت';
 
             $payload = [
@@ -423,6 +439,27 @@ class MissionController extends Controller
         return back()->with('flash', 'مأموریت حذف شد ✅');
     }
 
+    private function exampleReady(): bool
+    {
+        return \App\Support\DbSchema::hasColumn('missions', 'example');
+    }
+
+    private function pickIds(Request $request, $teacher): array
+    {
+        $ids = array_slice(array_filter(array_map('intval', explode(',', (string) $request->query('pick', '')))), 0, 30);
+
+        return $ids ? BankAccess::visibleQuery($teacher)->whereIn('id', $ids)->pluck('id')->all() : [];
+    }
+
+    /** مثالِ حل‌شده: بدونِ مسئله یا بدونِ قدم معنی ندارد. */
+    private function example(?array $e): ?array
+    {
+        $steps = array_values(array_filter(array_map(fn ($s) => trim((string) $s), $e['steps'] ?? [])));
+        $prompt = trim((string) ($e['prompt'] ?? ''));
+
+        return $prompt !== '' && $steps ? ['prompt' => $prompt, 'steps' => $steps, 'answer' => trim((string) ($e['answer'] ?? ''))] : null;
+    }
+
     private function payload(array $data, $user): array
     {
         $type = $data['type'] ?? 'quiz';
@@ -432,7 +469,7 @@ class MissionController extends Controller
             'school_id' => $user->school_id, 'teacher_id' => $user->id,
             'classroom_id' => $data['classroom_id'] ?? null,
             'theme_id' => $data['theme_id'] ?? null,
-            'resource_id' => $type === 'quiz' ? null : ($data['resource_id'] ?? null),
+            'resource_id' => in_array($type, ['quiz', 'lab'], true) ? null : ($data['resource_id'] ?? null),
             'title' => $data['title'], 'description' => $data['description'] ?? null,
             'type' => $type,
             'subject' => $type === 'quiz' ? ($data['subject'] ?? null) : null,
@@ -449,7 +486,8 @@ class MissionController extends Controller
             'repeat_mode' => $repeat = ($data['repeat_mode'] ?? 'daily'),
             'starts_on' => $data['starts_on'] ?? ($repeat === 'once' ? now()->toDateString() : null),
             'ends_on' => $repeat === 'once' ? null : ($data['ends_on'] ?? null),
-        ];
+        ] + (LabRun::ready() ? ['tool' => $type === 'lab' ? $data['tool'] : null] : [])
+            + ($this->exampleReady() ? ['example' => $type === 'quiz' ? $this->example($data['example'] ?? null) : null] : []);
     }
 
     private function validated(Request $request): array
@@ -459,6 +497,12 @@ class MissionController extends Controller
             'description' => ['nullable', 'string', 'max:400'],
             'type' => ['nullable', 'in:' . implode(',', Mission::TYPES)],
             'resource_id' => ['nullable', 'integer'],
+            'tool' => ['nullable', 'required_if:type,lab', 'in:' . implode(',', array_keys(Lab::TOOLS))],
+            'example' => ['nullable', 'array'],
+            'example.prompt' => ['nullable', 'string', 'max:400'],
+            'example.steps' => ['nullable', 'array', 'max:6'],
+            'example.steps.*' => ['nullable', 'string', 'max:250'],
+            'example.answer' => ['nullable', 'string', 'max:200'],
             'theme_id' => ['nullable', 'integer', 'exists:themes,id'],
             'subject' => ['nullable', 'string', 'max:120'],
             'lesson_no' => ['nullable', 'string', 'max:40'],
@@ -477,6 +521,7 @@ class MissionController extends Controller
             'starts_on' => ['nullable', 'date'],
             'ends_on' => ['nullable', 'date', 'after_or_equal:starts_on'],
         ], [
+            'tool.required_if' => 'یکی از ابزارهای آزمایشگاه را انتخاب کنید.',
             'ends_on.after_or_equal' => 'تاریخِ پایان نمی‌تواند پیش از تاریخِ شروع باشد.',
         ]);
     }
