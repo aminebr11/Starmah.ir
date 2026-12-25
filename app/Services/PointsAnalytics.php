@@ -97,8 +97,18 @@ class PointsAnalytics
      * رتبه بر پایه‌ی جمعِ تجمعیِ امتیاز از ابتدای سال است (نه فقط همان هفته)،
      * چون سؤال «رتبه در کلاس از ابتدای سال» همین را می‌خواهد.
      */
-    public function studentTrend(User $student, ?int $jy = null): array
+    public function studentTrend(User $student, ?int $jy = null, bool $ranks = true): array
     {
+        if (! $ranks) {
+            // برای بچه و خانواده: فقط پیشرفتِ خودش؛ رتبه و میانگینِ کلاس به مرورگر نمی‌رود
+            $t = $this->studentTrend($student, $jy);
+            $hide = array_flip(['class_rank', 'class_size', 'school_rank', 'school_size', 'class_avg', 'best_rank', 'rank_delta']);
+            $t['points'] = array_map(fn ($p) => array_diff_key($p, $hide), $t['points']);
+            $t['summary'] = array_diff_key($t['summary'], $hide);
+
+            return $t;
+        }
+
         $jy ??= SchoolCalendar::schoolYearOf();
         $weeks = SchoolCalendar::weeksSoFar($jy);
         if (! $weeks) return ['year' => $jy, 'label' => SchoolCalendar::yearLabel($jy), 'points' => [], 'summary' => []];

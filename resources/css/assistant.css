@@ -361,3 +361,11 @@
 :root .assistant-fab.mahoo-fab.is-placed.is-placed{bottom:calc(var(--mh-b,18px) + var(--sab,0px))!important}
 :root .assistant-fab.mahoo-fab.is-placed.on-left{left:14px!important;right:auto!important}
 :root .assistant-fab.mahoo-fab.is-placed.on-right{right:14px!important;left:auto!important}
+
+/* کنار رفتن از روی نوشته و دکمه: فقط گوشه‌ای از ماهو پیداست و با لمس کامل باز می‌شود */
+.assistant-fab.mahoo-fab{transition:transform .35s cubic-bezier(.3,1.2,.5,1),opacity .25s,box-shadow .2s}
+.mahoo-fab.is-tuck.to-left{transform:translateX(calc(-100% + 6px)) rotate(14deg)}
+.mahoo-fab.is-tuck.to-right{transform:translateX(calc(100% - 6px)) rotate(-14deg)}
+.mahoo-fab.is-tuck .mahoo-fab-dot{opacity:0}
+@media(max-width:900px){.assistant-fab.mahoo-fab{width:56px;height:56px}.mahoo-fab .mahoo{width:49px;height:49px}}
+@media(prefers-reduced-motion:reduce){.assistant-fab.mahoo-fab{transition:none}}

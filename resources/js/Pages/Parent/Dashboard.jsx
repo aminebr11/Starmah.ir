@@ -62,12 +62,6 @@ export default function Dashboard() {
                                     {r.classroom ? `کلاسِ ${r.classroom}` : ''}{r.teacher ? ` · معلم: ${r.teacher}` : ''}{r.team ? ` · تیمِ ${r.team.name}` : ''}
                                 </div>
                             </div>
-                            {r.rank && (
-                                <div style={{ background: 'rgba(245,181,63,.18)', border: '1px solid rgba(245,181,63,.4)', borderRadius: 14, padding: '8px 16px', textAlign: 'center' }}>
-                                    <b style={{ fontSize: 20, color: '#ffd87a' }}>{fa(r.rank)}</b>
-                                    <div style={{ fontSize: 10.5, color: '#c4d2f0' }}>رتبه در کلاسِ {fa(r.class_size)} نفره</div>
-                                </div>
-                            )}
                             <a href={`/print/student/${r.id}`} target="_blank" rel="noopener" className="btn btn-sm" style={{ flex: 'none' }}>🖨️ چاپِ کارنامه</a>
                         </div>
                     </div>
@@ -78,9 +72,6 @@ export default function Dashboard() {
                         <Stat icon="📅" label="امتیازِ این هفته" value={fa(r.week_xp)}
                             sub={weekDelta === 0 ? 'مثلِ هفته‌ی قبل' : weekDelta > 0 ? `↑ ${fa(weekDelta)} بیشتر از هفته‌ی قبل` : `↓ ${fa(-weekDelta)} کمتر از هفته‌ی قبل`}
                             tone={weekDelta > 0 ? 'ok' : weekDelta < 0 ? 'warn' : undefined} />
-                        {r.class_avg_week != null && <Stat icon="👥" label="میانگینِ هفتگیِ کلاس" value={fa(r.class_avg_week)}
-                            sub={r.week_xp >= r.class_avg_week ? 'فرزندِ شما بالاتر از میانگین است' : 'فرزندِ شما زیرِ میانگین است'}
-                            tone={r.week_xp >= r.class_avg_week ? 'ok' : 'warn'} />}
                         <Stat icon="✅" label="حضور (۳۰ روز)" value={fa(r.attendance.present)}
                             sub={r.attendance.absent ? `${fa(r.attendance.absent)} غیبت · ${fa(r.attendance.late)} تأخیر` : 'بدونِ غیبت 👏'}
                             tone={r.attendance.absent >= 2 ? 'warn' : 'ok'} />
@@ -147,7 +138,7 @@ export default function Dashboard() {
                         <div style={{ marginTop: 16 }}>
                             <h3 style={{ margin: '0 0 10px' }}>🎯 تسلطِ درس‌به‌درس</h3>
                             <MasteryPanel data={r.mastery_detail} levels={r.mastery_levels} who="parent" />
-                            {pointsTrend && <div style={{ marginTop: 14 }}><PointsTrend data={pointsTrend} title="📊 روندِ امتیاز و رتبه" /></div>}
+                            {pointsTrend && <div style={{ marginTop: 14 }}><PointsTrend data={pointsTrend} title="📊 روندِ امتیاز" /></div>}
                         </div>
                     )}
                     {weekly.length > 0 && (

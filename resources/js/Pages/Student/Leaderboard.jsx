@@ -1,56 +1,62 @@
-import { usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import ThemedDash from '@/Layouts/ThemedDash';
-import { useSort, SortBar, firstName, lastName } from '@/lib/useSort';
+import { Podium } from '@/Components/Prizes';
+import MahooBuddy from '@/Components/MahooBuddy';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
-const card = { background: 'rgba(255,255,255,.07)', border: '1px solid rgba(255,255,255,.12)', borderRadius: 18, padding: 18, color: '#fff' };
 
-/** رقابت — جدول کامل کلاس بر اساس امتیاز. */
+/** جمله‌ی مقایسه فقط با هفته‌ی قبلِ خودِ بچه. */
+const praise = (now, prev) => {
+    if (now > prev && now > 0) return prev > 0 ? `${fa(now - prev)} امتیاز بیشتر از هفته‌ی پیشِ خودت! 👏` : 'هفته‌ات را عالی شروع کردی! 👏';
+    if (now > 0) return `تا رسیدن به هفته‌ی پیشِ خودت ${fa(prev - now)} امتیاز مانده؛ می‌توانی! 💪`;
+    return 'با یک مأموریتِ کوچک، این هفته را شروع کن 🌱';
+};
+
+/** رقابتِ کلاس: سه نفرِ اول روی سکو، و بعد پیشرفتِ خودِ من. */
 export default function Leaderboard() {
-    const { theme, classroom, leaderboard = [] } = usePage().props;
-    const w = (k, d = '') => theme?.narrative?.[k] ?? d;
-    const skin = theme?.skin ?? {};
-    const top = leaderboard.slice(0, 3);
-    const ls = useSort(leaderboard, { xp: 'xp', name: (r) => firstName(r.name), family: (r) => lastName(r.name) }, { id: 'student-leaderboard', firstDir: { xp: 'desc' } });
+    const { theme, classroom, leaderboard = [], me = {} } = usePage().props;
+    const weeks = (me.weeks || []).map((n) => Math.max(0, n));
+    const max = Math.max(1, ...weeks);
+    const now = weeks.at(-1) ?? 0; const prev = weeks.at(-2) ?? 0;
+    const pct = Math.round(((me.per - me.to_next) / (me.per || 1)) * 100);
 
     return (
-        <ThemedDash title={w('leaderboard', 'رقابت تیم‌ها')} active="board">
-            <div style={{ textAlign: 'center', marginBottom: 8 }}>
-                <div style={{ fontSize: 40 }}>{skin.hero ?? '🏆'}</div>
-                <p style={{ opacity: .8, fontSize: 14 }}>{classroom ? `کلاس ${classroom}` : ''} · فصل جاری</p>
+        <ThemedDash title={theme?.narrative?.leaderboard ?? 'رقابتِ کلاس'} active="board">
+            <div className="k3-card">
+                <div style={{ fontWeight: 900, fontSize: 17, textAlign: 'center', marginBottom: 8 }}>🏆 سه نفرِ اولِ {classroom ? `کلاسِ ${classroom}` : 'کلاس'}</div>
+                {leaderboard.length > 0
+                    ? <Podium items={leaderboard.map((r) => ({ name: r.name, xp: r.xp, me: r.is_me }))} />
+                    : <div style={{ padding: 14, opacity: .85, textAlign: 'center', fontSize: 14 }}>سکو هنوز خالی است؛ با اولین مأموریت شروع می‌شود.</div>}
             </div>
 
-            {/* سکوی قهرمانی */}
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-end', gap: 10, margin: '10px 0 18px' }}>
-                {[1, 0, 2].map((pos) => {
-                    const s = top[pos]; if (!s) return <div key={pos} />;
-                    const h = pos === 0 ? 80 : pos === 2 ? 50 : 64;
-                    return (
-                        <div key={pos} style={{ textAlign: 'center' }}>
-                            {pos === 0 && <div style={{ fontSize: 22 }}>👑</div>}
-                            <div style={{ width: pos === 0 ? 54 : 44, height: pos === 0 ? 54 : 44, borderRadius: '50%', margin: 'auto', display: 'grid', placeItems: 'center', fontSize: 22, background: 'linear-gradient(135deg,var(--p1),var(--p2))' }}>{s.is_me ? '😎' : '🧑'}</div>
-                            <div style={{ fontSize: 12, opacity: .85, margin: '4px 0' }}>{s.name.split(' ')[0]}</div>
-                            <div style={{ height: h, width: 58, background: 'linear-gradient(var(--p1),transparent)', borderRadius: '12px 12px 0 0', display: 'grid', placeItems: 'center', fontWeight: 800 }}>{fa(s.rank)}</div>
-                        </div>
-                    );
-                })}
-            </div>
-
-            {leaderboard.length > 1 && <SortBar s={ls} options={[['xp', 'امتیاز'], ['name', 'نام'], ['family', 'نام خانوادگی']]} />}
-            <div style={{ ...card, padding: 8 }}>
-                {ls.sorted.map((s) => (
-                    <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 12px', borderRadius: 12, marginBottom: 4,
-                        background: s.is_me ? 'linear-gradient(135deg,rgba(255,255,255,.14),rgba(255,255,255,.04))' : 'transparent',
-                        border: s.is_me ? '1px solid var(--acc)' : '1px solid transparent' }}>
-                        <span style={{ width: 26, textAlign: 'center', fontWeight: 800, color: s.rank <= 3 ? 'var(--acc)' : 'rgba(255,255,255,.6)' }}>{fa(s.rank)}</span>
-                        <span style={{ width: 32, height: 32, borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'linear-gradient(135deg,var(--p1),var(--p2))' }}>{s.is_me ? '😎' : '🧑'}</span>
-                        <span style={{ flex: 1, fontWeight: 700 }}>{s.is_me ? `تو (${s.name})` : s.name}</span>
-                        <b style={{ color: 'var(--acc)' }}>{fa(s.xp)}</b>
+            <div className="k3-card" style={{ marginTop: 14 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <MahooBuddy size={72} mood={now > prev ? 'happy' : 'wave'} celebrate={me.in_top ? 1 : 0} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontWeight: 900, fontSize: 17 }}>پیشرفتِ من</div>
+                        <div style={{ fontSize: 14, lineHeight: 1.9 }}>{praise(now, prev)}</div>
                     </div>
-                ))}
-                {leaderboard.length === 0 && <div style={{ padding: 14, opacity: .7 }}>هنوز رقابتی شکل نگرفته.</div>}
+                </div>
+
+                <div className="lb-weeks" role="img" aria-label={`امتیازِ شش هفته‌ی اخیر: ${weeks.join('، ')}`}>
+                    {weeks.map((v, i) => (
+                        <div key={i} className={i === weeks.length - 1 ? 'on' : ''}>
+                            <b>{fa(v)}</b><i style={{ height: `${Math.max(6, (v / max) * 74)}px` }} />
+                            <span>{i === weeks.length - 1 ? 'این هفته' : i === weeks.length - 2 ? 'هفته‌ی پیش' : `${fa(weeks.length - 1 - i)} هفته پیش`}</span>
+                        </div>
+                    ))}
+                </div>
+
+                <div className="lb-row"><span>⭐ سطحِ {fa(me.level)}</span><span>{fa(me.to_next)} امتیاز تا سطحِ بعد</span></div>
+                <div className="lb-bar"><i style={{ width: `${pct}%` }} /></div>
+
+                <div className="lb-row" style={{ marginTop: 14 }}>{me.streak > 0 ? <span>🔥 {fa(me.streak)} روزِ تمرین پشتِ سرِ هم</span> : <span>🔥 امروز می‌تواند روزِ اولِ زنجیره‌ات باشد</span>}{me.best_streak > 0 && <span>رکوردِ خودت: {fa(me.best_streak)}</span>}</div>
+                <div style={{ fontSize: 13, opacity: .88, lineHeight: 1.9 }}>جمعه و یک روزِ استراحت در هفته، زنجیره‌ات را نمی‌شکند. 😌</div>
             </div>
-            <p style={{ textAlign: 'center', opacity: .7, fontSize: 13, marginTop: 16 }}>کنار رقابت تیمی، مسیر «رکورد شخصی» هم داری — هر روز از دیروز بهتر! 💪</p>
+
+            <div style={{ marginTop: 14, textAlign: 'center' }}>
+                <Link href="/missions" className="k3-btn" style={{ fontSize: 14.5 }}>🎯 مأموریتِ امروز</Link>
+            </div>
         </ThemedDash>
     );
 }

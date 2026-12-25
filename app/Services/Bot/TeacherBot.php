@@ -803,7 +803,7 @@ class TeacherBot
                     $ins = app(\App\Support\StudentInsight::class);
                     $p = $ins->profile($s);
 
-                    return $ins->asText($p, $ins->analysis($p));
+                    return $ins->asText($p, $ins->analysis($p), rank: true);
                 }, '', false);
                 $ans = BotAgent::answerAboutStudent($question, $facts . "\n\n" . Str::limit((string) $more, 3000));
                 if ($ans) {

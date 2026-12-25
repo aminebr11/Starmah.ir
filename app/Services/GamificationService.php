@@ -218,6 +218,10 @@ class GamificationService
             $amount = ($grade->score !== null && $max > 0) ? (int) round(max(0, min(1, $grade->score / $max)) * 20) : 0;
         } else {
             $amount = self::GRADE_XP[$type][$grade->text] ?? 0;
+            // بچه‌ی غایب (شاید بیمار) فقط وقتی امتیاز از دست می‌دهد که مدرسه امتیازِ «غیبت» را روشن کرده باشد
+            if ($grade->text === 'غایب' && ! XpRules::enabled($student->school_id, 'attendance_absent')) {
+                $amount = 0;
+            }
         }
         if ($amount !== 0) {
             $amount = XpRules::apply($student, match ($type) {

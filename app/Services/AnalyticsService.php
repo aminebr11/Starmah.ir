@@ -182,7 +182,7 @@ class AnalyticsService
     /* ---------------- گزارشِ فرزند (برای والدین) ---------------- */
 
     /** گزارشِ کاملِ یک فرزند برای والد: امتیاز، روند، ترکیب، تسلط، حضور، انضباط، جایگاه + توصیه. */
-    public function childReport(User $student): array
+    public function childReport(User $student, bool $forFamily = false): array
     {
         $classroom = $student->classrooms()->with('teacher:id,name')->first();
         $summary = $this->studentSummary($student);
@@ -191,7 +191,8 @@ class AnalyticsService
 
         // جایگاه در کلاس
         $rank = null; $classSize = null; $classAvgWeek = null;
-        if ($classroom) {
+        // خانواده رتبه و میانگینِ کلاس را نمی‌گیرد؛ معیار، پیشرفتِ خودِ بچه است
+        if ($classroom && ! $forFamily) {
             $peers = $classroom->students()->withXp()->get()->map(fn ($s) => ['id' => $s->id, 'xp' => $s->totalXp()])->sortByDesc('xp')->values();
             $classSize = $peers->count();
             $i = $peers->search(fn ($p) => $p['id'] === $student->id);
@@ -252,17 +253,17 @@ class AnalyticsService
     {
         $advice = [];
         if ($weekXp > $prevWeekXp && $weekXp > 0) {
-            $advice[] = ['tone' => 'ok', 'text' => 'روندِ این هفته صعودی است — فرزندتان فعال‌تر از هفته‌ی قبل بوده؛ تشویقش کنید. 🎉'];
+            $advice[] = ['tone' => 'ok', 'text' => 'فرزندتان این هفته بیشتر از هفته‌ی قبل تمرین کرده؛ تشویقش کنید. 🎉'];
         } elseif ($weekXp < $prevWeekXp) {
             $advice[] = ['tone' => 'warn', 'text' => 'فعالیتِ این هفته نسبت به هفته‌ی قبل کم شده — چند دقیقه بازی یا مأموریتِ مشترک می‌تواند دوباره راهش بیندازد.'];
         }
         if ($classAvgWeek !== null && $weekXp < $classAvgWeek) {
-            $advice[] = ['tone' => 'warn', 'text' => 'امتیازِ این هفته از میانگینِ کلاس پایین‌تر است؛ همراهی در مأموریت‌های روزانه کمک می‌کند.'];
+            $advice[] = ['tone' => 'warn', 'text' => 'این هفته جا برای تمرینِ بیشتر هست؛ همراهی در مأموریت‌های روزانه کمک می‌کند.'];
         } elseif ($classAvgWeek !== null && $weekXp >= $classAvgWeek && $weekXp > 0) {
             $advice[] = ['tone' => 'ok', 'text' => 'فرزندتان بالاتر از میانگینِ کلاس فعالیت می‌کند — عالی است! 👏'];
         }
         if ($mastery !== null && $mastery < 50) {
-            $advice[] = ['tone' => 'warn', 'text' => 'تسلط بر درس‌ها هنوز جای رشد دارد؛ تکرارِ بازی‌ها و مأموریت‌های درس‌های ضعیف‌تر به تثبیتِ یادگیری کمک می‌کند.'];
+            $advice[] = ['tone' => 'warn', 'text' => 'تسلط بر درس‌ها هنوز جای رشد دارد؛ بازی و مأموریتِ درس‌هایی که کمتر تمرین شده‌اند به یادگیری کمک می‌کند.'];
         } elseif ($mastery !== null && $mastery >= 85) {
             $advice[] = ['tone' => 'ok', 'text' => 'فرزندتان بر درس‌هایش مسلط است 🏆 — برای نگه‌داشتنِ این سطح، تمرینِ منظم را ادامه دهد.'];
         }
@@ -270,7 +271,7 @@ class AnalyticsService
             $advice[] = ['tone' => 'warn', 'text' => "در ۳۰ روزِ اخیر {$absents} غیبت ثبت شده — در صورتِ ابهام با معلم در میان بگذارید."];
         }
         if ($negDiscipline > 0) {
-            $advice[] = ['tone' => 'warn', 'text' => 'موردِ انضباطیِ منفی ثبت شده است؛ گفت‌وگوی آرام در خانه بهترین قدم است.'];
+            $advice[] = ['tone' => 'warn', 'text' => 'معلم یک تذکر ثبت کرده است؛ گفت‌وگوی آرام در خانه بهترین قدم است.'];
         }
         if (! $advice) {
             $advice[] = ['tone' => 'ok', 'text' => 'وضعیتِ کلی خوب و پایدار است — همراهی‌تان را ادامه دهید. 🌟'];

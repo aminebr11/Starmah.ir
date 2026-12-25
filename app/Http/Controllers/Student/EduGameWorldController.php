@@ -75,23 +75,16 @@ class EduGameWorldController extends Controller
             ];
         })->values();
 
-        // پروفایل + گروه + امتیاز + مدال‌ها + رتبه
+        // پروفایل + امتیاز + مدال‌ها + نقشه‌ی جزیره‌ها
         $xp = $user->totalXp();
-        $classroom = $user->classrooms()->with('teacher')->first();
-        $members = $classroom ? $classroom->students()->with('theme')->withXp()->get()
-            ->map(fn ($s) => ['id' => $s->id, 'xp' => $s->totalXp(), 'theme_id' => $s->theme_id])
-            ->sortByDesc('xp')->values() : collect();
-        $groupMembers = $members->where('theme_id', $user->theme_id)->values();
-        $rankGroup = $groupMembers->search(fn ($m) => $m['id'] === $user->id);
 
         return Inertia::render('Student/GameWorld', [
             'me' => [
                 'name' => $user->name, 'xp' => $xp,
                 'level' => LevelConfig::levelOf($xp, LevelConfig::xpPerLevel($user->school_id)),
                 'badges' => $user->badges()->count(),
-                'rank_group' => $rankGroup === false ? null : $rankGroup + 1,
-                'group_size' => $groupMembers->count(),
             ],
+            'islands' => \App\Support\Islands::for($user),
             'cards' => $cards,
             'stats' => [
                 'active' => $cards->whereIn('status', ['new', 'in_progress'])->count(),

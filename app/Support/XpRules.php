@@ -77,17 +77,17 @@ class XpRules
         'grade_numeric' => ['group' => 'exams', 'kind' => 'scale', 'icon' => '🔢', 'label' => 'نمره‌ی عددیِ دفترِ نمره',
             'desc' => 'نمره به مقیاسِ ۲۰ تبدیل و همان‌قدر امتیاز داده می‌شود (نمره‌ی املا و روخوانی هم).', 'ex' => [18, 'نمره‌ی {n}']],
         'grade_descriptive' => ['group' => 'exams', 'kind' => 'scale', 'icon' => '🌟', 'label' => 'نمره‌ی توصیفی',
-            'desc' => 'خیلی خوب ۲۰، خوب ۱۵، قابل قبول ۱۰، نیاز به تلاش ۵ (غایب ۵-).', 'ex' => [20, '«خیلی خوب» با {n} امتیاز']],
+            'desc' => 'خیلی خوب ۲۰، خوب ۱۵، قابل قبول ۱۰، نیاز به تلاش ۵ (غایب ۵-، فقط اگر امتیازِ «غیبت» روشن باشد).', 'ex' => [20, '«خیلی خوب» با {n} امتیاز']],
         'grade_homework' => ['group' => 'exams', 'kind' => 'scale', 'icon' => '📒', 'label' => 'تکلیفِ دفترِ نمره',
-            'desc' => 'کامل ۱۵، ناقص ۸ (انجام نداده یا غایب ۵-).', 'ex' => [15, 'تکلیفِ کاملِ {n} امتیازی']],
+            'desc' => 'کامل ۱۵، ناقص ۸ (انجام نداده ۵-؛ غایب ۵- فقط اگر امتیازِ «غیبت» روشن باشد).', 'ex' => [15, 'تکلیفِ کاملِ {n} امتیازی']],
 
         // ── حضور و انضباط ──
         'attendance_present' => ['group' => 'attendance', 'kind' => 'fixed', 'default' => 2, 'icon' => '🙋', 'label' => 'حضور در کلاس',
             'desc' => 'برای هر روزِ حضورِ ثبت‌شده.'],
         'attendance_late' => ['group' => 'attendance', 'kind' => 'fixed', 'default' => 1, 'sign' => -1, 'icon' => '⏰', 'label' => 'تأخیر',
             'desc' => 'امتیازی که برای تأخیر کم می‌شود.'],
-        'attendance_absent' => ['group' => 'attendance', 'kind' => 'fixed', 'default' => 3, 'sign' => -1, 'icon' => '🚪', 'label' => 'غیبت',
-            'desc' => 'امتیازی که برای غیبتِ بدونِ مرخصی کم می‌شود.'],
+        'attendance_absent' => ['group' => 'attendance', 'kind' => 'fixed', 'default' => 3, 'sign' => -1, 'off' => true, 'icon' => '🚪', 'label' => 'غیبت',
+            'desc' => 'امتیازی که برای غیبتِ بدونِ مرخصی کم می‌شود. پیش‌فرض خاموش است تا بچه‌ی بیمار امتیاز از دست ندهد.'],
         'discipline_positive' => ['group' => 'attendance', 'kind' => 'scale', 'icon' => '⭐', 'label' => 'تشویق‌های دفترِ انضباط',
             'desc' => 'امتیازِ مثبتِ موضوع‌های تشویقی که معلم ثبت می‌کند.', 'ex' => [5, 'تشویقِ {n} امتیازی']],
         'discipline_negative' => ['group' => 'attendance', 'kind' => 'scale', 'sign' => -1, 'icon' => '⚠️', 'label' => 'تذکرهای انضباطی',
@@ -171,10 +171,12 @@ class XpRules
     {
         $def = self::RULES[$key];
 
+        $on = empty($def['off']);
+
         return match ($def['kind']) {
-            'fixed'  => ['on' => true, 'amount' => (int) $def['default']],
-            'scale'  => ['on' => true, 'pct' => 100],
-            default  => ['on' => true, 'cap' => null],
+            'fixed'  => ['on' => $on, 'amount' => (int) $def['default']],
+            'scale'  => ['on' => $on, 'pct' => 100],
+            default  => ['on' => $on, 'cap' => null],
         };
     }
 
@@ -224,6 +226,9 @@ class XpRules
             $o = is_array($overrides[$key] ?? null) ? $overrides[$key] : [];
             if (array_key_exists('on', $o)) {
                 $r['on'] = (bool) $o['on'];
+            } elseif ($o) {
+                // مدرسه‌ای که پیش از خاموش‌شدنِ پیش‌فرض خودش مقدار گذاشته، روشن می‌ماند
+                $r['on'] = true;
             }
             if ($def['kind'] === 'fixed' && isset($o['amount']) && is_numeric($o['amount'])) {
                 $r['amount'] = max(0, min(self::MAX_FIXED, (int) $o['amount']));
@@ -257,6 +262,9 @@ class XpRules
                 }
             }
             if ($delta) {
+                if (! $d['on']) {
+                    $delta['on'] = $r['on'];
+                }
                 $out[$key] = $delta;
             }
         }

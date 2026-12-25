@@ -2,6 +2,8 @@ import { Link, usePage, router } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 import ThemedDash from '@/Layouts/ThemedDash';
 import StartLink from '@/Components/StartGate';
+import { Chest } from '@/Components/Prizes';
+import Confetti from '@/Components/Confetti';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const DIFF = { easy: 'آسان', medium: 'متوسط', hard: 'دشوار' };
@@ -163,11 +165,11 @@ function MyLevels({ list }) {
                             <span style={{ fontSize: 11, opacity: .6, fontWeight: 500 }}> · {t.subject}{t.due ? ' · وقتِ مرور' : ''}</span>
                         </div>
                         <div style={{ display: 'flex', height: 5, borderRadius: 3, background: 'rgba(255,255,255,.14)', marginTop: 5, overflow: 'hidden' }}>
-                            <div style={{ width: `${t.mastery ?? 0}%`, background: t.level?.color || '#8896ad' }} />
+                            <div style={{ width: `${t.mastery ?? 0}%`, background: t.mastery < 50 ? '#f0a530' : t.level?.color || '#8896ad' }} />
                         </div>
                     </div>
                     {t.mastery != null
-                        ? <span style={{ fontSize: 11.5, fontWeight: 800, borderRadius: 20, padding: '3px 10px', whiteSpace: 'nowrap', color: '#fff', background: t.level?.color }}>{t.level?.emoji} {t.level?.label}</span>
+                        ? <span style={{ fontSize: 11.5, fontWeight: 800, borderRadius: 20, padding: '3px 10px', whiteSpace: 'nowrap', color: '#fff', background: t.mastery < 50 ? '#c97a16' : t.level?.color }}>{t.mastery < 50 ? '🌱 تازه جوانه زده' : `${t.level?.emoji} ${t.level?.label}`}</span>
                         : <span style={{ fontSize: 11, opacity: .7, whiteSpace: 'nowrap' }}>هنوز کافی نیست</span>}
                 </div>
             ))}
@@ -180,7 +182,8 @@ function TreasureChest({ combo }) {
     const { total = 0, done = 0, xp = 0, ready, claimed, claimed_xp: claimedXp = 0, streak = 0 } = combo;
     const left = Math.max(0, total - done);
 
-    const claim = () => router.post(route('missions.combo'), {}, { preserveScroll: true });
+    const [boom, setBoom] = useState(0);
+    const claim = () => router.post(route('missions.combo'), {}, { preserveScroll: true, onSuccess: () => setBoom(Date.now()) });
 
     const bg = claimed
         ? 'linear-gradient(135deg,#0f9d58,#0a6e3d)'
@@ -189,11 +192,12 @@ function TreasureChest({ combo }) {
     return (
         <div className="k3-card" style={{ marginTop: 14, background: bg, position: 'relative', overflow: 'hidden' }}>
             {ready && <Sparkles />}
+            <Confetti fire={boom} big />
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', position: 'relative' }}>
-                <span style={{ fontSize: 46, filter: ready ? 'none' : claimed ? 'none' : 'grayscale(.7)' }}>{claimed ? '🏆' : ready ? '🎁' : '🔒'}</span>
+                <Chest state={claimed ? 'open' : ready ? 'ready' : 'locked'} />
                 <div style={{ flex: 1, minWidth: 180 }}>
                     <div style={{ fontWeight: 900, fontSize: 17 }}>جعبه‌ی گنجِ روزانه</div>
-                    <div style={{ fontSize: 12.5, opacity: .9, lineHeight: 1.9, marginTop: 2 }}>
+                    <div style={{ fontSize: 13.5, opacity: .95, lineHeight: 1.9, marginTop: 2 }}>
                         {claimed
                             ? <>امروز جعبه را باز کردی و <b>{fa(claimedXp)}</b> امتیازِ اضافه گرفتی. فردا دوباره! 🎉</>
                             : ready
@@ -201,7 +205,7 @@ function TreasureChest({ combo }) {
                                 : <>با تمام‌کردنِ <b>{fa(left)}</b> مأموریتِ باقی‌مانده، جعبه باز می‌شود.</>}
                     </div>
                     {!claimed && (
-                        <div style={{ fontSize: 11.5, opacity: .8, marginTop: 4 }}>
+                        <div style={{ fontSize: 12.5, opacity: .9, marginTop: 4 }}>
                             جایزه: <b>⚡{fa(xp)}</b> امتیاز{streak > 0 ? ` (شاملِ پاداشِ ${fa(streak)} روزِ پیاپی 🔥)` : ''}
                         </div>
                     )}

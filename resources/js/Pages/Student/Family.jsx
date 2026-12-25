@@ -108,7 +108,6 @@ function ParentArea({ r, notes, banner, screen }) {
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 10, marginBottom: 14 }}>
                         <MiniStat l="کلِ امتیاز" v={`⚡${fa(r.xp_total)}`} />
                         <MiniStat l="این هفته" v={fa(r.week_xp)} sub={weekDelta > 0 ? `↑ ${fa(weekDelta)}` : weekDelta < 0 ? `↓ ${fa(-weekDelta)}` : '='} tone={weekDelta >= 0 ? 'ok' : 'warn'} />
-                        {r.rank && <MiniStat l="رتبه در کلاس" v={`${fa(r.rank)} از ${fa(r.class_size)}`} />}
                         <MiniStat l="غیبت (۳۰ روز)" v={fa(r.attendance.absent)} tone={r.attendance.absent >= 2 ? 'warn' : 'ok'} />
                     </div>
 

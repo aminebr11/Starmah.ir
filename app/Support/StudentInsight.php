@@ -234,8 +234,8 @@ class StudentInsight
             ->map(fn ($r) => $r['subject'] . ' (' . Jalali::fa((string) $r['pct']) . '٪)')->values()->all();
 
         $trend = match (true) {
-            $p['week_xp'] > $p['prev_week_xp'] => 'صعودی',
-            $p['week_xp'] < $p['prev_week_xp'] => 'نزولی',
+            $p['week_xp'] > $p['prev_week_xp'] => 'رو به بالا',
+            $p['week_xp'] < $p['prev_week_xp'] => 'کمتر از هفته‌ی پیش',
             default => 'ثابت',
         };
 
@@ -243,8 +243,8 @@ class StudentInsight
         $headline = match (true) {
             $overall >= 85 => 'عالی کار می‌کنی! سطحت بالاست و فقط باید همین ریتم را نگه داری.',
             $overall >= 70 => 'وضعیتت خوب است؛ با کمی تمرینِ هدفمند می‌توانی عالی شوی.',
-            $overall >= 50 => 'وضعیتت متوسط است؛ چند درس با تمرینِ منظم زود بالا می‌آیند.',
-            $overall > 0   => 'فعلاً عقب‌تری، ولی با برنامه‌ی کوچکِ روزانه جبران می‌شود — قدم‌به‌قدم.',
+            $overall >= 50 => 'راهِ خوبی آمده‌ای؛ چند درس با تمرینِ منظم زود بالا می‌آیند.',
+            $overall > 0   => 'تازه اولِ راهی؛ با روزی چند دقیقه تمرین، قدم‌به‌قدم بالا می‌روی.',
             default        => 'هنوز فعالیتِ نمره‌داری ثبت نشده؛ با اولین مأموریت یا آزمون شروع کن.',
         };
 
@@ -260,34 +260,51 @@ class StudentInsight
         $actions = [];
         if (($p['missions']['pending_today'] ?? 0) > 0) {
             $actions[] = 'امروز ' . Jalali::fa((string) $p['missions']['pending_today']) . ' مأموریت انجام‌نشده داری — '
-                . Jalali::fa((string) $p['missions']['pending_xp']) . ' امتیاز روی زمین مانده.';
+                . Jalali::fa((string) $p['missions']['pending_xp']) . ' امتیاز منتظرِ توست.';
         }
         if ($weak) {
-            $actions[] = 'ضعیف‌ترین درست «' . $weak[0]['subject'] . '» است؛ امروز فقط ۲۰ دقیقه روی همان بگذار.';
+            $actions[] = 'درسی که الان با تمرین بیشترین رشد را می‌کند «' . $weak[0]['subject'] . '» است؛ امروز ۱۰ تا ۱۵ دقیقه برایش بگذار.';
         }
         if (($p['to_next'] ?? 0) > 0) {
             $actions[] = 'تا سطحِ بعدی ' . Jalali::fa((string) $p['to_next']) . ' امتیاز فاصله داری.';
         }
         if (($p['attendance']['absent'] ?? 0) >= 3) {
-            $actions[] = 'در ۳۰ روزِ اخیر ' . Jalali::fa((string) $p['attendance']['absent']) . ' غیبت داشتی؛ جبرانِ درس‌های آن روزها را از «محتوای کلاس» بگیر.';
+            $actions[] = 'در ۳۰ روزِ اخیر ' . Jalali::fa((string) $p['attendance']['absent']) . ' روز نبودی؛ درس‌های آن روزها در «محتوای کلاس» منتظرِ توست.';
         }
         if (! $actions) {
-            $actions[] = 'همه‌چیز مرتب است — یک آزمونِ هوشمند بزن تا نقاطِ ضعفت دقیق‌تر مشخص شود.';
+            $actions[] = 'همه‌چیز مرتب است — یک آزمونِ هوشمند بزن تا بدانیم تمرینِ بعدی چه باشد.';
         }
 
         return compact('headline', 'strong', 'weak', 'actions', 'trend') + ['strengths' => $strong];
     }
 
-    /** متنِ خوانا از پرونده — هم برای LLM، هم برای پاسخِ محلی. */
-    public function asText(array $p, array $a): string
+    /** بخش‌های حساس‌تر فقط وقتی به هوش مصنوعی می‌رود که سؤال به آن‌ها ربط دارد. */
+    private const TOPICS = [
+        'grades' => '/نمر|کارنامه|گزارش|وضعیت|عملکرد|چطور|پیشرفت|تحلیل/u',
+        'exams' => '/آزمون|امتحان|کارنامه|گزارش|وضعیت|عملکرد|چطور|پیشرفت|تحلیل/u',
+        'attendance' => '/غیبت|غایب|حضور|حاضر|ت[أا]خیر/u',
+        'discipline' => '/انضباط|تذکر|تشویق|رفتار/u',
+    ];
+
+    /**
+     * متنِ خوانا از پرونده.
+     *
+     * @param ?string $ask  سؤالِ کاربر وقتی متن برای هوش مصنوعی است: نام، کلاس، معلم و تیم نمی‌رود و
+     *                      نمره، آزمون، غیبت و انضباط فقط اگر سؤال درباره‌شان باشد. null = متنِ کامل (روی همین سرور).
+     * @param bool $rank    رتبه فقط برای کادرِ مدرسه؛ بچه و خانواده پیشرفتِ خودِ بچه را می‌بینند.
+     */
+    public function asText(array $p, array $a, ?string $ask = null, bool $rank = false): string
     {
+        $want = fn (string $part) => $ask === null || preg_match(self::TOPICS[$part], $ask) === 1;
         $fa = fn ($n) => Jalali::fa((string) $n);
         $L = [];
-        $L[] = "نام: {$p['name']}" . ($p['classroom'] ? " · کلاس: {$p['classroom']}" : '')
+        if ($ask === null) {
+            $L[] = "نام: {$p['name']}" . ($p['classroom'] ? " · کلاس: {$p['classroom']}" : '')
             . ($p['teacher'] ? " · معلم: {$p['teacher']}" : '') . ($p['team'] ? " · تیم: {$p['team']}" : '');
+        }
         $L[] = "امتیاز کل: {$fa($p['xp'])} · سطح: {$fa($p['level'])} · تا سطحِ بعد: {$fa($p['to_next'])} امتیاز";
         $L[] = "امتیازِ این هفته: {$fa($p['week_xp'])} (هفته‌ی پیش: {$fa($p['prev_week_xp'])}) — روند: {$a['trend']}";
-        if ($p['rank']['in_class']) {
+        if ($rank && $p['rank']['in_class']) {
             $L[] = "رتبه در کلاس: {$fa($p['rank']['in_class'])} از {$fa($p['rank']['of'])}";
         }
         $L[] = "نشان‌ها: {$fa($p['badges'])} · کاربرگِ فرستاده‌شده: {$fa($p['worksheets'])}";
@@ -299,11 +316,11 @@ class StudentInsight
         } else {
             $L[] = 'هنوز فعالیتِ نمره‌داری (آزمون/بازی/مأموریت) ثبت نشده.';
         }
-        if ($p['grades']) {
+        if ($p['grades'] && $want('grades')) {
             $L[] = 'نمراتِ کلاسیِ اخیر: ' . collect($p['grades'])->take(5)
                 ->map(fn ($g) => $g['title'] . ': ' . $g['value'])->implode('، ');
         }
-        if ($p['exams']) {
+        if ($p['exams'] && $want('exams')) {
             $L[] = 'آزمون‌های هوشمندِ اخیر: ' . collect($p['exams'])
                 ->map(fn ($e) => $e['title'] . ' ' . $fa($e['pct']) . '٪')->implode('، ');
         }
@@ -311,11 +328,11 @@ class StudentInsight
             ? $fa($p['missions']['pending_today']) . ' مانده (' . implode('، ', $p['missions']['pending_titles']) . ')'
             : 'همه انجام شده ✅')
             . ' · ۳۰ روزِ اخیر: ' . $fa($p['missions']['done_30d']) . ' مأموریت';
-        if ($p['attendance']) {
+        if ($p['attendance'] && $want('attendance')) {
             $at = $p['attendance'];
             $L[] = "حضور و غیابِ ۳۰ روز: حاضر {$fa($at['present'])} · غایب {$fa($at['absent'])} · تأخیر {$fa($at['late'])}";
         }
-        if ($p['discipline']['count'] > 0) {
+        if ($p['discipline']['count'] > 0 && $want('discipline')) {
             $L[] = "انضباط ۳۰ روز: تشویق +{$fa($p['discipline']['plus'])} · تذکر {$fa($p['discipline']['minus'])}";
         }
         $L[] = 'ارزیابی: ' . $a['headline'];

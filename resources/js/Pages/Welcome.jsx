@@ -341,7 +341,7 @@ function WelcomeClay() {
 
                 <section className="cw-sec cw-wrap" id="mobile-app">
                     <div className="cw-appband sm-reveal">
-                        <img src="/brand/icon-192.png" alt="" width="96" height="96" />
+                        <img src="/brand/icon-192.png?v=4" alt="" width="96" height="96" loading="lazy" />
                         <div className="cw-appband-t">
                             <h2>ستاره ماه روی گوشیِ شما</h2>
                             <p>اپِ اندروید را مستقیم دانلود کنید، یا روی آیفون با «افزودن به صفحه‌ی اصلی» مثلِ یک اپ نصبش کنید. همه‌ی امکاناتِ سایت، با یک لمس.</p>

@@ -2,6 +2,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import ThemedDash from '@/Layouts/ThemedDash';
 import TeamHeader from '@/Components/TeamHeader';
 import TodayCard from '@/Components/TodayCard';
+import IslandMap from '@/Components/IslandMap';
 import openNotice from '@/lib/openNotice';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
@@ -11,7 +12,7 @@ const levelOf = (xp, step) => Math.floor((xp ?? 0) / step) + 1;
 const levelProgress = (xp, step) => ((xp ?? 0) % step) / step;
 
 export default function Dashboard() {
-    const { auth, theme, me = {}, groups = [], today = null, cheers = [], dashNotices = [], unreadNotices = 0, levelXp = 150, levelNames = [], a11y = null } = usePage().props;
+    const { auth, theme, me = {}, groups = [], today = null, islands = [], cheers = [], dashNotices = [], unreadNotices = 0, levelXp = 150, levelNames = [], a11y = null } = usePage().props;
     const w = (k, d = '') => theme?.narrative?.[k] ?? d;
     const skin = theme?.skin ?? {};
 
@@ -68,6 +69,8 @@ export default function Dashboard() {
             )}
 
             <TodayCard today={today} readAloud={a11y?.readAloud !== false} />
+
+            <IslandMap list={islands} celebrate={cheers.length} />
 
             {/* ===== کاشی‌های اکشن ===== */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12, marginTop: 16 }}>

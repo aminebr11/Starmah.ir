@@ -76,7 +76,7 @@ export default function ExamReport() {
                                     <td style={{ textAlign: 'center', fontWeight: 800, color: pctColor(r.percent) }}>{r.done ? `${fa(r.percent)}٪` : '—'}</td>
                                     <td style={{ textAlign: 'center' }}>
                                         {!r.done ? <span className="tag tag-warn">شرکت نکرده</span>
-                                            : r.percent >= 50 ? <span className="tag tag-ok">قبول</span> : <span className="tag" style={{ background: '#fee2e2', color: '#b91c1c' }}>مردود</span>}
+                                            : r.percent >= 50 ? <span className="tag tag-ok">قبول</span> : <span className="tag" style={{ background: '#fee2e2', color: '#b91c1c' }}>نیاز به تلاش</span>}
                                     </td>
                                     <td style={{ color: 'var(--muted)', fontSize: 12 }}>{r.jdate || '—'}</td>
                                 </tr>

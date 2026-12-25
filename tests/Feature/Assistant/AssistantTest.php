@@ -21,7 +21,7 @@ class AssistantTest extends TestCase
 
         $st = $this->actingAs($student)->getJson(route('assistant.hello'))->assertOk()->json();
         $this->assertSame(['امتیاز', 'سطح'], array_slice(array_column($st['stats'], 'label'), 0, 2));
-        $this->assertContains('رتبه در کلاس', array_column($st['stats'], 'label'));
+        $this->assertNotContains('رتبه در کلاس', array_column($st['stats'], 'label'));
         $this->assertNotContains('دانش‌آموز', array_column($st['stats'], 'label'));
 
         $te = $this->actingAs($teacher)->getJson(route('assistant.hello'))->assertOk()->json();

@@ -3,6 +3,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { play, buzz, muted, setMuted, unlockSound } from '@/lib/mahooSound';
 import axios from 'axios';
 import Mascot from '@/Components/Mascot';
+import useTuck from '@/lib/fabCover';
 import ErrorBoundary from '@/Components/ErrorBoundary';
 import '@/../css/assistant.css';
 
@@ -23,24 +24,24 @@ const CARDS = {
     student: [
         { icon: '📊', title: 'گزارشِ تحلیلیِ من', sub: 'وضعیتم را کامل بگو', q: 'گزارش تحلیلی بده' },
         { icon: '🎯', title: 'امروز چه کنم؟', sub: 'برنامه‌ی کوتاهِ امروز', q: 'امروز چه کار کنم؟' },
-        { icon: '📉', title: 'درسِ ضعیفم', sub: 'و یک تمرینِ کوچک', q: 'کدوم درسم ضعیفه؟' },
-        { icon: '🏅', title: 'رتبه و امتیازم', sub: 'در کلاس و تیم', q: 'رتبه‌ام چنده و چقدر امتیاز دارم؟' },
+        { icon: '🌱', title: 'چی تمرین کنم؟', sub: 'یک تمرینِ کوچک', q: 'کدوم درسم تمرین می‌خواد؟' },
+        { icon: '📈', title: 'پیشرفت و امتیازم', sub: 'نسبت به هفته‌ی پیش', q: 'چقدر امتیاز دارم؟' },
     ],
     teacher: [
         { icon: '📊', title: 'وضعیتِ کلاس‌ها', sub: 'تحلیل با عدد', q: 'وضعیتِ کلاس‌هام چطوره؟' },
-        { icon: '📉', title: 'ضعیف‌ترین درس‌ها', sub: 'و پیشنهادِ اقدام', q: 'ضعیف‌ترین درس‌های کلاسم کدومه و چه کنم؟' },
-        { icon: '🎯', title: 'طرحِ یک مأموریت', sub: 'آماده‌ی ساخت', q: 'برای ضعیف‌ترین درس یک مأموریت طراحی کن' },
+        { icon: '📉', title: 'کدام درس تمرین می‌خواهد؟', sub: 'و پیشنهادِ اقدام', q: 'کلاسم در کدوم درس‌ها بیشتر تمرین می‌خواد و چه کنم؟' },
+        { icon: '🎯', title: 'طرحِ یک مأموریت', sub: 'آماده‌ی ساخت', q: 'برای درسی که کلاس بیشتر تمرین می‌خواد یک مأموریت طراحی کن' },
         { icon: '🏆', title: 'مسابقه‌ی زنده', sub: 'چطور بسازم و اجرا کنم', q: 'مسابقه‌ی زنده چطور بسازم؟' },
     ],
     school_admin: [
         { icon: '📊', title: 'گزارشِ مدرسه', sub: 'نمای کلی با عدد', q: 'گزارشِ مدرسه' },
-        { icon: '📉', title: 'درس‌های ضعیفِ مدرسه', sub: 'و اقدامِ مدیریتی', q: 'درس‌های ضعیفِ مدرسه کدومه و چه کنم؟' },
+        { icon: '📉', title: 'درس‌های نیازمندِ تمرین', sub: 'و اقدامِ مدیریتی', q: 'کدوم درس‌های مدرسه تمرینِ بیشتری می‌خوان و چه کنم؟' },
         { icon: '👩‍🏫', title: 'مدیریتِ معلم‌ها', sub: 'کلاس و دسترسی', q: 'مدیریتِ معلم‌ها' },
         { icon: '📢', title: 'اطلاع‌رسانی', sub: 'اطلاعیه و پیامک', q: 'اطلاعیه چطور بگذارم؟' },
     ],
     parent: [
         { icon: '📊', title: 'وضعیتِ فرزندم', sub: 'خلاصه با عدد', q: 'وضعیتِ فرزندم چطوره؟' },
-        { icon: '📉', title: 'درسِ نیازمندِ تمرین', sub: 'کدام درس؟', q: 'کدوم درسش ضعیفه؟' },
+        { icon: '📉', title: 'درسِ نیازمندِ تمرین', sub: 'کدام درس؟', q: 'کدوم درسش تمرین می‌خواد؟' },
         { icon: '🏠', title: 'کمک در خانه', sub: 'سه کارِ ساده', q: 'در خانه چه کمکی کنم؟' },
         { icon: '✉️', title: 'گفت‌وگو با معلم', sub: 'از کجا پیام بدهم', q: 'چطور با معلم حرف بزنم؟' },
     ],
@@ -53,18 +54,18 @@ const CARDS = {
 };
 
 const CHIPS = {
-    student: ['📊 گزارش تحلیلی بده', '🏅 رتبه‌ام چنده؟', '📉 کدوم درسم ضعیفه؟', '🎯 امروز چه کار کنم؟', '⚡ چقدر امتیاز دارم؟', '📔 نمره‌هام چیه؟'],
-    teacher: ['📊 وضعیتِ کلاس‌هام چطوره؟', '📉 ضعیف‌ترین درس‌ها', '🎯 چطور مأموریت بسازم؟', '🎨 کاربرگ چطور بسازم؟'],
+    student: ['📊 گزارش تحلیلی بده', '📈 پیشرفتم چطوره؟', '🌱 کدوم درسم تمرین می‌خواد؟', '🎯 امروز چه کار کنم؟', '⚡ چقدر امتیاز دارم؟', '📔 نمره‌هام چیه؟'],
+    teacher: ['📊 وضعیتِ کلاس‌هام چطوره؟', '🌱 کدوم درس تمرین می‌خواد؟', '🎯 چطور مأموریت بسازم؟', '🎨 کاربرگ چطور بسازم؟'],
     school_admin: ['📊 گزارشِ مدرسه', '👩‍🏫 مدیریتِ معلم‌ها', '📢 اطلاعیه چطور بگذارم؟'],
-    parent: ['📊 وضعیتِ فرزندم چطوره؟', '📉 کدوم درسش ضعیفه؟', '🏠 در خانه چه کمکی کنم؟', '✉️ چطور با معلم حرف بزنم؟'],
+    parent: ['📊 وضعیتِ فرزندم چطوره؟', '🌱 کدوم درسش تمرین می‌خواد؟', '🏠 در خانه چه کمکی کنم؟', '✉️ چطور با معلم حرف بزنم؟'],
     super_admin: ['🩺 سلامتِ سیستم', '🤖 تنظیمِ هوش مصنوعی', '📈 گزارش‌ها'],
     default: ['راهنمای سایت', 'چطور امتیاز بگیرم؟'],
 };
 
 const INTRO = {
-    student: 'من ماهو هستم، دوستِ درس‌خوانِ تو 🌙 از نمره و رتبه‌ات تا برنامه‌ی امروز، هرچه بخواهی از داده‌ی واقعیِ خودت می‌گویم.',
-    teacher: 'من ماهو هستم، دستیارِ آموزشیِ شما. کلاس‌هایتان را تحلیل می‌کنم و برای درس‌های ضعیف مأموریت و محتوا پیشنهاد می‌دهم.',
-    school_admin: 'من ماهو هستم، تحلیلگرِ مدرسه‌ی شما. نمای کلی، درس‌های ضعیف و اقدام‌های پیشنهادی را با عدد می‌گویم.',
+    student: 'من ماهو هستم، دوستِ درس‌خوانِ تو 🌙 از نمره و پیشرفتت تا برنامه‌ی امروز، هرچه بخواهی از داده‌ی واقعیِ خودت می‌گویم.',
+    teacher: 'من ماهو هستم، دستیارِ آموزشیِ شما. کلاس‌هایتان را تحلیل می‌کنم و برای درس‌هایی که تمرین می‌خواهند مأموریت و محتوا پیشنهاد می‌دهم.',
+    school_admin: 'من ماهو هستم، تحلیلگرِ مدرسه‌ی شما. نمای کلی، درس‌های نیازمندِ تمرین و اقدام‌های پیشنهادی را با عدد می‌گویم.',
     parent: 'من ماهو هستم. وضعیتِ درسیِ فرزندتان و راه‌های کمک در خانه را از داده‌ی واقعیِ او می‌گویم.',
     super_admin: 'من ماهو هستم. در راه‌اندازی، تنظیمات و گزارش‌های کلِ سامانه کنارتان هستم.',
     default: 'من ماهو هستم، دستیارِ هوشمندِ ستاره ماه. هر سؤالی داری بپرس.',
@@ -562,6 +563,9 @@ function Assistant({ menu = [] }) {
     const fabStyle = pos ? { '--mh-b': `${pos.bottom}px` } : undefined;
     const panelStyle = pos ? { [pos.side]: 18, [pos.side === 'left' ? 'right' : 'left']: 'auto', insetInlineEnd: 'auto' } : undefined;
 
+    // کنار رفتن از روی نوشته و دکمه
+    const tucked = useTuck(fabRef, open || dragging || entering || react?.where === 'fab', [pos, landed]);
+
     const thinking = THINKING[role] ?? THINKING.default;
 
     // ── نگه‌داشتنِ گفت‌وگو بینِ صفحه‌ها
@@ -581,6 +585,8 @@ function Assistant({ menu = [] }) {
         let seen = false;
         try { seen = sessionStorage.getItem('sm-mahoo-peek') === '1'; } catch { /* */ }
         if (seen) return undefined;
+        // روی گوشی حباب جای نوشته‌ها را می‌گیرد؛ فقط در صفحه‌ی بزرگ
+        if (window.matchMedia('(max-width: 900px)').matches) return undefined;
         const t = setTimeout(() => setPeek(true), 5000);
         const h = setTimeout(() => setPeek(false), 16000);
         return () => { clearTimeout(t); clearTimeout(h); };
@@ -807,7 +813,7 @@ function Assistant({ menu = [] }) {
                 onPointerDown={onFabDown} onPointerMove={onFabMove} onPointerUp={onFabUp} onPointerCancel={onFabUp}
                 onContextMenu={(e) => e.preventDefault()}
                 style={fabStyle}
-                className={`assistant-fab mahoo-fab ${open ? 'is-open' : ''} ${dragging ? 'is-drag' : ''} ${entering ? 'is-hidden' : ''} ${pos && !dragging ? `is-placed on-${pos.side}` : ''}`} aria-label="دستیار هوشمند" aria-expanded={open}>
+                className={`assistant-fab mahoo-fab ${open ? 'is-open' : ''} ${dragging ? 'is-drag' : ''} ${entering ? 'is-hidden' : ''} ${tucked ? `is-tuck to-${fabAt?.onLeft ? 'left' : 'right'}` : ''} ${pos && !dragging ? `is-placed on-${pos.side}` : ''}`} aria-label="دستیار هوشمند" aria-expanded={open}>
                 <span key={landed} className="mahoo-fab-in"><Mascot mood={fabMood} size={58} /></span>
                 {!open && <span className="mahoo-fab-dot" aria-hidden="true" />}
             </button>

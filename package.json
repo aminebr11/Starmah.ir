@@ -26,7 +26,6 @@
         "livekit-client": "2.22.4",
         "pdfjs-dist": "4.10.38",
         "react-date-object": "^2.1.9",
-        "react-multi-date-picker": "^4.5.2",
-        "three": "^0.185.1"
+        "react-multi-date-picker": "^4.5.2"
     }
 }

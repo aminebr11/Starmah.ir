@@ -30,10 +30,6 @@ class DashboardController extends Controller
             ])->sortByDesc('xp')->values();
         }
 
-        // رتبه‌ی من در کلاس
-        $idxClass = $members->search(fn ($m) => $m['id'] === $user->id);
-        $myRankClass = $idxClass === false ? null : $idxClass + 1;
-
         // امتیازِ دستیِ گروهی (team_points) برای همین کلاس — تا مجموعِ تیم درست باشد
         $teamBonus = $classroom
             ? \App\Models\TeamPoint::where('classroom_id', $classroom->id)
@@ -50,20 +46,15 @@ class DashboardController extends Controller
                 'total' => $g->sum('xp') + (int) ($teamBonus[$themeId] ?? 0),
                 'count' => $g->count(),
                 'mine'  => $g->contains(fn ($m) => $m['id'] === $user->id),
-                'top'   => $g->take(5)->map(fn ($m) => ['name' => $m['name'], 'xp' => $m['xp'], 'me' => $m['id'] === $user->id])->values(),
+                'top'   => $g->take(3)->map(fn ($m) => ['name' => $m['name'], 'xp' => $m['xp'], 'me' => $m['id'] === $user->id])->values(),
             ];
         })->sortByDesc('total')->values();
 
-        // رتبه‌ی من در تیم خودم
         $myGroup = $groups->firstWhere('mine', true);
-        $myRankGroup = null;
-        if ($myGroup) {
-            $i = $members->where('theme_id', $user->theme_id)->values()->search(fn ($m) => $m['id'] === $user->id);
-            $myRankGroup = $i === false ? null : $i + 1;
-        }
 
         return Inertia::render('Student/Dashboard', [
             'today' => \App\Support\Today::for($user),
+            'islands' => \App\Support\Islands::for($user),
             'cheers' => \App\Models\FamilyCheer::unseenFor($user),
             'levelXp' => \App\Support\LevelConfig::xpPerLevel($user->school_id),
             'levelNames' => \App\Support\LevelConfig::names($user->school_id),
@@ -72,9 +63,6 @@ class DashboardController extends Controller
                 'badges' => $user->badges()->count(),
                 'classroom' => $classroom?->name,
                 'teacher' => $classroom?->teacher?->name,
-                'rank_class' => $myRankClass,
-                'rank_group' => $myRankGroup,
-                'class_size' => $members->count(),
                 'group' => $myGroup['name'] ?? null,
             ],
             'groups' => $groups,

@@ -54,6 +54,12 @@ class PrintController extends Controller
         return url('/');
     }
 
+    /** خودِ بچه یا والدش: کارنامه بدونِ رتبه و میانگینِ کلاس چاپ می‌شود. */
+    private function isFamily(User $viewer, User $student): bool
+    {
+        return $viewer->id === $student->id || $viewer->hasRole(Roles::PARENT);
+    }
+
     /** آیا کاربرِ جاری اجازه‌ی دیدنِ کارنامه‌ی این دانش‌آموز را دارد؟ */
     private function canSeeStudent(User $viewer, User $student): bool
     {
@@ -75,7 +81,7 @@ class PrintController extends Controller
     {
         abort_unless($this->canSeeStudent($request->user(), $user), 403);
 
-        $report = $analytics->childReport($user);
+        $report = $analytics->childReport($user, forFamily: $family = $this->isFamily($request->user(), $user));
         $guardian = data_get($user->settings, 'guardian', []);
 
         return view('print.student', [
@@ -95,7 +101,7 @@ class PrintController extends Controller
             ],
             'r' => $report,
             // روندِ هفته‌به‌هفته‌ی امتیاز و رتبه در سالِ تحصیلی
-            'pt' => app(\App\Services\PointsAnalytics::class)->studentTrend($user),
+            'pt' => app(\App\Services\PointsAnalytics::class)->studentTrend($user, ranks: ! $family),
         ]);
     }
 

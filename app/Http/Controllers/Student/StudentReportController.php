@@ -97,6 +97,7 @@ class StudentReportController extends Controller
             'weaknesses' => $weaknesses,
             'byType'     => $summary['by_type'] ?? [],
             'exams'      => $exams,
+            'badges'     => $user->badges()->get()->map(fn ($b) => ['name' => $b->name, 'emoji' => $b->emoji])->values(),
             'trend'      => $trend,
             'tips'       => $tips,
             'printedAt'  => Jalali::format(now(), true),
@@ -112,9 +113,9 @@ class StudentReportController extends Controller
         } elseif ($avgMastery >= 85) {
             $tips[] = ['icon' => '🌟', 'tone' => 'good', 'text' => 'فرزند شما بر درس‌هایش مسلط است. با تشویق و هدف‌گذاری تازه، این روند را حفظ کنید.'];
         } elseif ($avgMastery >= 50) {
-            $tips[] = ['icon' => '📈', 'tone' => 'mid', 'text' => 'تسلط در حالِ شکل‌گیری است. تمرینِ منظمِ روزانه (۱۵ دقیقه) روی مبحث‌های ضعیف‌تر پیشرفتِ محسوسی می‌آورد.'];
+            $tips[] = ['icon' => '📈', 'tone' => 'mid', 'text' => 'تسلط در حالِ شکل‌گیری است. تمرینِ منظمِ روزانه (۱۵ دقیقه) روی مبحث‌هایی که کمتر تمرین شده‌اند پیشرفتِ محسوسی می‌آورد.'];
         } else {
-            $tips[] = ['icon' => '🤝', 'tone' => 'low', 'text' => 'فرزند شما به همراهی بیشتر نیاز دارد. کنارش بنشینید و تمرین‌ها را با هم مرور کنید.'];
+            $tips[] = ['icon' => '🤝', 'tone' => 'low', 'text' => 'همراهیِ شما این روزها خیلی اثر دارد. کنارش بنشینید و تمرین‌ها را با هم مرور کنید.'];
         }
 
         if ($weaknesses->isNotEmpty()) {
@@ -123,13 +124,13 @@ class StudentReportController extends Controller
         }
 
         if ($examAvg !== null && $examAvg < 50) {
-            $tips[] = ['icon' => '📚', 'tone' => 'low', 'text' => 'میانگین آزمون‌ها پایین است؛ مرور درس پیش از هر آزمون و رفع اشکال با معلم را توصیه می‌کنیم.'];
+            $tips[] = ['icon' => '📚', 'tone' => 'low', 'text' => 'آزمون‌ها جای پیشرفت دارند؛ مرورِ کوتاهِ درس پیش از هر آزمون و پرسیدن از معلم کمک می‌کند.'];
         } elseif ($examAvg !== null && $examAvg >= 80) {
             $tips[] = ['icon' => '🏆', 'tone' => 'good', 'text' => 'عملکرد آزمون‌ها عالی است — آفرین! می‌توانید آزمون‌های سطح بالاتر را امتحان کنید.'];
         }
 
         if ($warns > 0) {
-            $tips[] = ['icon' => '💬', 'tone' => 'low', 'text' => 'چند مورد انضباطی ثبت شده؛ گفت‌وگوی دوستانه درباره‌ی رفتار کلاسی می‌تواند کمک‌کننده باشد.'];
+            $tips[] = ['icon' => '💬', 'tone' => 'low', 'text' => 'معلم چند تذکر ثبت کرده؛ گفت‌وگوی دوستانه درباره‌ی رفتار کلاسی می‌تواند کمک‌کننده باشد.'];
         }
 
         if ($weekPoints > 0) {

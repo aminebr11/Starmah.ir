@@ -38,7 +38,7 @@ class FamilyController extends Controller
             ParentNote::where('student_id', $user->id)->where('from_parent', false)
                 ->whereNull('read_at')->update(['read_at' => now()]);
 
-            $payload['report'] = $analytics->childReport($user);
+            $payload['report'] = $analytics->childReport($user, forFamily: true);
             $payload['summary'] = rescue(fn () => \App\Support\FamilySummary::for($user), null);
             $payload['today'] = \App\Support\Today::for($user);
             $payload['cheers'] = FamilyCheer::panelFor($user);

@@ -1,6 +1,7 @@
 import { usePage, router } from '@inertiajs/react';
 import { useState } from 'react';
 import ThemedDash from '@/Layouts/ThemedDash';
+import { SpinBadge } from '@/Components/Prizes';
 import MasteryPanel from '@/Components/MasteryPanel';
 import PointsTrend from '@/Components/PointsTrend';
 import { openPrint } from '@/lib/print';
@@ -13,7 +14,7 @@ const card = { background: 'rgba(255,255,255,.06)', border: '1px solid rgba(255,
 const TABS = [
     { v: 'overview', t: 'خلاصه و تحلیل', ic: '📊' },
     { v: 'mastery', t: 'تسلطِ من', ic: '🎯' },
-    { v: 'trend', t: 'روندِ امتیاز و رتبه', ic: '📊' },
+    { v: 'trend', t: 'روندِ امتیاز', ic: '📊' },
     { v: 'cross', t: 'درس‌به‌درس', ic: '📚' },
     { v: 'grades', t: 'نمرات کلاسی', ic: '📔' },
     { v: 'smart', t: 'آزمون هوشمند', ic: '🧠' },
@@ -53,7 +54,7 @@ export default function Report() {
             <div style={{ marginTop: 14 }}>
                 {tab === 'overview' && <Overview report={report} onMastery={() => go('mastery')} />}
                 {tab === 'mastery' && <MasteryPanel data={report.mastery} levels={report.masteryLevels} who="kid" />}
-                {tab === 'trend' && <div className="pt-dark"><PointsTrend data={pointsTrend} title="📊 روندِ امتیاز و رتبه‌ی من" /></div>}
+                {tab === 'trend' && <div className="pt-dark"><PointsTrend data={pointsTrend} title="📊 روندِ امتیازِ من" /></div>}
                 {tab === 'cross' && <CrossSubject data={crossSubject} />}
                 {tab === 'grades' && <Grades grades={grades} onMastery={() => go('mastery')} />}
                 {tab === 'smart' && <Smart smart={smart} />}
@@ -80,6 +81,13 @@ function Overview({ report, onMastery }) {
                 <Kpi ic="🏅" l="نشان‌ها" v={fa(o.badges)} c1="#e8862e" c2="#a5570f" />
             </div>
 
+            {report.badges?.length > 0 && (
+                <div style={{ ...card, marginTop: 14 }}>
+                    <ST>🏅 نشان‌های من</ST>
+                    <div className="pz-badges">{report.badges.map((b, i) => <SpinBadge key={i} emoji={b.emoji} name={b.name} delay={i * 140} />)}</div>
+                </div>
+            )}
+
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', gap: 14, marginTop: 14 }}>
                 <div style={card}>
                     <ST>💪 نقاط قوت</ST>
@@ -88,8 +96,8 @@ function Overview({ report, onMastery }) {
                 </div>
                 <div style={card}>
                     <ST>🔧 نیاز به تمرین</ST>
-                    {(report.weaknesses || []).length === 0 && <Empty>{report.overview?.avgMastery == null ? 'هنوز داده‌ی کافی نیست.' : 'ضعف مشخصی دیده نمی‌شود 🎉'}</Empty>}
-                    {(report.weaknesses || []).map((s, i) => <Bar key={i} name={s.name} pct={s.mastery} color="#e8505b" />)}
+                    {(report.weaknesses || []).length === 0 && <Empty>{report.overview?.avgMastery == null ? 'هنوز داده‌ی کافی نیست.' : 'همه‌ی درس‌ها خوب پیش می‌روند 🎉'}</Empty>}
+                    {(report.weaknesses || []).map((s, i) => <Bar key={i} name={s.name} pct={s.mastery} color="#f0952e" />)}
                 </div>
             </div>
 

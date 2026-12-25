@@ -35,7 +35,20 @@
 /* ================= HERO ================= */
 .sm-hero{position:relative;z-index:2;min-height:clamp(560px,88vh,900px);
   display:flex;align-items:center;padding:96px 0 40px;perspective:1400px}
-.cosmic-canvas{position:absolute;inset:0;z-index:0;pointer-events:none}
+.cosmic-canvas{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.cs-stars{position:absolute;inset:-140px;
+  background:radial-gradient(1.6px 1.6px at 20px 30px,#fff,transparent),radial-gradient(1.4px 1.4px at 130px 80px,#ffd87a,transparent),radial-gradient(2px 2px at 210px 170px,#7fb0ff,transparent),radial-gradient(1.4px 1.4px at 70px 220px,#fff,transparent),radial-gradient(1.8px 1.8px at 260px 40px,#3ad0ff,transparent);background-size:300px 260px;
+  opacity:.75;animation:cs-drift 70s linear infinite}
+.cs-stars.b{background-size:190px 170px;opacity:.38;animation-duration:120s;animation-direction:reverse}
+@keyframes cs-drift{to{transform:translate(300px,-130px)}}
+.cs-orb{position:absolute;border-radius:50%;animation:cs-float 9s ease-in-out infinite}
+.cs-orb.moon{width:58px;height:58px;top:15%;left:7%;background:radial-gradient(circle at 34% 30%,#fff3c4,#ffcf5e 45%,#c97d09 100%);box-shadow:0 0 60px 16px rgba(255,200,90,.35)}
+.cs-orb.blue{width:34px;height:34px;bottom:16%;left:46%;background:radial-gradient(circle at 34% 30%,#d2f6ff,#3ab7ef 45%,#0c4f8f 100%);animation-delay:-3s}
+.cs-orb.ring{width:46px;height:46px;top:11%;right:5%;background:radial-gradient(circle at 34% 30%,#e9dcff,#8b6cf0 48%,#3d2391 100%);animation-delay:-5s}
+.cs-orb.ring::after{content:"";position:absolute;inset:14px -22px;border-radius:50%;border:4px solid rgba(214,196,255,.75);border-top-color:transparent;transform:rotate(-18deg)}
+@keyframes cs-float{50%{transform:translateY(-16px)}}
+@media(max-width:900px),(hover:none){.cosmic-canvas{display:none}}
+@media(prefers-reduced-motion:reduce){.cs-stars,.cs-orb{animation:none}}
 /* هاله‌های شناور برای موبایل و پس‌زمینه‌ی هیرو */
 .sm-aurora{position:absolute;border-radius:50%;-webkit-mask-image:radial-gradient(closest-side,#000,transparent);mask-image:radial-gradient(closest-side,#000,transparent);z-index:0;pointer-events:none;
   animation:sm-drift 18s ease-in-out infinite}

@@ -32,17 +32,19 @@
     <h2>📊 خلاصه‌ی عملکرد</h2>
     <table>
         <tr>
-            <th>کلِ امتیاز</th><th>امتیازِ این هفته</th><th>هفته‌ی قبل</th><th>میانگینِ هفتگیِ کلاس</th><th>رتبه در کلاس</th><th>تسلطِ کلی</th>
+            <th>کلِ امتیاز</th><th>امتیازِ این هفته</th><th>هفته‌ی قبل</th>@if($r['rank'])<th>میانگینِ هفتگیِ کلاس</th><th>رتبه در کلاس</th>@endif<th>تسلطِ کلی</th>
         </tr>
         <tr>
             <td class="num">⚡ {{ $fa($r['xp_total']) }}</td>
             <td class="num">{{ $fa($r['week_xp']) }}
-                @if($r['week_xp'] > $r['prev_week_xp']) <span class="badge b-ok">صعودی ↑</span>
-                @elseif($r['week_xp'] < $r['prev_week_xp']) <span class="badge b-warn">نزولی ↓</span>@endif
+                @if($r['week_xp'] > $r['prev_week_xp']) <span class="badge b-ok">بیشتر ↑</span>
+                @elseif($r['week_xp'] < $r['prev_week_xp']) <span class="badge b-warn">کمتر ↓</span>@endif
             </td>
             <td class="num">{{ $fa($r['prev_week_xp']) }}</td>
+            @if($r['rank'])
             <td class="num">{{ $r['class_avg_week'] === null ? '—' : $fa($r['class_avg_week']) }}</td>
-            <td class="num">{{ $r['rank'] ? $fa($r['rank']).' از '.$fa($r['class_size']) : '—' }}</td>
+            <td class="num">{{ $fa($r['rank']).' از '.$fa($r['class_size']) }}</td>
+            @endif
             <td class="num">
                 @if($r['mastery'] === null) — <span style="font-size:10px;color:var(--muted)">داده‌ی کافی نیست</span>
                 @else
@@ -78,13 +80,16 @@
             $withXp = $pts->filter(fn ($p) => $p['xp'] > 0);
             $maxXp = max(1, (int) $pts->max('xp'));
             $sum = $pt['summary'];
+            $ranked = ! empty($sum['class_rank']);
         @endphp
-        <h2>📊 روندِ امتیاز و رتبه — سالِ تحصیلیِ {{ $pt['label'] }}</h2>
+        <h2>📊 روندِ امتیاز{{ $ranked ? ' و رتبه' : '' }} — سالِ تحصیلیِ {{ $pt['label'] }}</h2>
         <div class="kv">
             <div><b>امتیازِ امسال:</b> {{ $fa((string) $sum['total']) }}</div>
+            @if ($ranked)
             <div><b>رتبه در کلاس:</b> {{ $sum['class_rank'] ? $fa((string) $sum['class_rank']) . ' از ' . $fa((string) $sum['class_size']) : '—' }}</div>
             <div><b>بهترین رتبه‌ی امسال:</b> {{ $sum['best_rank'] ? $fa((string) $sum['best_rank']) : '—' }}</div>
             <div><b>رتبه در مدرسه:</b> {{ $sum['school_rank'] ? $fa((string) $sum['school_rank']) . ' از ' . $fa((string) $sum['school_size']) : '—' }}</div>
+            @endif
             <div><b>بهترین هفته:</b> {{ $sum['best_week'] ? $sum['best_week']['label'] . ' (' . $fa((string) $sum['best_week']['xp']) . ')' : '—' }}</div>
             <div><b>امتیازِ هفته‌ی جاری:</b> {{ $fa((string) $sum['week_xp']) }}</div>
         </div>
@@ -104,7 +109,7 @@
         </div>
 
         <table>
-            <thead><tr><th>هفته</th><th>بازه</th><th style="width:60px">امتیازِ هفته</th><th style="width:60px">جمعِ امتیاز</th><th style="width:76px">رتبه در کلاس</th></tr></thead>
+            <thead><tr><th>هفته</th><th>بازه</th><th style="width:60px">امتیازِ هفته</th><th style="width:60px">جمعِ امتیاز</th>@if ($ranked)<th style="width:76px">رتبه در کلاس</th>@endif</tr></thead>
             <tbody>
                 @foreach ($pts->reverse()->take(12)->reverse() as $p)
                     <tr>
@@ -112,7 +117,7 @@
                         <td style="font-size:10.5px;color:var(--muted)">{{ $p['range'] }}</td>
                         <td class="num">{{ $fa((string) $p['xp']) }}</td>
                         <td class="num">{{ $fa((string) $p['total']) }}</td>
-                        <td class="num">{{ $fa((string) $p['class_rank']) }} از {{ $fa((string) $p['class_size']) }}</td>
+                        @if ($ranked)<td class="num">{{ $fa((string) $p['class_rank']) }} از {{ $fa((string) $p['class_size']) }}</td>@endif
                     </tr>
                 @endforeach
             </tbody>

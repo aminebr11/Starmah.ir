@@ -15,6 +15,7 @@ export default function Mascot({ mood = 'idle', size = 56, className = '', style
     const body = `mhb${id}`;
     const cap = `mhc${id}`;
     const glow = `mhg${id}`;
+    const shade = `mhs${id}`;
 
     return (
         <svg className={`mahoo is-${mood} ${className}`} viewBox="0 0 120 120" width={size} height={size} style={style}
@@ -29,6 +30,12 @@ export default function Mascot({ mood = 'idle', size = 56, className = '', style
                     <stop offset="0" stopColor="#9a6bff" />
                     <stop offset="1" stopColor="#5a23c8" />
                 </linearGradient>
+                {/* سایه‌ی لبه و نورِ بازتابیِ پایین: ماه گرد و برجسته دیده می‌شود */}
+                <radialGradient id={shade} cx="36%" cy="30%" r="78%">
+                    <stop offset=".55" stopColor="#8a3d00" stopOpacity="0" />
+                    <stop offset=".88" stopColor="#8a3d00" stopOpacity=".34" />
+                    <stop offset="1" stopColor="#ffb14d" stopOpacity=".5" />
+                </radialGradient>
                 <radialGradient id={glow} cx="50%" cy="50%" r="50%">
                     <stop offset="0" stopColor="#ffe28a" stopOpacity=".55" />
                     <stop offset="1" stopColor="#ffe28a" stopOpacity="0" />
@@ -46,10 +53,12 @@ export default function Mascot({ mood = 'idle', size = 56, className = '', style
 
                 {/* بدن: ماه با دهانه‌ها و برق */}
                 <circle cx="60" cy="70" r="38" fill={`url(#${body})`} stroke="#e48d17" strokeOpacity=".45" strokeWidth="1.6" />
+                <circle cx="60" cy="70" r="37.4" fill={`url(#${shade})`} />
                 <circle cx="85" cy="57" r="5.2" fill="#eda733" opacity=".5" />
                 <circle cx="90" cy="76" r="3.2" fill="#eda733" opacity=".45" />
                 <circle cx="35" cy="95" r="3.6" fill="#eda733" opacity=".4" />
-                <ellipse cx="43" cy="51" rx="10" ry="5.5" fill="#fff" opacity=".5" transform="rotate(-32 43 51)" />
+                <ellipse cx="43" cy="51" rx="10" ry="5.5" fill="#fff" opacity=".72" transform="rotate(-32 43 51)" />
+                <circle cx="33" cy="61" r="2.6" fill="#fff" opacity=".6" />
 
                 {/* چشم‌ها */}
                 <g className="mh-eyes">

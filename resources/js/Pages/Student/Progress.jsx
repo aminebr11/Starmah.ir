@@ -1,5 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import ThemedDash from '@/Layouts/ThemedDash';
+import { SpinBadge } from '@/Components/Prizes';
 import MasteryPanel from '@/Components/MasteryPanel';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
@@ -67,7 +68,7 @@ export default function Progress() {
                 }) : <span style={{ opacity: .7 }}>—</span>}
             </div>
 
-            <Title>🧾 دفتر امتیاز من (کجا گرفتم / کجا از دست دادم)</Title>
+            <Title>🧾 دفتر امتیازِ من</Title>
             <div style={{ ...card, display: 'grid', gap: 8 }}>
                 {points_log.length ? points_log.map((e, i) => (
                     <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: i < points_log.length - 1 ? '1px solid rgba(255,255,255,.08)' : 0, paddingBottom: 6 }}>
@@ -83,10 +84,10 @@ export default function Progress() {
             </div>
 
             <Title>🏅 نشان‌ها</Title>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <div className="pz-badges">
                 {badges.length ? badges.map((b, i) => (
-                    <span key={i} style={{ ...card, padding: '10px 14px', display: 'inline-block' }}>{b.emoji} {b.name}</span>
-                )) : <span style={{ opacity: .7 }}>هنوز نشانی نگرفتی</span>}
+                    <SpinBadge key={i} emoji={b.emoji} name={b.name} delay={i * 140} />
+                )) : <span style={{ opacity: .7 }}>اولین نشانت منتظرِ توست 🌟</span>}
             </div>
 
             {discipline.length > 0 && (

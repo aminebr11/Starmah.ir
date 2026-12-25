@@ -18,7 +18,7 @@ const VIEWS = [
 
 const H = 240, PAD = { t: 16, r: 16, b: 34, l: 42 };
 
-export default function PointsTrend({ data, compact = false, title = '📊 روندِ امتیاز و رتبه' }) {
+export default function PointsTrend({ data, compact = false, title }) {
     const [view, setView] = useState('xp');
     const [hover, setHover] = useState(null);
     // عرضِ نمودار با عرضِ واقعیِ ظرف یکی می‌شود تا کشیده نشود و نوشته‌ها خوانا بمانند
@@ -37,6 +37,8 @@ export default function PointsTrend({ data, compact = false, title = '📊 رو�
     const uid = useId().replace(/:/g, '');
     const pts = data?.points || [];
     const s = data?.summary || {};
+    // رتبه فقط برای معلم و مدیر از سرور می‌آید
+    const ranked = s.class_rank !== undefined;
 
     const meta = useMemo(() => {
         if (!pts.length) return null;
@@ -75,24 +77,25 @@ export default function PointsTrend({ data, compact = false, title = '📊 رو�
     return (
         <div className="pt-card">
             <div className="pt-head">
-                <b>{title}</b>
+                <b>{title ?? (ranked ? '📊 روندِ امتیاز و رتبه' : '📊 روندِ امتیاز')}</b>
                 <span className="pt-year">{data.label}</span>
             </div>
 
             {!compact && (
                 <div className="pt-kpis">
                     <div><em>⭐ {fa(s.total)}</em><span>امتیازِ امسال</span></div>
-                    <div><em>🏅 {s.class_rank ? `${fa(s.class_rank)} از ${fa(s.class_size)}` : '—'}</em><span>رتبه در کلاس</span></div>
-                    <div className={s.rank_delta > 0 ? 'up' : s.rank_delta < 0 ? 'down' : ''}>
+                    {!ranked && <div><em>📅 {fa(s.week_xp)}</em><span>این هفته</span></div>}
+                    {ranked && <div><em>🏅 {s.class_rank ? `${fa(s.class_rank)} از ${fa(s.class_size)}` : '—'}</em><span>رتبه در کلاس</span></div>}
+                    {ranked && <div className={s.rank_delta > 0 ? 'up' : s.rank_delta < 0 ? 'down' : ''}>
                         <em>{s.rank_delta > 0 ? `▲ ${fa(s.rank_delta)}` : s.rank_delta < 0 ? `▼ ${fa(Math.abs(s.rank_delta))}` : '—'}</em>
                         <span>تغییرِ رتبه نسبت به هفته‌ی قبل</span>
-                    </div>
+                    </div>}
                     <div><em>🚀 {s.best_week ? fa(s.best_week.xp) : '—'}</em><span>بهترین هفته{s.best_week ? ` (${s.best_week.label})` : ''}</span></div>
                 </div>
             )}
 
             <div className="pt-tabs no-print">
-                {VIEWS.map((v) => (
+                {VIEWS.filter((v) => ranked || v.v !== 'rank').map((v) => (
                     <button type="button" key={v.v} className={view === v.v ? 'on' : ''} onClick={() => setView(v.v)} title={v.hint}>{v.t}</button>
                 ))}
             </div>
@@ -159,7 +162,7 @@ export default function PointsTrend({ data, compact = false, title = '📊 رو�
                     <b>{active.label}</b>
                     <span>{active.range}</span>
                     <em>⭐ {fa(active.xp)} امتیازِ این هفته · جمع {fa(active.total)}</em>
-                    <em>🏅 رتبه {fa(active.class_rank)} از {fa(active.class_size)} در کلاس{active.school_size > active.class_size ? ` · ${fa(active.school_rank)} از ${fa(active.school_size)} در مدرسه` : ''}</em>
+                    {ranked && <em>🏅 رتبه {fa(active.class_rank)} از {fa(active.class_size)} در کلاس{active.school_size > active.class_size ? ` · ${fa(active.school_rank)} از ${fa(active.school_size)} در مدرسه` : ''}</em>}
                 </div>
             )}
         </div>
