@@ -1,3 +1,4 @@
+import '@/lib/hubCss';
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 
 /**

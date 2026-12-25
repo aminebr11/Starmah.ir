@@ -28,14 +28,7 @@ class StudentHubController extends Controller
 
     private function contentQuery($user)
     {
-        $teacherId = $this->teacherId($user);
-        return ClassContent::query()
-            // فقط محتوایی که نمایش‌اش روشن است و زمانِ انتشارش رسیده
-            ->live()
-            ->when($teacherId, fn ($q) => $q->where('teacher_id', $teacherId))
-            // محتوایی که معلم فقط برای یک کلاس گذاشته، در کلاسِ دیگرش دیده نمی‌شود
-            ->where(fn ($q) => $q->whereNull('classroom_id')->orWhereIn('classroom_id', $user->classrooms()->pluck('classrooms.id')))
-            ->latest();
+        return \App\Support\Today::contentFor($user);
     }
 
     /** آزمون و تمرینِ منتشرشده‌ای که هنوز انجام نداده — کنارِ تکالیف. */

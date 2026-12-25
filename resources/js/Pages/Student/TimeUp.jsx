@@ -1,3 +1,4 @@
+import '@/lib/hubCss';
 import { useEffect, useState } from 'react';
 import { Head, useForm, router } from '@inertiajs/react';
 import { onlyDigits } from '@/lib/digits';
@@ -22,7 +23,7 @@ export default function TimeUp({ status, hasPin }) {
             <div className="tu-card">
                 <div className="tu-moon">🌙</div>
                 <h1>{status.reason === 'daily' ? 'وقتِ امروزت تمام شد!' : 'وقتِ یک استراحتِ حسابی!'}</h1>
-                <p>امروز <b>{fa(Math.round(status.used / 60))}</b> دقیقه با استارماه یاد گرفتی. آفرین! 🌟 حالا بهتر است چشم‌ها و ذهنت استراحت کنند.</p>
+                <p>امروز <b>{fa(Math.round(status.used / 60))}</b> دقیقه با ستاره ماه یاد گرفتی. آفرین! 🌟 حالا بهتر است چشم‌ها و ذهنت استراحت کنند.</p>
                 {status.reason === 'session' && wait != null && (
                     <div className="tu-wait">⏳ می‌توانی {wait > 60 ? `${fa(Math.ceil(wait / 60))} دقیقه‌ی دیگر` : `${fa(wait)} ثانیه‌ی دیگر`} برگردی</div>
                 )}

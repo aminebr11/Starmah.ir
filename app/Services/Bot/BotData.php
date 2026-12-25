@@ -64,7 +64,7 @@ class BotData
             'missing_submissions' => ['چه کسانی تکلیفِ روخوانی/املا/کاربرگ را هنوز نفرستاده‌اند', ['kind' => $kind, 'task' => $str]],
             'tasks' => ['تکلیف‌های روخوانی/املا/کاربرگِ معلم با آمارِ ارسال و تصحیح', ['kind' => $kind, 'days' => $int]],
             'student_profile' => ['کارنامه‌ی کاملِ یک دانش‌آموز: حضور، نمره‌ها، تسلط، امتیاز، انضباط، کارهای فرستاده، آزمون‌ها', ['name' => $str]],
-            'points' => ['امتیازِ (XP) بچه‌ها', ['class' => $str, 'period' => ['type' => 'string', 'enum' => ['today', 'week', 'month', 'all']]]],
+            'points' => ['امتیازِ بچه‌ها', ['class' => $str, 'period' => ['type' => 'string', 'enum' => ['today', 'week', 'month', 'all']]]],
             'discipline_records' => ['سوابقِ انضباطی (تشویق و تذکر)', ['days' => $int, 'student' => $str]],
             'my_items' => ['فهرستِ آزمون‌ها، بازی‌ها و مسابقه‌های زنده‌ی معلم (وضعیت، تعدادِ سؤال، شرکت‌کننده)', [
                 'type' => ['type' => 'string', 'enum' => ['exam', 'game', 'live', 'all']], 'limit' => $int]],

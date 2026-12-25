@@ -65,7 +65,7 @@ img{max-width:100%;display:block}
 .hero{position:relative;overflow:hidden;border-radius:34px;margin-top:24px;color:#fff;
   background:linear-gradient(180deg,#0a1733,#070f24);box-shadow:var(--shadow-lg);isolation:isolate}
 /* aurora blobs */
-.hero .aurora{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;z-index:0;animation:drift 16s ease-in-out infinite}
+.hero .aurora{position:absolute;border-radius:50%;-webkit-mask-image:radial-gradient(closest-side,#000,transparent);mask-image:radial-gradient(closest-side,#000,transparent);opacity:.7;z-index:0;animation:drift 16s ease-in-out infinite}
 .hero .a1{width:420px;height:420px;background:#1e3a8a;top:-120px;inset-inline-end:-80px}
 .hero .a2{width:360px;height:360px;background:#caa12e;bottom:-140px;inset-inline-start:-60px;animation-delay:-5s;opacity:.4}
 .hero .a3{width:300px;height:300px;background:#2563eb;top:40%;inset-inline-start:30%;animation-delay:-9s;opacity:.35}
@@ -1699,3 +1699,23 @@ a, button, [role="button"], summary { -webkit-tap-highlight-color: transparent; 
 .qf-prev img{max-width:100%;max-height:300px}
 .qf-msg{margin:0 12px 10px;padding:7px 10px;border-radius:9px;background:#fff8e6;color:#8a5a00;font-size:12.5px;line-height:1.8}
 @media (max-width:640px){.qf-grid{grid-template-columns:1fr}.qf-prev{order:-1}}
+
+/* ۱۲۷: محوشدگیِ پس‌زمینه روی گوشیِ ارزان اسکرول را کند می‌کرد؛ روی موبایل زمینه‌ی کمی پررنگ‌تر جایش را می‌گیرد */
+@media (max-width:900px){
+  .nav,.btn-glass,.bottom-nav,.modal-back,.sg-back,.sm *,.nav-cosmic,.nav-cosmic .nav-menu,.cd-sheet-bg,.ch-hero-stats span,.wb-break{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .bottom-nav{background:rgba(10,14,30,.96)}
+  .nav:not(.nav-cosmic){background:rgba(255,255,255,.96)}
+  .nav-cosmic.scrolled{background:rgba(9,19,45,.95)}
+}
+
+/* ثبت‌نامِ سه‌گامی */
+.reg-steps{list-style:none;display:flex;gap:8px;margin:14px 0 18px;padding:0;scroll-margin-top:16px}
+.reg-steps li{flex:1;min-width:0}
+.reg-steps button{width:100%;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;border-radius:16px;background:#f1f4fb;color:#5b6786;font-family:inherit;font-weight:700;font-size:12.5px;line-height:1.4}
+.reg-steps i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#fff;font-style:normal;font-weight:900}
+.reg-steps .on button{background:#fff3d6;color:#1b2742;box-shadow:inset 0 0 0 2px var(--gold)}
+.reg-steps .ok button{background:#e4f7ee;color:#14744a;cursor:pointer}
+.reg-opt{margin:4px 0 16px;border-radius:16px;background:#f7f9ff;padding:0 14px}
+.reg-opt summary{cursor:pointer;font-weight:700;font-size:14px;padding:13px 0;color:var(--navy-800)}
+.reg-opt[open]{padding-bottom:6px}
+.reg-nav{display:flex;gap:10px;margin-top:18px}

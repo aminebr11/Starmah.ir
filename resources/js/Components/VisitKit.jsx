@@ -268,7 +268,7 @@ export function studentColumns({ showClass = true } = {}) {
         { k: 'minutes', t: 'زمانِ فعال', render: (r) => mins(r.minutes) },
         { k: 'tasks', t: 'کارِ انجام‌شده' },
         { k: 'completion', t: 'انجامِ وظایف', render: (r) => <Pct v={r.completion} w={54} /> },
-        { k: 'xp', t: 'امتیاز (XP)' },
+        { k: 'xp', t: 'امتیاز' },
         { k: 'score', t: 'مشارکت', render: (r) => <Pct v={r.score} w={54} /> },
     ].filter(Boolean);
 }
@@ -318,7 +318,7 @@ export function teacherDetail(r) {
             ['📝', 'کاربرگ', r.worksheets], ['📒', 'تکلیف', r.assignments], ['🏅', 'فعالیتِ کلاسی', r.activities],
             ['📔', 'ستونِ نمره', r.grades], ['✅', 'روزِ حضور و غیاب', r.attendance], ['⭐', 'ثبتِ انضباط', r.discipline],
             ['💬', 'پیام', r.messages], ['🔐', 'پیامِ محرمانه', r.notes],
-            ['🎓', 'شاگردانِ فعال', `${fa(r.students_active)} از ${fa(r.students)}`], ['⚡', 'XPِ شاگردان', r.student_xp],
+            ['🎓', 'شاگردانِ فعال', `${fa(r.students_active)} از ${fa(r.students)}`], ['⚡', 'امتیازِ شاگردان', r.student_xp],
             ['🔑', 'دفعاتِ ورود', r.logins], r.last_login && ['🕒', 'آخرین ورود', r.last_login],
         ]} />
     );

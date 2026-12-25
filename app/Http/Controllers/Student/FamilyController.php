@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
+use App\Models\FamilyCheer;
 use App\Models\ParentNote;
+use App\Models\User;
 use App\Services\AnalyticsService;
 use App\Support\Jalali;
 use Illuminate\Http\RedirectResponse;
@@ -37,6 +39,9 @@ class FamilyController extends Controller
                 ->whereNull('read_at')->update(['read_at' => now()]);
 
             $payload['report'] = $analytics->childReport($user);
+            $payload['summary'] = rescue(fn () => \App\Support\FamilySummary::for($user), null);
+            $payload['today'] = \App\Support\Today::for($user);
+            $payload['cheers'] = FamilyCheer::panelFor($user);
             $payload['notes'] = ParentNote::where('student_id', $user->id)
                 ->with('sender:id,name')->latest()->limit(50)->get()
                 ->map(fn ($n) => [
@@ -85,6 +90,37 @@ class FamilyController extends Controller
         $request->session()->forget($this->sessionKey($request->user()->id));
 
         return redirect()->route('dashboard');
+    }
+
+    /** «آفرینِ خانواده»: از بخشِ والدین (پشتِ رمز) یا حسابِ والد برای فرزندِ خودش. */
+    public function cheer(Request $request, ?User $child = null): RedirectResponse
+    {
+        $user = $request->user();
+        if ($child) {
+            abort_unless($user->children()->whereKey($child->id)->exists(), 403);
+        } else {
+            abort_unless($user->isStudent() && $request->session()->get($this->sessionKey($user->id), false), 403);
+        }
+        $data = $request->validate([
+            'emoji' => ['required', 'string', 'max:16', \Illuminate\Validation\Rule::in(array_column(FamilyCheer::READY, 'emoji'))],
+            'text' => ['required', 'string', 'max:120'],
+        ], ['text.required' => 'یک جمله انتخاب کنید یا بنویسید.', 'text.max' => 'جمله را کوتاه‌تر بنویسید.']);
+
+        if (! FamilyCheer::send($child ?? $user, $data['emoji'], trim($data['text']))) {
+            return back()->withErrors(['text' => 'امروز چند آفرین فرستاده‌اید؛ فردا دوباره بفرستید.']);
+        }
+
+        return back()->with('flash', 'آفرینِ شما فرستاده شد 💛 فرزندتان آن را در خانه‌ی خودش می‌بیند.');
+    }
+
+    /** بچه «دیدم» را زد. */
+    public function cheerSeen(Request $request): RedirectResponse
+    {
+        if (FamilyCheer::ready()) {
+            FamilyCheer::where('student_id', $request->user()->id)->whereNull('seen_at')->update(['seen_at' => now()]);
+        }
+
+        return back();
     }
 
     /** پاسخِ والد به مدرسه (فقط وقتی قفل باز است). */

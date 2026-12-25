@@ -34,7 +34,7 @@ export default function GameWorld() {
                     <span style={{ fontSize: 48 }} className="gbob">🎮</span>
                     <div style={{ flex: 1, minWidth: 160 }}>
                         <div style={{ fontWeight: 900, fontSize: 21 }}>سلام {me.name} 👋</div>
-                        <div style={{ opacity: .92, fontSize: 13, marginTop: 2 }}>بازی کن، یاد بگیر، امتیاز بگیر! ⚡ هر بازی فقط بارِ اول XP می‌دهد.</div>
+                        <div style={{ opacity: .92, fontSize: 13, marginTop: 2 }}>بازی کن، یاد بگیر، امتیاز بگیر! ⚡ هر بازی فقط بارِ اول امتیاز می‌دهد.</div>
                     </div>
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                         <Chip icon="⚡" v={fa(me.xp)} l="امتیاز" />
@@ -62,7 +62,7 @@ export default function GameWorld() {
 
             {/* همه‌ی بازی‌ها کنار هم — فعال، انجام‌شده، قفل */}
             <Section title="🕹️ بازی‌های تو" list={[...active, ...done]}
-                sub={done.length ? 'بازی‌های تکمیل‌شده را می‌توانی برای تمرین دوباره بازی کنی — XP فقط بارِ اول محاسبه شده.' : null} />
+                sub={done.length ? 'بازی‌های تکمیل‌شده را می‌توانی برای تمرین دوباره بازی کنی — امتیازش فقط برای بارِ اول است.' : null} />
             <Section title="🔒 به‌زودی باز می‌شوند" list={locked} locked />
         </ThemedDash>
     );
@@ -105,7 +105,7 @@ function Card({ g, i, locked }) {
                     <span>{DIFF[g.difficulty]}</span>
                     {g.theme && <span>{g.theme_emoji} {g.theme}</span>}
                 </div>
-                {g.status === 'done' && <div style={{ fontSize: 10.5, color: '#93c5fd', fontWeight: 700 }}>⚡ XP گرفته شد ({fa(g.score)}) — دور بعد بدون XP</div>}
+                {g.status === 'done' && <div style={{ fontSize: 10.5, color: '#93c5fd', fontWeight: 700 }}>⚡ {fa(g.score)} امتیاز گرفتی — دورِ بعد فقط برای تمرین</div>}
                 {g.published && <div style={{ fontSize: 10.5, opacity: .7 }}>🗓️ انتشار: {g.published}</div>}
                 {g.teacher && <div style={{ fontSize: 10.5, opacity: .6 }}>👩‍🏫 {g.teacher}</div>}
                 {locked

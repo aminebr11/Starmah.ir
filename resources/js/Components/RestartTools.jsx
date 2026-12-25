@@ -1,3 +1,4 @@
+import '@/lib/hubCss';
 import { useState, useEffect } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import JalaliDatePicker from '@/Components/JalaliDatePicker';

@@ -29,6 +29,9 @@ class ParentHomeController extends Controller
             ])->values(),
             'selectedId' => $child?->id,
             'report' => $child ? $analytics->childReport($child) : null,
+            'summary' => $child ? rescue(fn () => \App\Support\FamilySummary::for($child), null) : null,
+            'today' => $child ? \App\Support\Today::for($child) : null,
+            'cheers' => $child ? \App\Models\FamilyCheer::panelFor($child) : null,
             // روندِ هفته‌به‌هفته‌ی امتیاز و رتبه (نمودارِ کارنامه)
             'pointsTrend' => $child ? app(\App\Services\PointsAnalytics::class)->studentTrend($child) : null,
             // «📬 گزارشِ هفتگی» + «۱۰ دقیقه با فرزندم»

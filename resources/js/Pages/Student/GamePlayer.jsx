@@ -140,7 +140,7 @@ export default function GamePlayer() {
                 {alreadyDone && !done && (
                     <div className="k3-card" style={{ marginTop: 12, padding: '11px 15px', background: 'linear-gradient(135deg,rgba(240,149,46,.35),rgba(160,90,10,.3))', border: '1px solid rgba(240,149,46,.5)' }}>
                         <b>ℹ️ این بازی را قبلاً کامل کرده‌ای (⚡{fa(attempt.score)} گرفتی).</b>
-                        <div style={{ fontSize: 12.5, opacity: .9, marginTop: 3 }}>می‌توانی برای تمرین دوباره بازی کنی، ولی امتیاز (XP) فقط برای بارِ اول محاسبه می‌شود.</div>
+                        <div style={{ fontSize: 12.5, opacity: .9, marginTop: 3 }}>می‌توانی برای تمرین دوباره بازی کنی، ولی امتیاز فقط برای بارِ اول محاسبه می‌شود.</div>
                     </div>
                 )}
 
@@ -354,7 +354,7 @@ function Finish({ score, total, correct, result, rules, gameId, noXp, preview, s
             <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginTop: 16, flexWrap: 'wrap' }}>
                 <Metric v={`${fa(correct)}/${fa(total)}`} l="پاسخ درست" />
                 <Metric v={`${fa(passPct)}٪`} l="دقت" />
-                <Metric v={`⚡${fa(score)}`} l={preview ? 'امتیازی که دانش‌آموز می‌گیرد' : noXp ? 'XP (قبلاً گرفته‌ای)' : 'امتیاز'} />
+                <Metric v={`⚡${fa(score)}`} l={preview ? 'امتیازی که دانش‌آموز می‌گیرد' : noXp ? 'امتیاز (قبلاً گرفته‌ای)' : 'امتیاز'} />
             </div>
             <SendState state={sent} />
             {/* در پیش‌نمایش هیچ‌چیز ثبت نشده، پس نباید ادعای ثبتِ نشان یا امتیازِ تیمی شود */}
@@ -363,7 +363,7 @@ function Finish({ score, total, correct, result, rules, gameId, noXp, preview, s
                     👁️ این فقط پیش‌نمایش بود — نه تلاشی ثبت شد، نه امتیازی، نه نشانی.
                 </div>
             )}
-            {!preview && noXp && <div style={{ marginTop: 12, fontSize: 13, background: 'rgba(240,149,46,.25)', border: '1px solid rgba(240,149,46,.5)', borderRadius: 12, padding: '9px 13px', display: 'inline-block' }}>ℹ️ امتیاز (XP) این بازی را قبلاً گرفته‌ای — این دور فقط تمرین بود.</div>}
+            {!preview && noXp && <div style={{ marginTop: 12, fontSize: 13, background: 'rgba(240,149,46,.25)', border: '1px solid rgba(240,149,46,.5)', borderRadius: 12, padding: '9px 13px', display: 'inline-block' }}>ℹ️ امتیاز این بازی را قبلاً گرفته‌ای — این دور فقط تمرین بود.</div>}
             {sent === 'saved' && passed && !noXp && <div style={{ marginTop: 14, fontSize: 14 }}>🏅 نشانِ «قهرمانِ این بازی» برایت ثبت شد!</div>}
             {sent === 'saved' && rules.group_race && !noXp && score > 0 && <div style={{ marginTop: 12, fontSize: 13.5, background: 'rgba(43,182,115,.22)', border: '1px solid rgba(43,182,115,.5)', borderRadius: 12, padding: '9px 13px', display: 'inline-block' }}>🏆 امتیازِ تو به مجموعِ امتیازِ تیمت اضافه شد و جایگاهِ تیمت را در رقابتِ گروهی بالا برد!</div>}
             <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 18, flexWrap: 'wrap' }}>
@@ -374,7 +374,7 @@ function Finish({ score, total, correct, result, rules, gameId, noXp, preview, s
                       </>
                     : <>
                         <Link href={route('gameworld')} className="k3-btn">🎮 بازی‌های دیگر</Link>
-                        {rules.retry !== false && <Link href={route('gameworld.play', gameId)} className="k3-btn ghost">🔁 دوباره (بدون XP)</Link>}
+                        {rules.retry !== false && <Link href={route('gameworld.play', gameId)} className="k3-btn ghost">🔁 دوباره (برای تمرین)</Link>}
                       </>}
             </div>
         </div>

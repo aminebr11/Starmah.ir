@@ -2,6 +2,7 @@ import { usePage, useForm, router, Link } from '@inertiajs/react';
 import { onlyDigits } from '@/lib/digits';
 import MasteryPanel from '@/Components/MasteryPanel';
 import { useState, useEffect } from 'react';
+import FamilyTop from '@/Components/FamilyTop';
 import ThemedDash from '@/Layouts/ThemedDash';
 import { AreaTrend, Donut, Gauge, HBars, OK, CRIT, PAL } from '@/Components/Charts';
 
@@ -59,21 +60,18 @@ function LockScreen({ hasPin }) {
 
 /* ---------- ناحیه‌ی بازشده‌ی والدین ---------- */
 function ParentArea({ r, notes, banner, screen }) {
+    const { summary = null, today = null, cheers = null } = usePage().props;
     const reply = useForm({ body: '' });
     const send = (e) => { e.preventDefault(); reply.post(route('family.reply'), { preserveScroll: true, onSuccess: () => reply.setData('body', '') }); };
     const weekDelta = r ? r.week_xp - r.prev_week_xp : 0;
 
     return (
         <>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-                <span style={{ background: 'rgba(43,182,115,.2)', border: '1px solid rgba(43,182,115,.45)', borderRadius: 20, padding: '5px 14px', fontSize: 12.5, fontWeight: 800 }}>🔓 واردِ بخشِ والدین شده‌اید</span>
-                <a href={`/print/student/${r?.id}`} target="_blank" rel="noopener" className="k3-btn ghost" style={{ fontSize: 12.5 }}>🖨️ چاپِ کارنامه‌ی جامع</a>
-                <button onClick={() => router.post(route('family.lock'))} className="k3-btn ghost" style={{ fontSize: 12.5, marginInlineStart: 'auto' }}>🔒 خروج از بخشِ والدین</button>
-            </div>
             {banner && <div style={{ ...card, borderColor: 'rgba(43,182,115,.5)', marginBottom: 12, padding: '10px 14px' }}><b>{banner}</b></div>}
 
-            {screen && <ScreenTimeCard s={screen} />}
-
+            <FamilyTop name={(r?.name || '').split(' ')[0]} summary={summary} today={today} cheers={cheers} cheerUrl={route('family.cheer')}
+                tools={<button type="button" className="fm-tg" style={{ marginInlineStart: 'auto' }} onClick={() => router.post(route('family.lock'))}>🔒 خروج</button>}
+                below={<>
             {/* پیام‌های محرمانه */}
             <div style={{ ...lightPanel, marginBottom: 14 }}>
                 <div style={{ fontWeight: 900, fontSize: 15, marginBottom: 4 }}>💌 پیام‌های محرمانه‌ی معلم و مدیر</div>
@@ -101,6 +99,9 @@ function ParentArea({ r, notes, banner, screen }) {
                 {reply.errors.body && <div style={{ color: '#e8505b', fontSize: 12, marginTop: 4 }}>{reply.errors.body}</div>}
             </div>
 
+            {screen && <ScreenTimeCard s={screen} />}
+                </>}>
+            <a href={`/print/student/${r?.id}`} target="_blank" rel="noopener" className="fm-tg" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none', marginBottom: 14 }}>🖨️ چاپِ کارنامه‌ی جامع</a>
             {r && (
                 <>
                     {/* خلاصه‌ی وضعیت */}
@@ -153,6 +154,7 @@ function ParentArea({ r, notes, banner, screen }) {
                     </div>
                 </>
             )}
+            </FamilyTop>
         </>
     );
 }

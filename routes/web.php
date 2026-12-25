@@ -238,6 +238,8 @@ Route::middleware(['auth', 'role:student'])->group(function () {
     Route::post('/family/unlock', [\App\Http\Controllers\Student\FamilyController::class, 'unlock'])->name('family.unlock');
     Route::post('/family/lock', [\App\Http\Controllers\Student\FamilyController::class, 'lock'])->name('family.lock');
     Route::post('/family/reply', [\App\Http\Controllers\Student\FamilyController::class, 'reply'])->name('family.reply');
+    Route::post('/family/cheer', [\App\Http\Controllers\Student\FamilyController::class, 'cheer'])->middleware('throttle:20,1')->name('family.cheer');
+    Route::post('/family/cheer/seen', [\App\Http\Controllers\Student\FamilyController::class, 'cheerSeen'])->name('family.cheer.seen');
     Route::post('/family/screen-time', [\App\Http\Controllers\Student\TimeUpController::class, 'family'])->name('family.screen');
     // 🌿 سلامتِ دیجیتال: «وقتِ استراحت» و بازکردن با رمزِ والدین
     Route::get('/time-up', [\App\Http\Controllers\Student\TimeUpController::class, 'show'])->name('time-up');
@@ -514,6 +516,7 @@ Route::middleware(['auth', 'role:teacher'])->prefix('teacher')->name('teacher.')
 /* ---------------- والد ---------------- */
 Route::middleware(['auth', 'role:parent'])->group(function () {
     Route::get('/parent', [\App\Http\Controllers\ParentHomeController::class, '__invoke'])->name('parent.home');
+    Route::post('/parent/{child}/cheer', [\App\Http\Controllers\Student\FamilyController::class, 'cheer'])->whereNumber('child')->middleware('throttle:20,1')->name('parent.cheer');
 });
 
 /* ---------------- مشترک ---------------- */

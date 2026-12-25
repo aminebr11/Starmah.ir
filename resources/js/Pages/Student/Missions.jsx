@@ -128,11 +128,11 @@ function ReviewCard({ review, streak }) {
         <div className="k3-card" style={{ marginTop: 14, border: 0, background: review.done_today ? 'linear-gradient(135deg,#0f9d58,#0a6e3d)' : 'linear-gradient(135deg,#7c3aed,#2e8bff)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 30 }}>{review.done_today ? '✅' : '🔁'}</span>
-                <b style={{ fontSize: 19, flex: 1 }}>مرورِ فاصله‌دار</b>
+                <b style={{ fontSize: 19, flex: 1 }}>یادآوریِ درس‌های قبلی</b>
                 {streak > 0 && <span className="k3-chip">🔥 {fa(streak)} روزِ پیاپی</span>}
             </div>
             {review.done_today ? (
-                <div style={{ fontSize: 14, lineHeight: 1.9, marginTop: 6 }}>مرورِ فاصله‌دارِ امروز را انجام دادی! فردا دوباره سؤال‌هایی که وقتِ مرورشان رسیده می‌آیند 🧠</div>
+                <div style={{ fontSize: 14, lineHeight: 1.9, marginTop: 6 }}>یادآوریِ درس‌های قبلی را امروز انجام دادی! فردا دوباره سؤال‌هایی که وقتِ مرورشان رسیده می‌آیند 🧠</div>
             ) : (
                 <>
                     <div style={{ fontSize: 14, lineHeight: 1.9, marginTop: 6, opacity: .95 }}>

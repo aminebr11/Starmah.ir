@@ -2,6 +2,7 @@ import { usePage, router, Link } from '@inertiajs/react';
 import MasteryPanel from '@/Components/MasteryPanel';
 import PointsTrend from '@/Components/PointsTrend';
 import DashLayout, { parentMenu } from '@/Layouts/DashLayout';
+import FamilyTop from '@/Components/FamilyTop';
 import DashNotices from '@/Components/DashNotices';
 import Avatar from '@/Components/Avatar';
 import { AreaTrend, Donut, HBars, Heatmap, Gauge, Stat, OK, WARN, CRIT, PAL } from '@/Components/Charts';
@@ -10,7 +11,7 @@ const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d
 
 /** داشبوردِ والد — «وضعیتِ فرزندِ من» با نمودارهای BI و توصیه‌ی قابل‌فهم. */
 export default function Dashboard() {
-    const { children = [], selectedId, report, pointsTrend = null, weekly = [] } = usePage().props;
+    const { children = [], selectedId, report, pointsTrend = null, weekly = [], summary = null, today = null, cheers = null } = usePage().props;
     const pick = (id) => router.get(route('parent.home'), { child: id }, { preserveScroll: true });
 
     if (!children.length) {
@@ -50,6 +51,7 @@ export default function Dashboard() {
 
             {r && (
                 <>
+                    <FamilyTop key={r.id} name={r.name.split(' ')[0]} summary={summary} today={today} cheers={cheers} cheerUrl={route('parent.cheer', r.id)}>
                     {/* هدرِ فرزند */}
                     <div className="panel" style={{ background: 'linear-gradient(135deg,#16264f,#0a1836)', border: 0, color: '#fff' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
@@ -169,6 +171,7 @@ export default function Dashboard() {
                             </div>
                         </div>
                     )}
+                    </FamilyTop>
                 </>
             )}
         </DashLayout>

@@ -1,35 +1,19 @@
-import { Link, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { Link, router, usePage } from '@inertiajs/react';
 import ThemedDash from '@/Layouts/ThemedDash';
 import TeamHeader from '@/Components/TeamHeader';
+import TodayCard from '@/Components/TodayCard';
 import openNotice from '@/lib/openNotice';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
-const MTYPE = { quiz: '🧠', podcast: '🎧', worksheet: '🎨', game: '🎮' };
 
 /** مرحله‌بندی: امتیازِ هر مرحله را معلم تنظیم می‌کند (پیش‌فرض ۱۵۰) */
 const levelOf = (xp, step) => Math.floor((xp ?? 0) / step) + 1;
 const levelProgress = (xp, step) => ((xp ?? 0) % step) / step;
 
-/** تزئین‌های شناور هر تم (بر اساس skin.pattern) */
-const FLOATS = {
-    stars: ['⭐', '✨', '🌙', '☄️'],
-    pitch: ['⚽', '🥅', '🏆', '👟'],
-    blocks: ['🟩', '⛏️', '💎', '🧱'],
-    speed: ['🏎️', '🏁', '💨', '🔥'],
-};
-const FLOAT_POS = [
-    { top: '8%', insetInlineEnd: '5%', fontSize: 26, animationDelay: '0s' },
-    { bottom: '12%', insetInlineEnd: '18%', fontSize: 18, animationDelay: '-2s' },
-    { top: '18%', insetInlineStart: '38%', fontSize: 16, animationDelay: '-4s' },
-    { bottom: '8%', insetInlineStart: '55%', fontSize: 20, animationDelay: '-5.5s' },
-];
-
 export default function Dashboard() {
-    const { auth, theme, me = {}, groups = [], sample, dashNotices = [], unreadNotices = 0, levelXp = 150, levelNames = [], missionsToday = [], reviewDue = 0 } = usePage().props;
+    const { auth, theme, me = {}, groups = [], today = null, cheers = [], dashNotices = [], unreadNotices = 0, levelXp = 150, levelNames = [], a11y = null } = usePage().props;
     const w = (k, d = '') => theme?.narrative?.[k] ?? d;
     const skin = theme?.skin ?? {};
-    const [picked, setPicked] = useState(null);
 
     const LEVEL_XP = Number(levelXp) > 0 ? Number(levelXp) : 150;
     const xp = Number(me.xp) || 0;
@@ -38,14 +22,12 @@ export default function Dashboard() {
     const ringProg = Math.max(0, Math.min(1, prog || 0)); // کلمپ‌شده و بدون NaN
     const toNext = LEVEL_XP - (xp % LEVEL_XP);
     const levelName = levelNames[level - 1] || `${w('level', 'مرحله')} ${fa(level)}`;
-    const R = 52, C = 2 * Math.PI * R;
 
     const maxTotal = Math.max(1, ...groups.map((g) => g.total));
     const top3 = groups.slice(0, 3);
     // چیدمان سکو: دوم | اول | سوم
     const podiumOrder = [top3[1], top3[0], top3[2]].filter(Boolean);
     const podiumClass = { 0: 'p2', 1: 'p1', 2: 'p3' };
-    const floats = FLOATS[skin.pattern] ?? FLOATS.stars;
     const myTeam = groups.find((g) => g.mine);
 
     // کاشی‌های اکشن — رنگ اختصاصی هر کاشی
@@ -68,58 +50,24 @@ export default function Dashboard() {
 
     return (
         <ThemedDash title="خانه" active="home">
-            {/* هدر تیمی (هویت تیم از طرح قدیم) */}
-            <TeamHeader />
-
-            {/* ===== کارت قهرمان ===== */}
-            <div className="k3-card" style={{ marginTop: 14, overflow: 'hidden' }}>
-                <div className="k3-floats">
-                    {floats.map((f, i) => <i key={i} style={FLOAT_POS[i]}>{f}</i>)}
-                </div>
-                <div className="k3-hero" style={{ position: 'relative' }}>
-                    {/* آواتار با حلقه‌ی پیشرفت مرحله — از بالا شروع، رنگی و واضح */}
-                    <div className="k3-avatar">
-                        <svg viewBox="0 0 120 120" width="112" height="112" style={{ transform: 'rotate(-90deg)' }}>
-                            <defs>
-                                <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
-                                    <stop offset="0%" stopColor="var(--acc)" />
-                                    <stop offset="100%" stopColor="var(--p1)" />
-                                </linearGradient>
-                            </defs>
-                            <circle cx="60" cy="60" r={R} fill="none" stroke="rgba(255,255,255,.18)" strokeWidth="9" />
-                            <circle cx="60" cy="60" r={R} fill="none" stroke="url(#ringGrad)" strokeWidth="9" strokeLinecap="round"
-                                strokeDasharray={C} strokeDashoffset={C * (1 - ringProg)}
-                                style={{ transition: 'stroke-dashoffset 1s cubic-bezier(.2,.8,.3,1)', filter: 'drop-shadow(0 0 5px var(--acc))' }} />
-                        </svg>
-                        <div className="face">{skin.character ?? skin.mascot ?? theme?.emoji}</div>
-                        <div className="lvl">{levelName}</div>
-                        <div className="ringpct">{fa(Math.round(ringProg * 100))}٪</div>
-                    </div>
-
-                    <div style={{ flex: 1, minWidth: 180 }}>
-                        <div style={{ fontSize: 13.5, opacity: .85 }}>سلام {auth?.user?.name} 👋</div>
-                        <div style={{ fontSize: 24, fontWeight: 900, lineHeight: 1.5 }}>{theme?.emoji} {me.group ?? theme?.name}</div>
-                        <div style={{ fontSize: 12.5, opacity: .8, marginTop: 2 }}>
-                            {me.classroom ? `کلاس ${me.classroom}` : ''}{me.teacher ? ` · معلم: ${me.teacher}` : ''}
-                        </div>
-                        <div style={{ fontSize: 12, marginTop: 8, background: 'rgba(0,0,0,.25)', display: 'inline-block', borderRadius: 20, padding: '4px 12px' }}>
-                            ⚡ {fa(toNext)} {w('xp_unit', 'امتیاز')} تا {w('level', 'مرحله')} {fa(level + 1)}
-                        </div>
-                    </div>
-
-                    <div style={{ textAlign: 'center', flex: 'none' }}>
-                        <div style={{ fontSize: 40, fontWeight: 900, color: 'var(--acc)', textShadow: '0 4px 14px rgba(0,0,0,.4)', lineHeight: 1.2 }}>{fa(xp)}</div>
-                        <div style={{ fontSize: 12, opacity: .85 }}>{w('xp_unit', 'امتیاز')} من</div>
-                    </div>
-                </div>
-
-                {/* چیپ‌های آمار */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 10, marginTop: 16, position: 'relative' }}>
-                    <div className="k3-chip"><b>{me.rank_class ? `#${fa(me.rank_class)}` : '—'}</b><span>رتبه در کلاس ({fa(me.class_size ?? 0)} نفر)</span></div>
-                    <div className="k3-chip"><b>{me.rank_group ? `#${fa(me.rank_group)}` : '—'}</b><span>رتبه در تیم</span></div>
-                    <div className="k3-chip"><b>{fa(me.badges ?? 0)}</b><span>نشان‌های من</span></div>
+            <div className="kd-hi">
+                <div className="kd-face" aria-hidden="true">{skin.character ?? skin.mascot ?? theme?.emoji}</div>
+                <div className="kd-hi-t">
+                    <b>سلام {String(auth?.user?.name ?? '').split(' ')[0]} 👋</b>
+                    <span>{levelName} · {fa(xp)} {w('xp_unit', 'امتیاز')}</span>
+                    <div className="kd-lv" title={`${fa(toNext)} تا ${w('level', 'مرحله')} ${fa(level + 1)}`}><i style={{ '--v': `${Math.round(ringProg * 100)}%` }} />{fa(toNext)} تا بعدی</div>
                 </div>
             </div>
+
+            {cheers.length > 0 && (
+                <div className="cheer" role="status">
+                    <span className="em" aria-hidden="true">{cheers[0].emoji}</span>
+                    <div><small>آفرینِ خانواده 💛</small>{cheers.map((c) => <span key={c.id} style={{ display: 'block' }}>{c.text}</span>)}</div>
+                    <button type="button" onClick={() => router.post(route('family.cheer.seen'), {}, { preserveScroll: true })}>دیدم 😍</button>
+                </div>
+            )}
+
+            <TodayCard today={today} readAloud={a11y?.readAloud !== false} />
 
             {/* ===== کاشی‌های اکشن ===== */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12, marginTop: 16 }}>
@@ -131,41 +79,6 @@ export default function Dashboard() {
                     </Link>
                 ))}
             </div>
-
-            {/* ===== مرورِ اشتباه‌هایی که امروز آماده است ===== */}
-            {reviewDue > 0 && (
-                <Link href="/review" className="k3-card" style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 12, background: 'linear-gradient(135deg,#ff7a45,#e8505b)', color: '#fff' }}>
-                    <span style={{ fontSize: 30 }}>🔁</span>
-                    <div style={{ flex: 1 }}>
-                        <div style={{ fontWeight: 900, fontSize: 16 }}>{fa(reviewDue)} اشتباه آماده‌ی مرور است</div>
-                        <div style={{ opacity: .9, fontSize: 12.5 }}>همان سؤال‌ها با گزینه‌های جابه‌جا و چند سؤالِ شبیه — امتیازت را پس بگیر!</div>
-                    </div>
-                    <span className="k3-btn" style={{ background: 'rgba(0,0,0,.25)' }}>شروع ←</span>
-                </Link>
-            )}
-
-            {/* ===== باکسِ مأموریت‌های امروز ===== */}
-            {missionsToday.length > 0 && (
-                <div className="k3-card" style={{ marginTop: 16, background: 'linear-gradient(135deg,#e8862e,#c0561a)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: 30 }}>🎯</span>
-                        <div style={{ flex: 1, minWidth: 160 }}>
-                            <div style={{ fontWeight: 900, fontSize: 16 }}>امروز {fa(missionsToday.length)} مأموریتِ انجام‌نشده داری!</div>
-                            <div style={{ opacity: .9, fontSize: 12.5 }}>انجامشان بده و امتیاز بگیر 🌟</div>
-                        </div>
-                        <Link href="/missions" className="k3-btn" style={{ background: 'rgba(0,0,0,.25)' }}>دیدنِ همه ←</Link>
-                    </div>
-                    <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
-                        {missionsToday.slice(0, 4).map((m) => (
-                            <Link key={m.id} href="/missions" style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'rgba(0,0,0,.18)', borderRadius: 12, padding: '9px 12px', color: '#fff' }}>
-                                <span style={{ fontSize: 18 }}>{MTYPE[m.type] || '🎯'}</span>
-                                <span style={{ flex: 1, fontWeight: 700, fontSize: 13.5 }}>{m.title}</span>
-                                <span style={{ fontWeight: 900, fontSize: 12.5 }}>⚡{fa(m.xp)}</span>
-                            </Link>
-                        ))}
-                    </div>
-                </div>
-            )}
 
             {/* ===== کارت‌های کلاس من ===== */}
             <div style={{ marginTop: 20 }}>
@@ -205,8 +118,9 @@ export default function Dashboard() {
                 </div>
             )}
 
-            {/* ===== دو ستون در دسکتاپ ===== */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(330px,1fr))', gap: 16, marginTop: 20, alignItems: 'start' }}>
+            {/* ===== تیمِ من ===== */}
+            <div style={{ marginTop: 20 }}><TeamHeader /></div>
+            <div style={{ marginTop: 14 }}>
                 {/* رقابت تیم‌ها + سکو */}
                 <div className="k3-card">
                     <SectionTitle>🏆 {w('leaderboard', 'رقابت تیم‌ها')}</SectionTitle>
@@ -234,13 +148,13 @@ export default function Dashboard() {
                                 <div style={{ flex: 1, minWidth: 0 }}>
                                     <div style={{ fontWeight: 800, fontSize: 13.5, display: 'flex', gap: 6, alignItems: 'center' }}>
                                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.name}</span>
-                                        {g.mine && <span style={{ fontSize: 10, color: 'var(--acc)', flex: 'none' }}>★ تیم تو</span>}
+                                        {g.mine && <span style={{ fontSize: 12, color: 'var(--acc)', flex: 'none' }}>★ تیم تو</span>}
                                     </div>
                                     <div className="tbar"><i style={{ width: `${(g.total / maxTotal) * 100}%`, background: g.color }} /></div>
                                 </div>
                                 <div style={{ textAlign: 'center', flex: 'none' }}>
                                     <div style={{ fontWeight: 800, color: 'var(--acc)', fontSize: 14 }}>{fa(g.total)}</div>
-                                    <div style={{ fontSize: 10, opacity: .65 }}>{fa(g.count)} نفر</div>
+                                    <div style={{ fontSize: 12, opacity: .75 }}>{fa(g.count)} نفر</div>
                                 </div>
                             </div>
                         ))}
@@ -264,50 +178,6 @@ export default function Dashboard() {
                     )}
                 </div>
 
-                {/* مأموریت امروز */}
-                <div className="k3-card">
-                    <SectionTitle>🎯 {w('mission_title', 'مأموریت امروز')}</SectionTitle>
-                    {sample ? (
-                        <>
-                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12, fontWeight: 800, padding: '5px 13px', borderRadius: 30, background: 'rgba(0,0,0,.28)', border: '1px solid rgba(255,255,255,.16)', marginBottom: 12 }}>
-                                {skin.mascot} {sample.skill}
-                            </div>
-                            <div style={{ fontWeight: 800, fontSize: 16.5, lineHeight: 2.1 }}>{sample.prompt}</div>
-                            <div style={{ display: 'grid', gap: 9, marginTop: 14, gridTemplateColumns: '1fr 1fr' }}>
-                                {sample.choices.map((c, i) => {
-                                    const st = picked == null ? '' : c.correct ? 'ok' : (picked === i ? 'no' : '');
-                                    return (
-                                        <button key={i} onClick={() => picked == null && setPicked(i)}
-                                            style={{
-                                                padding: 14, borderRadius: 15, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', fontSize: 16, color: '#fff', transition: '.15s',
-                                                background: st === 'ok' ? 'linear-gradient(180deg,#2bb673,#1d8a55)' : st === 'no' ? 'linear-gradient(180deg,#e8505b,#b03340)' : 'rgba(255,255,255,.08)',
-                                                border: '1px solid rgba(255,255,255,.16)',
-                                                boxShadow: st ? '0 4px 0 rgba(0,0,0,.35), inset 0 2px 0 rgba(255,255,255,.25)' : 'inset 0 2px 4px rgba(0,0,0,.25)',
-                                            }}>{fa(c.value)}{st === 'ok' ? ' ✅' : st === 'no' ? ' ❌' : ''}</button>
-                                    );
-                                })}
-                            </div>
-                            {picked != null && (
-                                <div style={{ marginTop: 12, fontWeight: 800, fontSize: 14, color: sample.choices[picked]?.correct ? '#7be05a' : '#ffb3b3' }}>
-                                    {sample.choices[picked]?.correct ? w('reward_title', 'آفرین! 🎉') : 'اشکالی نداره، تو مأموریت جبران کن! 💪'}
-                                </div>
-                            )}
-                            <Link href={route('missions')} className="k3-btn" style={{ width: '100%', marginTop: 16, fontSize: 16 }}>
-                                🚀 شروع {w('mission_title', 'مأموریت')}
-                            </Link>
-                        </>
-                    ) : (
-                        <div style={{ opacity: .75, fontSize: 14 }}>
-                            هنوز مأموریتی موجود نیست — از کاشی «🎮 مأموریت و بازی» سر بزن!
-                        </div>
-                    )}
-
-                    {/* دسترسی سریع دوم */}
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 16 }}>
-                        <Link href="/leaderboard" className="k3-btn ghost" style={{ fontSize: 13.5 }}>🏆 {w('leaderboard', 'جدول رقابت')}</Link>
-                        <Link href="/report" className="k3-btn ghost" style={{ fontSize: 13.5 }}>📊 کارنامه‌ی من</Link>
-                    </div>
-                </div>
             </div>
         </ThemedDash>
     );

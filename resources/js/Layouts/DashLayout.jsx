@@ -1,3 +1,4 @@
+import '@/lib/hubCss';
 import { Head, Link, usePage, router } from '@inertiajs/react';
 import { useState, useEffect, useRef } from 'react';
 import AssistantWidget from '@/Components/AssistantWidget';
@@ -110,7 +111,7 @@ function groupMenu(menu) {
 
 // مقصدهای نوارِ پایینِ موبایل، به ترتیبِ اولویت (هر نقش هرکدام را داشت)
 const BOTTOM_PRIORITY = ['home', 'class', 'students', 'teachers', 'schools', 'studio', 'missions', 'messages', 'notices', 'reports'];
-const BOTTOM_LABEL = { review: 'مرور', gameworld: 'بازی‌ها', smart: 'آزمون', board: 'رقابت', practice: 'مأموریت', home: 'خانه', class: 'کلاس', students: 'دانش‌آموزان', teachers: 'معلم‌ها', schools: 'مدارس', studio: 'بازی‌ها', missions: 'مأموریت', messages: 'پیام‌ها', notices: 'اعلان‌ها', reports: 'گزارش' };
+const BOTTOM_LABEL = { homework: 'تکلیف', review: 'مرور', gameworld: 'بازی‌ها', smart: 'آزمون', board: 'رقابت', practice: 'مأموریت', home: 'خانه', class: 'کلاس', students: 'دانش‌آموزان', teachers: 'معلم‌ها', schools: 'مدارس', studio: 'بازی‌ها', missions: 'مأموریت', messages: 'پیام‌ها', notices: 'اعلان‌ها', reports: 'گزارش' };
 
 /**
  * چیدمانِ «خمیرماه»: به‌جای ستونِ کناری، گروه‌های منو تب‌های بزرگِ بالا
@@ -289,7 +290,7 @@ export const schoolMenu = [
     { divider: 'آموزش و آزمون' },
     { key: 'bank', label: 'بانک سؤالات', icon: '🗄️', href: '/question-bank' },
     { key: 'examreports', label: 'گزارش آزمون‌ها', icon: '📊', href: '/school/exam-reports' },
-    { key: 'xprules', label: 'مدیریتِ امتیازها (XP)', icon: '⚡', href: '/school/xp-rules' },
+    { key: 'xprules', label: 'مدیریتِ امتیازها', icon: '⚡', href: '/school/xp-rules' },
     { key: 'mahoo', label: 'ماهو (دستیار)', icon: '🌙', href: '/school/mahoo' },
     { key: 'bot', label: 'باتِ بله و تلگرام', icon: '🤖', href: '/bot' },
 
@@ -315,38 +316,42 @@ export const teacherMenu = [
     { divider: 'کلاسِ من' },
     { key: 'class', label: 'دانش‌آموزان', icon: '🎓', href: '/teacher/students' },
     { key: 'attendance', label: 'حضور و غیاب', icon: '✅', href: '/teacher/attendance' },
-    { key: 'schedule', label: 'برنامه‌ی کلاسی', icon: '🗓️', href: '/teacher/schedule' },
     { key: 'gradebook', label: 'دفترِ نمره', icon: '📔', href: '/teacher/gradebook' },
+    { key: 'schedule', label: 'برنامه‌ی کلاسی', icon: '🗓️', href: '/teacher/schedule' },
+    { key: 'birthdays', label: 'تولدها', icon: '🎂', href: '/teacher/birthdays' },
 
-    { divider: 'آموزش و بازی' },
-    { key: 'studio', label: 'استودیوی بازی', icon: '🎮', href: '/teacher/studio' },
+    { divider: 'تکلیف و محتوا' },
+    { key: 'materials', label: 'مطالب و تکلیف', icon: '📚', href: '/teacher/materials' },
     { key: 'missions', label: 'مأموریت‌های روزانه', icon: '🎯', href: '/teacher/missions' },
-    { key: 'review', label: 'مرورِ اشتباه‌ها', icon: '🔁', href: '/teacher/review' },
-    { key: 'wsinbox', label: 'کاربرگ‌های ارسالی', icon: '📥', href: '/teacher/worksheet-inbox' },
     { key: 'audio', label: 'املا و روخوانی', icon: '🎧', href: '/teacher/audio' },
-    { key: 'live', label: 'مسابقه‌ی زنده', icon: '🏆', href: '/teacher/live' },
-    { key: 'online', label: 'کلاسِ آنلاین', icon: '🎥', href: '/teacher/online', flag: 'online' },
-    { key: 'online-sup', label: 'نظارتِ کلاس‌ها', icon: '🛡️', href: '/teacher/supervise', flag: 'onlineSup' },
-    { key: 'mybank', label: 'بانکِ سؤالاتِ من', icon: '🗄️', href: '/teacher/my-bank' },
-    { key: 'materials', label: 'مطالب و محتوا', icon: '📚', href: '/teacher/materials' },
-    { key: 'smart', label: 'آزمون هوشمند 🧪', icon: '🧠', href: '/teacher/smart-exams', flag: 'smart' },
+    { key: 'wsinbox', label: 'کاربرگ‌های ارسالی', icon: '📥', href: '/teacher/worksheet-inbox' },
 
-    { divider: 'امتیاز و انضباط' },
+    { divider: 'آزمون و سؤال' },
+    { key: 'smart', label: 'آزمونِ هوشمند', icon: '🧠', href: '/teacher/smart-exams', flag: 'smart' },
+    { key: 'mybank', label: 'بانکِ سؤالاتِ من', icon: '🗄️', href: '/teacher/my-bank' },
+    { key: 'review', label: 'مرورِ اشتباه‌ها', icon: '🔁', href: '/teacher/review' },
+
+    { divider: 'بازی و کلاسِ زنده' },
+    { key: 'online', label: 'کلاسِ آنلاین', icon: '🎥', href: '/teacher/online', flag: 'online' },
+    { key: 'live', label: 'مسابقه‌ی زنده', icon: '🏆', href: '/teacher/live' },
+    { key: 'studio', label: 'استودیوی بازی', icon: '🎮', href: '/teacher/studio' },
+    { key: 'online-sup', label: 'نظارتِ کلاس‌ها', icon: '🛡️', href: '/teacher/supervise', flag: 'onlineSup' },
+
+    { divider: 'امتیاز و رفتار' },
     { key: 'points', label: 'مرکزِ امتیاز', icon: '⚡', href: '/teacher/points' },
     { key: 'discipline', label: 'دفترِ انضباط', icon: '⭐', href: '/teacher/discipline' },
-
-    { divider: 'تنظیمات و گزارش' },
-    { key: 'levels', label: 'تنظیم مرحله‌ها', icon: '🎚️', href: '/teacher/levels' },
-    { key: 'reports', label: 'گزارش‌ها', icon: '📈', href: '/teacher/reports' },
-    { key: 'visits', label: 'بازدید و مشارکت', icon: '👁️', href: '/teacher/visits' },
-    { key: 'weekly', label: 'گزارشِ هفتگیِ والدین', icon: '📬', href: '/teacher/weekly-reports' },
+    { key: 'levels', label: 'تنظیمِ مرحله‌ها', icon: '🎚️', href: '/teacher/levels' },
     { key: 'wellbeing', label: 'سلامتِ دیجیتال', icon: '🌿', href: '/teacher/wellbeing' },
 
+    { divider: 'گزارش‌ها' },
+    { key: 'reports', label: 'گزارش‌ها', icon: '📈', href: '/teacher/reports' },
+    { key: 'weekly', label: 'گزارشِ هفتگیِ والدین', icon: '📬', href: '/teacher/weekly-reports' },
+    { key: 'visits', label: 'بازدید و مشارکت', icon: '👁️', href: '/teacher/visits' },
+
     { divider: 'ارتباط' },
-    { key: 'birthdays', label: 'تولدِ دانش‌آموزان', icon: '🎂', href: '/teacher/birthdays' },
+    { key: 'messages', label: 'پیام به والدین و مدیر', icon: '💬', href: '/messages' },
     { key: 'familynotes', label: 'پیامِ محرمانه به والدین', icon: '🔐', href: '/family-notes' },
-    { key: 'messages', label: 'ارتباط با والدین/مدیر', icon: '💬', href: '/messages' },
-    { key: 'bot', label: 'باتِ بله و تلگرام', icon: '🤖', href: '/bot' },
     { key: 'sms', label: 'پیامک به اولیا', icon: '📩', href: '/teacher/sms' },
+    { key: 'bot', label: 'باتِ بله و تلگرام', icon: '🤖', href: '/bot' },
     { key: 'notices', label: 'اعلان‌ها', icon: '📢', href: '/notices' },
 ];

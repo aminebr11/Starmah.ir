@@ -450,7 +450,7 @@ class MissionController extends Controller
         }
 
         return $this->startSession($request, 'review', null, $items, [
-            'id' => null, 'title' => 'مرورِ فاصله‌دار',
+            'id' => null, 'title' => 'یادآوریِ درس‌های قبلی',
             'description' => 'این‌ها را چند روز پیش یاد گرفتی — مرورشان کن تا همیشه یادت بماند!',
             'subject' => null, 'xp_reward' => XpRules::apply($request->user(), 'daily_review', self::REVIEW_XP), 'pass_percent' => 0,
             'badge_name' => null, 'badge_icon' => '🔁',
@@ -629,7 +629,7 @@ class MissionController extends Controller
 
         if (! $already) {
             $base = $kind === 'quiz' ? (int) $mission->xp_reward : self::REVIEW_XP;
-            $label = $kind === 'quiz' ? '🎯 مأموریت روزانه — ' . $mission->title : '🔁 مرورِ امروز';
+            $label = $kind === 'quiz' ? '🎯 مأموریت روزانه — ' . $mission->title : '🔁 یادآوریِ درس‌های قبلی';
             // قاعده‌ی امتیازِ مدرسه: مأموریت ضریب دارد، مرورِ امروز مقدارِ ثابت
             $xpGain = $kind === 'quiz'
                 ? XpRules::apply($user, 'mission', (int) round($base * $ratio))

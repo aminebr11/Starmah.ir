@@ -1,3 +1,4 @@
+import '../../css/home3d.css';
 import { Head, Link, usePage, router } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 import UiSwitch from '@/Components/UiSwitch';

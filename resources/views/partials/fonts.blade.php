@@ -1,0 +1,8 @@
+{{-- نویسه‌های کم‌کاربرد (شکل‌های چسبانِ متنِ کپی‌شده از PDF و مانندِ آن) از فایلِ قدیمی می‌آیند و فقط هنگامِ نیاز دانلود می‌شوند. --}}
+<style>
+@font-face{font-family:Vazirmatn;src:url(/fonts/vazirmatn/Vazirmatn-Regular.woff2) format('woff2');font-weight:100 600;font-display:swap;unicode-range:U+0656-065F,U+0674,U+067C,U+0681-0685,U+0689-0690,U+0692-0697,U+0699-06A8,U+06AA-06AE,U+06B0-06B9,U+06BB-06BD,U+06C4-06CB,U+06CD-06D1,U+FB50-FDFB,U+FE70-FEFA}
+@font-face{font-family:Vazirmatn;src:url(/fonts/vazirmatn/Vazirmatn-Bold.woff2) format('woff2');font-weight:700 900;font-display:swap;unicode-range:U+0656-065F,U+0674,U+067C,U+0681-0685,U+0689-0690,U+0692-0697,U+0699-06A8,U+06AA-06AE,U+06B0-06B9,U+06BB-06BD,U+06C4-06CB,U+06CD-06D1,U+FB50-FDFB,U+FE70-FEFA}
+@font-face{font-family:Vazirmatn;src:url(/fonts/vazirmatn/Vazirmatn-Variable.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0020-007E,U+00A0-00BE,U+00D7,U+00F7,U+0600-0655,U+0660-0671,U+0679,U+067E,U+0686,U+0688,U+0691,U+0698,U+06A9,U+06AF,U+06BA,U+06BE,U+06C0-06C3,U+06CC,U+06D2-06D5,U+06F0-06F9,U+200B-200F,U+2010-203A,U+2190-2193,U+2212,U+2260,U+2264-2265,U+2715,U+FDFC,U+FEFB-FEFC}
+@font-face{font-family:'Baloo Bhaijaan 2';src:url(/fonts/baloo/Baloo-fa.woff2) format('woff2');font-weight:500 800;font-display:swap;unicode-range:U+0020,U+00A0,U+060C,U+061B,U+061F,U+0621-0655,U+0660-0670,U+067E,U+0686,U+0698,U+06A9,U+06AF,U+06C0-06C3,U+06CC,U+06D5,U+06F0-06F9,U+200C-200E}
+@font-face{font-family:'Baloo Bhaijaan 2';src:url(/fonts/baloo/Baloo-en.woff2) format('woff2');font-weight:500 800;font-display:swap;unicode-range:U+0021-007E,U+00AB,U+00B7,U+00BB,U+00D7,U+2013-2014,U+2018-201D,U+2026}
+</style>

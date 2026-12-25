@@ -1,3 +1,4 @@
+import '@/lib/hubCss';
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import SubmissionViewer from '@/Components/SubmissionViewer';

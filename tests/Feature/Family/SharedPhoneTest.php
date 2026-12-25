@@ -125,7 +125,7 @@ class SharedPhoneTest extends TestCase
         $this->assertSame([], Storage::disk('public')->allFiles('homework-photos'));
     }
 
-    public function test_dashboard_hides_expired_missions_and_ranks_everyone_in_the_team(): void
+    public function test_dashboard_hides_expired_missions(): void
     {
         $theme = Theme::firstOrCreate(['key' => 'stars'], ['name' => 'ستاره', 'emoji' => '⭐', 'is_active' => true, 'skin' => [], 'narrative' => []]);
         $this->student->update(['theme_id' => $theme->id]);
@@ -138,8 +138,7 @@ class SharedPhoneTest extends TestCase
         Mission::create($base + ['title' => 'گذشته', 'repeat_mode' => 'daily', 'ends_on' => now()->subDay()]);
         Mission::create($base + ['title' => 'امروز', 'repeat_mode' => 'daily']);
         $p = $this->actingAs($this->student)->get(route('dashboard'))->viewData('page')['props'];
-        $this->assertSame(['امروز'], collect($p['missionsToday'])->pluck('title')->all());
-        $this->assertSame(8, $p['me']['rank_group']);
+        $this->assertSame(['امروز'], collect(json_decode(json_encode($p['today']), true)['items'])->pluck('title')->all());
     }
 
     public function test_a_new_assignment_is_announced_and_listed_beside_homework(): void

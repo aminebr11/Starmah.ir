@@ -312,7 +312,7 @@ class PointBatchController extends Controller
             'title'     => ($plus ? '⭐ +' : '➖ ') . abs($batch->amount) . ' امتیاز — ' . $batch->reason,
             'body'      => $teamOnly
                 ? ($plus ? "تیمِ شما {$batch->amount} امتیاز گرفت 🏆" : "از امتیازِ تیمِ شما {$batch->amount} کم شد") . " ({$batch->reason})"
-                : ($plus ? "امتیاز جدید گرفتی: +{$batch->amount} XP" : "امتیاز کم شد: {$batch->amount} XP") . " ({$batch->reason})",
+                : ($plus ? "امتیاز جدید گرفتی: +{$batch->amount}" : "امتیاز کم شد: {$batch->amount}") . " ({$batch->reason})",
             'link'      => $teamOnly ? '/my-team' : '/report?tab=overview',
         ] + Announcement::about($batch));
         $ann->recipients()->sync($ids->values()->all());

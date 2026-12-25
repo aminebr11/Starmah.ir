@@ -10,11 +10,11 @@
 
         {{-- آیکونِ برند. نسخه‌ی SVG قبلی حذف شد چون مرورگرها آن را به PNG
              ترجیح می‌دهند و طرحِ قدیمی را نشان می‌دادند. --}}
-        <link rel="icon" href="/favicon.ico?v=3" sizes="any">
-        <link rel="icon" type="image/png" sizes="32x32" href="/brand/icon-32.png?v=3">
-        <link rel="icon" type="image/png" sizes="192x192" href="/brand/icon-192.png?v=3">
-        <link rel="apple-touch-icon" sizes="180x180" href="/brand/icon-180.png?v=3">
-        <link rel="manifest" href="/manifest.webmanifest">
+        <link rel="icon" href="/favicon.ico?v=4" sizes="any">
+        <link rel="icon" type="image/png" sizes="32x32" href="/brand/icon-32.png?v=4">
+        <link rel="icon" type="image/png" sizes="192x192" href="/brand/icon-192.png?v=4">
+        <link rel="apple-touch-icon" sizes="180x180" href="/brand/icon-180.png?v=4">
+        <link rel="manifest" href="/manifest.webmanifest?v=4">
 
         {{-- نصب روی آیفون: iOS از manifest برای حالتِ اپ استفاده نمی‌کند
              و به این متاتگ‌ها نیاز دارد («افزودن به صفحه‌ی اصلی» در سافاری). --}}
@@ -25,22 +25,13 @@
         <meta name="mobile-web-app-capable" content="yes">
         <meta name="application-name" content="ستاره ماه">
 
-        {{-- فونتِ فارسی — از خودِ سرورِ سایت، نه CDNِ بیرونی.
-             پیش از این از cdn.jsdelivr.net می‌آمد و چون شیوه‌نامه‌ی مسدودکننده‌ی
-             رندر بود، هر کندی یا قطعیِ آن دامنه صفحه را چند ثانیه سفید نگه
-             می‌داشت و لمس روی دکمه‌ها بی‌اثر می‌شد. --}}
-        <link rel="preload" href="/fonts/vazirmatn/Vazirmatn-Regular.woff2" as="font" type="font/woff2" crossorigin>
-        <link rel="stylesheet" href="/fonts/vazirmatn/vazirmatn.css">
-
-        {{-- فونت‌های سرتیترِ تیم‌ها — همان چهار فونتِ انتخابی، ولی از سرورِ خودمان.
-             مرورگر هر فایل را فقط وقتی می‌گیرد که عنصری از آن استفاده کند،
-             پس روی صفحه‌ی اول هیچ هزینه‌ای ندارد. --}}
-        <link rel="stylesheet" href="/fonts/team/team-fonts.css">
+        {{-- فونت‌ها از خودِ سرورِ سایت. وزیرمتن حالا یک فایلِ متغیر است (همه‌ی وزن‌ها در ۶۵ کیلوبایت،
+             به‌جای شش فایلِ ۵۰ کیلوبایتی) و تعریفش همین‌جاست تا یک درخواستِ مسدودکننده کمتر شود. --}}
+        <link rel="preload" href="/fonts/vazirmatn/Vazirmatn-Variable.woff2" as="font" type="font/woff2" crossorigin>
         @if ($ui === 'clay')
-            {{-- فونتِ سرتیترِ «خمیرماه» — فقط وقتی همین طرح فعال است --}}
-            <link rel="preload" href="/fonts/baloo/BalooBhaijaan2-arabic.woff2" as="font" type="font/woff2" crossorigin>
-            <link rel="stylesheet" href="/fonts/baloo/baloo.css">
+            <link rel="preload" href="/fonts/baloo/Baloo-fa.woff2" as="font" type="font/woff2" crossorigin>
         @endif
+        @include('partials.fonts')
 
         {{-- پیش‌بارگذاریِ تکه‌های صفحه‌ی ورود/ثبت‌نام — فقط روی صفحه‌ی اول.
              روی موبایل، نخستین کلیکِ «ورود» باید منتظرِ دانلودِ تکه‌ی آن صفحه

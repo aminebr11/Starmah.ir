@@ -216,7 +216,7 @@ class WeeklyReportService
         if (! empty($d['weak']['label'])) $t .= "\nتمرین بیشتر: " . $d['weak']['label'];
         if ($r->teacher_note) $t .= "\n💬 " . mb_substr($r->teacher_note, 0, 120);
         if (! empty($r->activity['title'])) $t .= "\n⏱ ۱۰ دقیقه با فرزندم: " . $r->activity['title'];
-        $t .= "\nجزئیات: استارماه ← بخش والدین";
+        $t .= "\nجزئیات: ستاره ماه ← بخش والدین";
 
         return $t;
     }

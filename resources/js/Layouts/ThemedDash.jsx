@@ -54,7 +54,7 @@ export default function ThemedDash({ title, active = '', children, actions = nul
         { key: 'gameworld', label: 'دنیای بازی‌ها', icon: '🎮', href: '/game-world' },
         { key: 'live', label: 'مسابقه‌ی زنده', icon: '🏆', href: '/live' },
         ...(onlineClass ? [{ key: 'online', label: 'کلاسِ آنلاین', icon: '🎥', href: '/online' }] : []),
-        ...(smartLab ? [{ key: 'smart', label: 'آزمون هوشمند 🧪', icon: '🧠', href: '/student/smart-exams' }] : []),
+        ...(smartLab ? [{ key: 'smart', label: 'آزمونِ هوشمند', icon: '🧠', href: '/student/smart-exams' }] : []),
         { divider: 'عملکردِ من' },
         { key: 'report', label: 'کارنامه', icon: '📊', href: '/report' },
         { key: 'team', label: 'تیمِ ما', icon: '🏆', href: '/my-team' },
@@ -75,15 +75,13 @@ export default function ThemedDash({ title, active = '', children, actions = nul
         { key: 'profile', label: 'پروفایل من', icon: '👤', href: '/profile' },
     ];
 
-    // نوار پایین موبایل — ۵ مقصد اصلی بچه‌ها (انگشت‌پسند)
+    // نوارِ پایینِ موبایل: چهار جایی که بچه هر روز لازم دارد (بقیه در «همه»)
     const bottomNav = [
         { key: 'home', label: 'خانه', icon: '🏠', href: '/dashboard' },
+        { key: 'practice', label: 'مأموریت', icon: '🎯', href: '/missions' },
+        { key: 'homework', label: 'تکلیف', icon: '📝', href: '/class-content?tab=homework' },
+        { key: 'messages', label: 'پیام', icon: '💬', href: '/messages' },
         { key: 'gameworld', label: 'بازی‌ها', icon: '🎮', href: '/game-world' },
-        ...(smartLab ? [{ key: 'smart', label: 'آزمون', icon: '🧠', href: '/student/smart-exams' }] : []),
-        // مرورِ اشتباه‌ها همیشه دمِ دست (با نشانِ تعدادِ آماده)
-        { key: 'review', label: 'مرور', icon: '🔁', href: '/review' },
-        ...(smartLab ? [] : [{ key: 'board', label: 'رقابت', icon: '🏆', href: '/leaderboard' }]),
-        { key: 'notices', label: 'اعلان‌ها', icon: '📢', href: '/notices' },
     ];
 
     // طرحِ «خمیرماه»: همان چیدمانِ بقیه‌ی نقش‌ها (تب‌ها + نوارِ پایین + ورقه‌ی
@@ -170,8 +168,6 @@ export default function ThemedDash({ title, active = '', children, actions = nul
                 {bottomNav.map((m) => (
                     <Link key={m.key} href={m.href} className={active === m.key ? 'on' : ''}>
                         <span className="bic">{m.icon}</span>{m.label}
-                        {m.key === 'notices' && unreadNotices > 0 && <span className="bdot">{fa(unreadNotices)}</span>}
-                        {m.key === 'review' && reviewDue > 0 && <span className="bdot">{fa(reviewDue)}</span>}
                     </Link>
                 ))}
             </nav>

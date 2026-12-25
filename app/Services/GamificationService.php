@@ -188,7 +188,7 @@ class GamificationService
                 'sender_id' => $by?->id,
                 'title'     => ($amount >= 0 ? '➕ ' : '➖ ') . $reason,
                 'audience'  => 'personal',
-                'body'      => ($amount >= 0 ? "امتیاز جدید گرفتی: +{$amount} XP" : "امتیاز کم شد: {$amount} XP") . " ({$reason})",
+                'body'      => ($amount >= 0 ? "امتیاز جدید گرفتی: +{$amount}" : "امتیاز کم شد: {$amount}") . " ({$reason})",
             ]);
             $ann->recipients()->sync([$student->id]);
         }

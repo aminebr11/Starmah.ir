@@ -1,17 +1,21 @@
 import { useForm, Link, usePage, Head } from '@inertiajs/react';
 import { onlyDigits } from '@/lib/digits';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import JalaliDatePicker from '@/Components/JalaliDatePicker';
 import PhotoField from '@/Components/PhotoField';
 
 const GRADES = ['اول', 'دوم', 'سوم', 'چهارم', 'پنجم', 'ششم', 'هفتم', 'هشتم', 'نهم', 'دهم', 'یازدهم', 'دوازدهم'];
+
+const STEPS = ['دانش‌آموز', 'مدرسه و دنیا', 'والدین و ورود'];
+/** هر فیلد در کدام گام است؛ خطای سرور هم همان گام را باز می‌کند. */
+const FIELD_STEP = { first_name: 0, last_name: 0, gender: 0, grade: 0, avatar: 0, birth_date: 0, national_id: 0, school_id: 1, classroom_id: 1, join_code: 1, theme_id: 1 };
 
 /** ثبت‌نامِ کاملِ دانش‌آموز — طراحیِ دونیمه‌ی کیهانی، اطلاعاتِ کامل + سرپرست/والدین. */
 export default function RegisterStudent() {
     const { schools = [], themes = [] } = usePage().props;
     const [showPass, setShowPass] = useState(false);
 
-    const { data, setData, post, processing, errors } = useForm({
+    const { data, setData, post, processing, errors, setError, clearErrors } = useForm({
         first_name: '', last_name: '', gender: '', national_id: '', birth_date: '', grade: '',
         school_id: '', classroom_id: '', join_code: '', theme_id: '',
         father_name: '', mother_name: '', parent_relation: 'پدر', parent_phone: '', address: '',
@@ -26,8 +30,30 @@ export default function RegisterStudent() {
     );
     const pickedTheme = themes.find((t) => String(t.id) === String(data.theme_id));
 
-    // forceFormData چون فرم می‌تواند فایلِ عکس داشته باشد
-    const submit = (e) => { e.preventDefault(); post(route('register.student.store'), { forceFormData: true }); };
+    const [step, setStep] = useState(0);
+    const top = useRef(null);
+    const go = (n) => { setStep(n); setTimeout(() => top.current?.scrollIntoView({ block: 'start' }), 0); };
+    const NEED = [
+        { first_name: 'نام را بنویس', last_name: 'نامِ خانوادگی را بنویس' },
+        { school_id: 'مدرسه را انتخاب کن', classroom_id: 'معلم را انتخاب کن', join_code: 'کدِ کلاس را بنویس؛ معلم آن را به شما می‌دهد', theme_id: 'یک دنیا انتخاب کن' },
+        { parent_phone: 'موبایلِ والد را بنویسید', phone: 'شماره‌ی ورود را بنویسید', password: 'رمز را بنویسید', password_confirmation: 'رمز را دوباره بنویسید' },
+    ];
+    const check = (n) => {
+        const bad = Object.fromEntries(Object.entries(NEED[n]).filter(([k]) => !String(data[k] ?? '').trim()));
+        clearErrors(); if (Object.keys(bad).length) setError(bad);
+        return !Object.keys(bad).length;
+    };
+    // دکمه‌ی اصلی و کلیدِ Enter: گامِ بعد، و در گامِ آخر ارسال (forceFormData چون فرم می‌تواند عکس داشته باشد)
+    const submit = (e) => {
+        e.preventDefault();
+        if (processing || !check(step)) return;
+        if (step < 2) { go(step + 1); return; }
+        post(route('register.student.store'), {
+            forceFormData: true,
+            onError: (er) => go(Math.min(...Object.keys(er).map((k) => FIELD_STEP[k] ?? 2))),
+        });
+    };
+    const at = (n) => ({ display: step === n ? 'block' : 'none' });
 
     return (
         <div dir="rtl" className="auth-split">
@@ -44,7 +70,7 @@ export default function RegisterStudent() {
                     <span style={{ fontWeight: 800, fontSize: 22 }}>ستاره ماه</span>
                 </div>
                 <h2>به دنیای یادگیریِ بازی‌گونه<br />خوش اومدی! 🌟</h2>
-                <p>فرم را کامل پر کن، دنیای دلخواهت را انتخاب کن و همین حالا سفرِ یادگیری‌ات را شروع کن.</p>
+                <p>سه گامِ کوتاه تا شروعِ سفرِ یادگیری.</p>
                 {pickedTheme && (
                     <div style={{ position: 'relative', zIndex: 2, marginTop: 24, display: 'inline-flex', alignItems: 'center', gap: 10, background: 'rgba(255,255,255,.1)', border: '1px solid rgba(255,255,255,.2)', borderRadius: 16, padding: '10px 16px' }}>
                         <span style={{ fontSize: 26 }}>{pickedTheme.emoji}</span>
@@ -59,22 +85,18 @@ export default function RegisterStudent() {
                 <div className="auth-form-inner auth-form--wide">
                     <Link href="/" className="logo-sm"><img src="/brand/logo-mark-240.webp" alt="" /> ستاره ماه</Link>
                     <h1 className="auth-h">ثبت‌نامِ دانش‌آموز</h1>
-                    <p className="auth-sub">مشخصاتت را کامل وارد کن تا حسابت ساخته شود</p>
+                    <p className="auth-sub">فقط ستاره‌دارها لازم است؛ بقیه را بعداً هم می‌توانید کامل کنید.</p>
 
-                    <form onSubmit={submit}>
+                    <form onSubmit={submit} noValidate>
+                        <ol className="reg-steps" ref={top}>
+                            {STEPS.map((t, i) => (
+                                <li key={t} className={i === step ? 'on' : i < step ? 'ok' : ''} aria-current={i === step ? 'step' : undefined}>
+                                    <button type="button" disabled={i >= step} onClick={() => go(i)}><i>{i < step ? '✓' : '۱۲۳'[i]}</i>{t}</button>
+                                </li>
+                            ))}
+                        </ol>
                         {/* بخش ۱ — مشخصاتِ دانش‌آموز */}
-                        <div className="auth-sec">
-                            <div className="auth-sec-h"><span className="n">۱</span> مشخصاتِ دانش‌آموز</div>
-
-                            {/* عکسِ دانش‌آموز — به حسابِ کاربریِ خودش الصاق می‌شود
-                                و پس از آن در پروفایل، جدول‌ها و کارنامه دیده می‌شود. */}
-                            <PhotoField
-                                label="عکسِ دانش‌آموز"
-                                hint="می‌توانی همین حالا عکس بگیری. عکس به حسابِ کاربریِ دانش‌آموز الصاق می‌شود و در پروفایل و کارنامه دیده خواهد شد."
-                                value={data.avatar}
-                                error={errors.avatar}
-                                onChange={(f) => setData('avatar', f)}
-                            />
+                        <div className="auth-sec" style={at(0)}>
 
                             <div className="grid-2-form">
                                 <Field label="نام" error={errors.first_name} req>
@@ -93,6 +115,24 @@ export default function RegisterStudent() {
                                     ))}
                                 </div>
                             </Field>
+                            <Field label="پایه‌ی تحصیلی" error={errors.grade}>
+                                <select className="input" value={data.grade} onChange={(e) => setData('grade', e.target.value)}>
+                                    <option value="">— انتخاب پایه —</option>
+                                    {GRADES.map((g) => <option key={g} value={g}>{g}</option>)}
+                                </select>
+                            </Field>
+                            <details className="reg-opt" open={!!(errors.avatar || errors.birth_date || errors.national_id) || undefined}>
+                                <summary>عکس، تاریخِ تولد و کدِ ملی (اختیاری)</summary>
+                            {/* عکسِ دانش‌آموز — به حسابِ کاربریِ خودش الصاق می‌شود
+                                و پس از آن در پروفایل، جدول‌ها و کارنامه دیده می‌شود. */}
+                            <PhotoField
+                                label="عکسِ دانش‌آموز"
+                                hint="می‌توانی همین حالا عکس بگیری. عکس به حسابِ کاربریِ دانش‌آموز الصاق می‌شود و در پروفایل و کارنامه دیده خواهد شد."
+                                value={data.avatar}
+                                error={errors.avatar}
+                                onChange={(f) => setData('avatar', f)}
+                            />
+
                             <div className="grid-2-form">
                                 <Field label="تاریخِ تولد" error={errors.birth_date}>
                                     <JalaliDatePicker value={data.birth_date} onChange={(v) => setData('birth_date', v)} placeholder="۱۳۹۰/۰۱/۰۱" />
@@ -101,24 +141,18 @@ export default function RegisterStudent() {
                                     <input className="input" value={data.national_id} onChange={(e) => setData('national_id', onlyDigits(e.target.value, 10))} placeholder="۱۰ رقم" dir="ltr" inputMode="numeric" />
                                 </Field>
                             </div>
-                            <Field label="پایه‌ی تحصیلی" error={errors.grade}>
-                                <select className="input" value={data.grade} onChange={(e) => setData('grade', e.target.value)}>
-                                    <option value="">— انتخاب پایه —</option>
-                                    {GRADES.map((g) => <option key={g} value={g}>{g}</option>)}
-                                </select>
-                            </Field>
+                            </details>
                         </div>
 
                         {/* بخش ۲ — مدرسه و دنیا */}
-                        <div className="auth-sec">
-                            <div className="auth-sec-h"><span className="n">۲</span> مدرسه و دنیای دلخواه</div>
-                            <Field label="مدرسه" error={errors.classroom_id} req>
+                        <div className="auth-sec" style={at(1)}>
+                            <Field label="مدرسه" error={errors.school_id} req>
                                 <select className="input" value={data.school_id} onChange={(e) => { setData('school_id', e.target.value); setData('classroom_id', ''); }}>
                                     <option value="">— انتخاب مدرسه —</option>
                                     {schools.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                                 </select>
                             </Field>
-                            <Field label="معلم / کلاس" req>
+                            <Field label="معلم / کلاس" error={errors.classroom_id} req>
                                 <select className="input" value={data.classroom_id} onChange={(e) => setData('classroom_id', e.target.value)} disabled={!data.school_id}>
                                     <option value="">{data.school_id ? '— انتخاب معلم —' : 'ابتدا مدرسه را انتخاب کن'}</option>
                                     {classes.map((c) => <option key={c.classroom_id} value={c.classroom_id}>{c.teacher_name} — {c.class_name}</option>)}
@@ -145,16 +179,8 @@ export default function RegisterStudent() {
                         </div>
 
                         {/* بخش ۳ — اطلاعاتِ سرپرست */}
-                        <div className="auth-sec">
-                            <div className="auth-sec-h"><span className="n">۳</span> اطلاعاتِ والدین / سرپرست</div>
-                            <div className="grid-2-form">
-                                <Field label="نامِ پدر" error={errors.father_name}>
-                                    <input className="input" value={data.father_name} onChange={(e) => setData('father_name', e.target.value)} />
-                                </Field>
-                                <Field label="نامِ مادر" error={errors.mother_name}>
-                                    <input className="input" value={data.mother_name} onChange={(e) => setData('mother_name', e.target.value)} />
-                                </Field>
-                            </div>
+                        <div className="auth-sec" style={at(2)}>
+                            <div className="auth-sec-h">والدین</div>
                             <div className="grid-2-form">
                                 <Field label="نسبتِ سرپرست" error={errors.parent_relation}>
                                     <select className="input" value={data.parent_relation} onChange={(e) => setData('parent_relation', e.target.value)}>
@@ -167,15 +193,26 @@ export default function RegisterStudent() {
                                     <input className="input" value={data.parent_phone} onChange={(e) => setData('parent_phone', e.target.value)} placeholder="09xxxxxxxxx" dir="ltr" inputMode="tel" />
                                 </Field>
                             </div>
+                            <details className="reg-opt" open={!!(errors.father_name || errors.mother_name || errors.address) || undefined}>
+                                <summary>نامِ پدر و مادر و نشانی (اختیاری)</summary>
+                            <div className="grid-2-form">
+                                <Field label="نامِ پدر" error={errors.father_name}>
+                                    <input className="input" value={data.father_name} onChange={(e) => setData('father_name', e.target.value)} />
+                                </Field>
+                                <Field label="نامِ مادر" error={errors.mother_name}>
+                                    <input className="input" value={data.mother_name} onChange={(e) => setData('mother_name', e.target.value)} />
+                                </Field>
+                            </div>
                             <Field label="آدرسِ منزل" error={errors.address}>
                                 <textarea className="input" rows={2} value={data.address} onChange={(e) => setData('address', e.target.value)} placeholder="اختیاری" style={{ resize: 'vertical' }} />
                             </Field>
+                            </details>
                             <div style={{ background: '#fff8e8', border: '1px solid rgba(245,181,63,.5)', borderRadius: 14, padding: '12px 14px' }}>
                                 <Field label="🔐 رمزِ بخشِ والدین (این رمز را فقط والدین بدانند)" error={errors.parent_pin}>
                                     <input className="input" value={data.parent_pin} dir="ltr" inputMode="numeric" style={{ letterSpacing: 4, fontWeight: 800, maxWidth: 180 }}
                                         onChange={(e) => setData('parent_pin', onlyDigits(e.target.value, 8))} />
                                 </Field>
-                                <div style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.9 }}>
+                                <div style={{ fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.9 }}>
                                     والدین با این رمز، از داخلِ حسابِ دانش‌آموز واردِ «بخشِ والدین» می‌شوند و
                                     گزارش‌های محرمانه و پیام‌های معلم/مدیر را می‌بینند. آن را یادداشت کنید ✍️
                                 </div>
@@ -183,10 +220,13 @@ export default function RegisterStudent() {
                         </div>
 
                         {/* بخش ۴ — ورود به حساب */}
-                        <div className="auth-sec">
-                            <div className="auth-sec-h"><span className="n">۴</span> اطلاعاتِ ورود به حساب</div>
+                        <div className="auth-sec" style={at(2)}>
+                            <div className="auth-sec-h">ورود به سایت</div>
                             <Field label="شماره موبایلِ دانش‌آموز (برای ورود)" error={errors.phone} req>
                                 <input className="input" value={data.phone} onChange={(e) => setData('phone', e.target.value)} placeholder="09xxxxxxxxx" dir="ltr" inputMode="tel" />
+                                {data.parent_phone && data.phone !== data.parent_phone && (
+                                    <button type="button" className="pick-chip" style={{ marginTop: 8 }} onClick={() => setData('phone', data.parent_phone)}>📱 همان شماره‌ی والد</button>
+                                )}
                             </Field>
                             <div className="grid-2-form">
                                 <Field label="رمزِ عبور" error={errors.password} req>
@@ -202,12 +242,15 @@ export default function RegisterStudent() {
                                     <input type={showPass ? 'text' : 'password'} className="input" value={data.password_confirmation} onChange={(e) => setData('password_confirmation', e.target.value)} />
                                 </Field>
                             </div>
-                            <div style={{ fontSize: 11.5, color: 'var(--muted-2)', marginTop: -4 }}>حداقل ۶ کاراکتر. این شماره و رمز برای ورودِ دانش‌آموز استفاده می‌شود.</div>
+                            <div style={{ fontSize: 12.5, color: 'var(--muted-2)', marginTop: -4 }}>حداقل ۶ کاراکتر. این شماره و رمز برای ورودِ دانش‌آموز استفاده می‌شود.</div>
                         </div>
 
-                        <button type="submit" disabled={processing} className="btn" style={{ width: '100%', marginTop: 18 }}>
-                            {processing ? 'در حالِ ثبت…' : 'ثبت‌نام و شروع 🚀'}
-                        </button>
+                        <div className="reg-nav">
+                            {step > 0 && <button type="button" className="btn btn-ghost" onClick={() => go(step - 1)}>→ قبلی</button>}
+                            <button type="submit" disabled={processing} className="btn" style={{ flex: 1 }}>
+                                {processing ? 'در حالِ ثبت…' : step < 2 ? 'گامِ بعد ←' : 'ثبت‌نام و شروع 🚀'}
+                            </button>
+                        </div>
                         <p style={{ textAlign: 'center', marginTop: 16, color: 'var(--muted)', fontSize: 13 }}>
                             قبلاً ثبت‌نام کرده‌ای؟ <Link href={route('login')} className="link-gold" style={{ fontWeight: 700 }}>وارد شو</Link>
                         </p>

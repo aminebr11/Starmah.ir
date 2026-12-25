@@ -45,7 +45,7 @@ class SchoolPurger
 
     /** بخش‌های تازه‌تر (گالری، املا، کلاسِ آنلاین، مسابقه، مرور، پیامک، بات، بازدید): ستون => جدول‌ها. */
     private const NEWER = [
-        'student_id' => ['audio_submissions', 'live_contest_answers', 'live_contest_players', 'live_contest_results', 'mission_combos',
+        'student_id' => ['audio_submissions', 'family_cheers', 'live_contest_answers', 'live_contest_players', 'live_contest_results', 'mission_combos',
             'objective_reviews', 'practice_answers', 'remediations', 'review_completions', 'screen_times', 'shadow_marks', 'student_sms_settings', 'weekly_reports'],
         'user_id' => ['ai_usages', 'bot_links', 'bot_logs', 'notification_hides', 'notification_reads', 'online_messages', 'online_net_events',
             'online_participants', 'online_poll_answers', 'visits'],

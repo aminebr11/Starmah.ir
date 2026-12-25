@@ -1,3 +1,4 @@
+import '@/lib/hubCss';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);

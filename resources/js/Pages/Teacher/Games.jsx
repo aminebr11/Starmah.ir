@@ -96,7 +96,7 @@ export default function Games() {
                             <option value="">— انتخاب —</option>
                             {subjects.map((s, i) => { const nm = typeof s === 'string' ? s : s.name; return <option key={i} value={nm}>{typeof s === 'string' ? s : `${s.icon || ''} ${s.name}`}</option>; })}
                         </select></Field>
-                        <Field label="امتیاز (XP) کل بازی" err={form.errors.points}><input type="number" min={1} max={500} className="input" value={form.data.points} onChange={(e) => form.setData('points', e.target.value)} dir="ltr" /></Field>
+                        <Field label="امتیازِ کلِ بازی" err={form.errors.points}><input type="number" min={1} max={500} className="input" value={form.data.points} onChange={(e) => form.setData('points', e.target.value)} dir="ltr" /></Field>
                         <Field label="زمان انتشار (اختیاری)"><JalaliDatePicker withTime value={form.data.scheduled_at || ''} onChange={(v) => form.setData('scheduled_at', v)} placeholder="بلافاصله" /></Field>
                     </div>
 

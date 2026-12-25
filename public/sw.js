@@ -14,7 +14,7 @@
 
 // با هر تغییرِ راهبردِ کش این عدد بالا می‌رود تا کشِ قدیمی پاک شود.
 // v2: فونت‌ها محلی شدند و باید مثلِ دارایی‌های build کش‌اول باشند.
-const VERSION = 'v5';   // v5: صفحه‌ها دیگر ذخیره نمی‌شوند؛ عکس‌ها با خروج پاک می‌شوند
+const VERSION = 'v6';   // v6: فونتِ متغیر و آیکون‌های سبک
 const SHELL_CACHE = `starmah-shell-${VERSION}`;
 const ASSET_CACHE = `starmah-assets-${VERSION}`;
 const MEDIA_CACHE = `starmah-media-${VERSION}`;
@@ -23,7 +23,7 @@ const MEDIA_CACHE = `starmah-media-${VERSION}`;
 const SHELL = [
     '/offline.html',
     '/brand/icon-192.png',
-    '/manifest.webmanifest',
+    '/manifest.webmanifest?v=4',
 ];
 
 self.addEventListener('install', (event) => {

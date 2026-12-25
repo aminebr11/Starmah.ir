@@ -149,7 +149,7 @@ export default function Missions() {
                                 {themes.map((t) => <option key={t.id} value={t.id}>{t.emoji} {t.name}</option>)}
                             </select>
                         </Field>
-                        <Field label="امتیاز (XP)" err={form.errors.xp_reward}>
+                        <Field label="امتیاز" err={form.errors.xp_reward}>
                             <input type="number" min={0} max={500} dir="ltr" className="input" value={form.data.xp_reward} onChange={(e) => form.setData('xp_reward', +e.target.value)} />
                         </Field>
                         {form.data.type === 'quiz' && (

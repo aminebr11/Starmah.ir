@@ -1,3 +1,4 @@
+import '@/lib/hubCss';
 import { useState } from 'react';
 import { useForm, router, usePage } from '@inertiajs/react';
 import { useSort, SortBar, SortTh, firstName, lastName } from '@/lib/useSort';
@@ -197,7 +198,7 @@ function AssignForm({ data }) {
             <div className="rm-assign-row">
                 <button type="button" className="btn btn-sm" disabled={f.processing} onClick={() => f.post(route('teacher.remediations.store'), { preserveScroll: true, onSuccess: () => { f.setData('student_ids', []); setOpen(false); } })}>🔁 فرستادنِ مرور</button>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>انصراف</button>
-                <small style={{ color: 'var(--muted)' }}>سؤال‌ها از بانکِ همان فصل می‌آیند؛ ۳ نوبتِ فاصله‌دار، تا ۶ امتیاز.</small>
+                <small style={{ color: 'var(--muted)' }}>سؤال‌ها از بانکِ همان فصل می‌آیند؛ ۳ نوبت با فاصله‌ی چند روز، تا ۶ امتیاز.</small>
             </div>
         </div>
     );

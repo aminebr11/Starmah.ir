@@ -2,9 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Skill;
 use App\Services\ThemeEngine;
-use App\Support\Jalali;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -64,23 +62,9 @@ class DashboardController extends Controller
             $myRankGroup = $i === false ? null : $i + 1;
         }
 
-        // نمونه سؤال روکش‌خورده برای «مأموریت امروز»
-        $sample = null;
-        $skill = Skill::with('questions')->whereHas('questions')->inRandomOrder()->first();
-        if ($skill && $q = $skill->questions->random()) {
-            $sample = ['skill' => $skill->name, ...$engine->renderQuestion($q, $theme)];
-        }
-
-        // مأموریت‌های بازِ امروز (انجام‌نشده) برای باکسِ اعلانِ پیشخوان
-        // همان قاعده‌ی صفحه‌ی مأموریت‌ها: تاریخ‌گذشته و شروع‌نشده نشان داده نمی‌شود
-        $openMissions = \App\Support\MissionAccess::availableFor($user)
-            ->whereNotIn('id', \App\Support\MissionAccess::doneTodayIds($user))
-            ->latest()->get()
-            ->map(fn ($m) => ['id' => $m->id, 'title' => $m->title, 'type' => $m->type ?? 'quiz', 'xp' => (int) $m->xp_reward])
-            ->values();
-
         return Inertia::render('Student/Dashboard', [
-            'missionsToday' => $openMissions,
+            'today' => \App\Support\Today::for($user),
+            'cheers' => \App\Models\FamilyCheer::unseenFor($user),
             'levelXp' => \App\Support\LevelConfig::xpPerLevel($user->school_id),
             'levelNames' => \App\Support\LevelConfig::names($user->school_id),
             'me' => [
@@ -94,7 +78,6 @@ class DashboardController extends Controller
                 'group' => $myGroup['name'] ?? null,
             ],
             'groups' => $groups,
-            'sample' => $sample,
         ]);
     }
 }

@@ -1,3 +1,4 @@
+import '@/lib/hubCss';
 import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 

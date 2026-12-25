@@ -210,7 +210,7 @@ export default function LiveHost({ contest }) {
                 <main className="lvh-lobby">
                     <div className="lvh-trophy">🏆</div>
                     <h1>{contest.title}</h1>
-                    <p className="lvh-how">بچه‌ها! با گوشی یا تبلت وارد <b>استارماه</b> شوید و از منو <b>«🏆 مسابقه‌ی زنده»</b> را بزنید.</p>
+                    <p className="lvh-how">بچه‌ها! با گوشی یا تبلت وارد <b>ستاره ماه</b> شوید و از منو <b>«🏆 مسابقه‌ی زنده»</b> را بزنید.</p>
                     <div className="lvh-count"><b>{fa(s.players)}</b><span>نفر آماده‌اند{s.audience ? ` از ${fa(s.audience)}` : ''}</span></div>
                     {s.starts_in != null && <div className="lvh-starts">⏰ {s.starts_in > 0 ? <>شروعِ خودکار تا <b className="lvh-clock">{mmss(s.starts_in)}</b> دیگر</> : 'الان شروع می‌شود…'}</div>}
                     {s.starts_in != null && s.mode !== 'auto' && <p className="lvh-how" style={{ fontSize: 'clamp(14px,1.6vw,20px)' }}>سرِ ساعت خودش شروع می‌شود؛ رفتن به سؤالِ بعد با شماست (اگر تخته را ببندید، خودش جلو می‌رود).</p>}

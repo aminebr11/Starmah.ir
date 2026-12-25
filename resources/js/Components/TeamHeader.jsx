@@ -1,3 +1,4 @@
+import '@/../css/team-fonts.css';
 import { usePage } from '@inertiajs/react';
 
 /**
@@ -13,7 +14,7 @@ export default function TeamHeader() {
     if (theme?.header) {
         return (
             <div className={`team-header ${key}`} style={{ padding: 0, borderRadius: 18, overflow: 'hidden' }}>
-                <img src={theme.header} alt={theme?.name} style={{ width: '100%', display: 'block' }} />
+                <img src={theme.header} alt={theme?.name} decoding="async" style={{ width: '100%', display: 'block' }} />
             </div>
         );
     }

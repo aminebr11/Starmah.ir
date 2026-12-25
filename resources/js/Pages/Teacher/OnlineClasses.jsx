@@ -38,7 +38,7 @@ export default function OnlineClasses({ ready, allowed, schoolOn, media, max, ro
             <div className="at-hero oc-hero">
                 <div className="oc-hero-m"><Mascot mood="wave" size={86} /></div>
                 <div>
-                    <h2>کلاسِ آنلاینِ ستاره‌ماه</h2>
+                    <h2>کلاسِ آنلاینِ ستاره ماه</h2>
                     <p>صدا و تصویر، تخته‌ی هوشمند با اسلاید و PDF، اشتراکِ صفحه، گفت‌وگو، دست‌بالا، سؤالِ سریع با امتیاز، ستاره‌دادن، تایمر، ضبطِ کلاس و گزارشِ حضور؛ در یک فضای شاد و کودکانه.</p>
                 </div>
                 {allowed && <button type="button" className="btn" onClick={() => { setEditing(null); form.reset(); setOpen(!open); }}>{open ? '✕ بستن' : '➕ کلاسِ تازه'}</button>}

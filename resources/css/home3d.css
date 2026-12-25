@@ -37,7 +37,7 @@
   display:flex;align-items:center;padding:96px 0 40px;perspective:1400px}
 .cosmic-canvas{position:absolute;inset:0;z-index:0;pointer-events:none}
 /* هاله‌های شناور برای موبایل و پس‌زمینه‌ی هیرو */
-.sm-aurora{position:absolute;border-radius:50%;filter:blur(80px);z-index:0;pointer-events:none;
+.sm-aurora{position:absolute;border-radius:50%;-webkit-mask-image:radial-gradient(closest-side,#000,transparent);mask-image:radial-gradient(closest-side,#000,transparent);z-index:0;pointer-events:none;
   animation:sm-drift 18s ease-in-out infinite}
 .sm-aurora.g{width:min(46vw,460px);aspect-ratio:1;background:#caa12e;opacity:.34;top:-10%;inset-inline-end:-6%}
 .sm-aurora.b{width:min(42vw,420px);aspect-ratio:1;background:#1e4fd0;opacity:.4;bottom:-16%;inset-inline-start:-8%;animation-delay:-6s}

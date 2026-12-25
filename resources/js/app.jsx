@@ -1,9 +1,6 @@
 import '../css/app.css';
 import '../css/site.css';
-import '../css/home3d.css';
-import '../css/smart-exams.css';
 import '../css/theme-clay.css';
-import '../css/hub.css';
 import './bootstrap';
 // پیش از Inertia: «بازگشت» گوشی اول پنجره‌های باز را می‌بندد
 import './lib/overlayBack';
@@ -19,7 +16,9 @@ initUi();
 if (typeof window !== 'undefined' && window.StarmahApp?.print) {
     window.print = () => window.StarmahApp.print(document.title);
 }
-router.on('navigate', (e) => syncUi(e.detail?.page?.props?.ui));
+// استایلِ بخش‌های پس از ورود (استودیو، تصحیح، استراحتِ چشم…) در اولین بازدیدِ مهمان نمی‌آید
+const hubCss = (props) => { if (props?.auth?.user) import('./lib/hubCss'); };
+router.on('navigate', (e) => { syncUi(e.detail?.page?.props?.ui); hubCss(e.detail?.page?.props); });
 
 import { createInertiaApp } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
@@ -36,6 +35,7 @@ createInertiaApp({
     resolve: resolvePage,
     setup({ el, App, props }) {
         const root = createRoot(el);
+        hubCss(props.initialPage?.props);
         initPresence(props.initialPage);
 
         // خطای نمایش دیگر صفحه را سفید نمی‌کند

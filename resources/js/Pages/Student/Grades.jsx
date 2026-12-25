@@ -63,7 +63,7 @@ export default function Grades() {
                                                 {ICON[g.value] || ''} {g.value || '—'}
                                             </span>
                                         )}
-                                        {g.xp !== 0 && <div style={{ fontSize: 11, marginTop: 4, color: g.xp > 0 ? '#7be05a' : '#ff8d8d', fontWeight: 700 }}>{g.xp > 0 ? '+' : ''}{fa(g.xp)} XP</div>}
+                                        {g.xp !== 0 && <div style={{ fontSize: 11, marginTop: 4, color: g.xp > 0 ? '#7be05a' : '#ff8d8d', fontWeight: 700 }}>{g.xp > 0 ? '+' : ''}{fa(g.xp)} امتیاز</div>}
                                     </div>
                                 </div>
                             );

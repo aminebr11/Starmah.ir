@@ -216,7 +216,7 @@ function Grades({ grades, onMastery }) {
                                         ) : (
                                             <span style={{ background: rc ? rc[0] : 'rgba(255,255,255,.1)', color: rc ? rc[1] : '#fff', borderRadius: 20, padding: '6px 14px', fontWeight: 800, fontSize: 13 }}>{GICON[g.value] || ''} {g.value || '—'}</span>
                                         )}
-                                        {g.xp !== 0 && <div style={{ fontSize: 11, marginTop: 4, color: g.xp > 0 ? '#7be05a' : '#ff8d8d', fontWeight: 700 }}>{g.xp > 0 ? '+' : ''}{fa(g.xp)} XP</div>}
+                                        {g.xp !== 0 && <div style={{ fontSize: 11, marginTop: 4, color: g.xp > 0 ? '#7be05a' : '#ff8d8d', fontWeight: 700 }}>{g.xp > 0 ? '+' : ''}{fa(g.xp)} امتیاز</div>}
                                     </div>
                                 </div>
                             );
