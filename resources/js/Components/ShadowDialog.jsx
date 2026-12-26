@@ -34,7 +34,7 @@ export default function ShadowDialog({ s, onClose }) {
 
     return (
         <div onClick={onClose} className="no-print"
-            style={{ position: 'fixed', inset: 0, background: 'rgba(10,16,36,.55)', zIndex: 60, display: 'grid', placeItems: 'center', padding: 16 }}>
+            style={{ position: 'fixed', inset: 0, background: 'rgba(10,16,36,.55)', zIndex: 1500, display: 'grid', placeItems: 'center', padding: 16, overflowY: 'auto' }}>
             <div onClick={(e) => e.stopPropagation()} className="panel" style={{ maxWidth: 460, width: '100%' }}>
                 <h3 style={{ margin: '0 0 6px', fontSize: 17 }}>👻 ثبت نشود — {s.name}</h3>
                 <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 2, color: 'var(--muted, #667)' }}>

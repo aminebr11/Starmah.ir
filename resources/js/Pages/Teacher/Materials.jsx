@@ -383,7 +383,7 @@ function EditModal({ item, classrooms, onClose }) {
         });
     };
     return (
-        <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(10,20,40,.55)', display: 'grid', placeItems: 'center', zIndex: 60, padding: 16 }}>
+        <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(10,20,40,.55)', display: 'grid', placeItems: 'center', zIndex: 1500, padding: 16 }}>
             <form onClick={(e) => e.stopPropagation()} onSubmit={submit} className="panel" style={{ maxWidth: 460, width: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
                 <h3>✏️ ویرایش محتوا</h3>
                 <Field label="عنوان" err={form.errors.title}>

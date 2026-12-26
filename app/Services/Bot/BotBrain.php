@@ -4,8 +4,8 @@ namespace App\Services\Bot;
 
 use App\Models\User;
 use App\Support\AiConfig;
+use App\Support\AiTools;
 use App\Support\Jalali;
-use Illuminate\Support\Facades\Http;
 
 /**
  * 🧠 مغزِ دستیار با «ابزار» (function calling).
@@ -93,19 +93,9 @@ class BotBrain
         ];
     }
 
-    /** [name => [description, properties]] → قالبِ هر سرویس */
     private static function schemas(string $family): array
     {
-        $out = [];
-        foreach (BotData::tools() + self::actionTools() as $name => [$desc, $props]) {
-            $schema = ['type' => 'object', 'properties' => (object) $props];
-            // ابزارِ بی‌پارامتر: Gemini و بعضی واسطه‌ها «properties»ِ خالی را رد می‌کنند و کلِ درخواست ۴۰۰ می‌شود
-            $out[] = $family === 'anthropic'
-                ? ['name' => $name, 'description' => $desc, 'input_schema' => $schema]
-                : ['type' => 'function', 'function' => ['name' => $name, 'description' => $desc] + ($props ? ['parameters' => $schema] : [])];
-        }
-
-        return $out;
+        return AiTools::schemas($family, BotData::tools() + self::actionTools());
     }
 
     /* ═════════════════════════ پرامپت ═════════════════════════ */
@@ -183,11 +173,12 @@ TXT;
         $msgs = $this->history($history);
         $msgs[] = ['role' => 'user', 'content' => ($voice ? '[پیامِ صوتی] ' : '') . $text];
         $started = microtime(true);
+        $tools = self::schemas($family);
 
         try {
             for ($round = 0; $round < self::ROUNDS; $round++) {
                 $last = $round === self::ROUNDS - 1 || microtime(true) - $started > 70;
-                $r = $family === 'anthropic' ? $this->callAnthropic($key, $sys, $msgs, $last) : $this->callOpenAi($key, $p, $sys, $msgs, $last);
+                $r = AiTools::call($p, $key, $sys, $msgs, $tools, $last);
                 if (! $r['ok']) {
                     // سرویسی که ابزار نمی‌فهمد → روشِ قدیمی (با خلاصه‌ای از داده‌ی واقعی)
                     if ($round === 0 && $r['status'] === 400) {
@@ -228,7 +219,7 @@ TXT;
                     $out = $data->run($c['name'], $c['args']);
                     $results[] = ['id' => $c['id'], 'name' => $c['name'], 'content' => mb_substr(json_encode($out, JSON_UNESCAPED_UNICODE), 0, 9000)];
                 }
-                $this->append($family, $msgs, $r, $results);
+                AiTools::append($family, $msgs, $r, $results);
             }
         } catch (\Throwable $e) {
             report($e);
@@ -316,7 +307,7 @@ TXT;
         $sys = 'تو دستیارِ معلم هستی. برای هر سؤال درباره‌ی بازی‌ها حتماً ابزارِ show_items را صدا بزن.';
         $msgs = [['role' => 'user', 'content' => 'فهرستِ بازی‌هایم را نشان بده']];
         $t0 = microtime(true);
-        $r = $family === 'anthropic' ? $this->callAnthropic($key, $sys, $msgs, false) : $this->callOpenAi($key, $p, $sys, $msgs, false);
+        $r = AiTools::call($p, $key, $sys, $msgs, self::schemas($family), false);
         $ms = (int) round((microtime(true) - $t0) * 1000);
         if (! $r['ok']) {
             return $base + ['ok' => false, 'message' => 'سرویس درخواستِ ابزاردار را رد کرد (' . $r['status'] . '): ' . $r['error']
@@ -389,76 +380,5 @@ TXT;
         }
 
         return $out;
-    }
-
-    /* ─────────────── OpenAI و سازگارها ─────────────── */
-
-    private function callOpenAi(string $key, string $p, string $sys, array $msgs, bool $last): array
-    {
-        $body = ['model' => AiConfig::model($p), 'max_tokens' => 1200, 'temperature' => 0.2,
-            'messages' => array_merge([['role' => 'system', 'content' => $sys]], $msgs),
-            'tools' => self::schemas('openai'), 'tool_choice' => $last ? 'none' : 'auto'];
-        $res = AiConfig::postChat($key, $body, 40, $p);
-        if ($res->status() === 400 && isset($body['tool_choice'])) {
-            unset($body['tool_choice']);   // بعضی واسطه‌ها/مدل‌ها tool_choice را نمی‌شناسند
-            $res = AiConfig::postChat($key, $body, 40, $p);
-        }
-        if (! $res->successful()) {
-            return ['ok' => false, 'status' => $res->status(), 'error' => \App\Support\AiChat::friendly($res->status(), (string) (data_get($res->json(), 'error.message') ?: $res->body()))];
-        }
-        $m = (array) data_get($res->json(), 'choices.0.message', []);
-        $calls = [];
-        foreach ((array) ($m['tool_calls'] ?? []) as $tc) {
-            $args = json_decode((string) data_get($tc, 'function.arguments', '{}'), true);
-            $calls[] = ['id' => (string) ($tc['id'] ?? uniqid('t')), 'name' => (string) data_get($tc, 'function.name', ''), 'args' => is_array($args) ? $args : []];
-        }
-
-        return ['ok' => true, 'text' => (string) ($m['content'] ?? ''), 'calls' => $calls, 'raw' => $m];
-    }
-
-    /* ─────────────── Claude ─────────────── */
-
-    private function callAnthropic(string $key, string $sys, array $msgs, bool $last): array
-    {
-        $body = ['model' => AiConfig::model('anthropic'), 'max_tokens' => 1200, 'temperature' => 0.2, 'system' => $sys,
-            'messages' => $msgs, 'tools' => self::schemas('anthropic')] + ($last ? ['tool_choice' => ['type' => 'none']] : []);
-        $res = Http::withHeaders(['x-api-key' => $key, 'anthropic-version' => '2023-06-01', 'content-type' => 'application/json'])
-            ->timeout(40)->post((AiConfig::base('anthropic') ?: 'https://api.anthropic.com/v1') . '/messages', $body);
-        if ($res->status() === 400 && str_contains(strtolower($res->body()), 'temperature')) {
-            unset($body['temperature']);
-            $res = Http::withHeaders(['x-api-key' => $key, 'anthropic-version' => '2023-06-01', 'content-type' => 'application/json'])
-                ->timeout(40)->post((AiConfig::base('anthropic') ?: 'https://api.anthropic.com/v1') . '/messages', $body);
-        }
-        if (! $res->successful()) {
-            return ['ok' => false, 'status' => $res->status(), 'error' => \App\Support\AiChat::friendly($res->status(), (string) (data_get($res->json(), 'error.message') ?: $res->body()))];
-        }
-        $blocks = (array) data_get($res->json(), 'content', []);
-        $calls = [];
-        $text = '';
-        foreach ($blocks as $b) {
-            if (($b['type'] ?? '') === 'tool_use') {
-                $calls[] = ['id' => (string) $b['id'], 'name' => (string) $b['name'], 'args' => (array) ($b['input'] ?? [])];
-            } elseif (($b['type'] ?? '') === 'text') {
-                $text .= $b['text'];
-            }
-        }
-
-        return ['ok' => true, 'text' => $text, 'calls' => $calls, 'raw' => $blocks];
-    }
-
-    /** افزودنِ نوبتِ مدل و نتیجه‌ی ابزارها به گفتگو. */
-    private function append(string $family, array &$msgs, array $r, array $results): void
-    {
-        if ($family === 'anthropic') {
-            $msgs[] = ['role' => 'assistant', 'content' => $r['raw']];
-            $msgs[] = ['role' => 'user', 'content' => array_map(fn ($x) => ['type' => 'tool_result', 'tool_use_id' => $x['id'], 'content' => $x['content']], $results)];
-
-            return;
-        }
-        $assistant = ['role' => 'assistant', 'content' => $r['raw']['content'] ?? null, 'tool_calls' => $r['raw']['tool_calls'] ?? []];
-        $msgs[] = $assistant;
-        foreach ($results as $x) {
-            $msgs[] = ['role' => 'tool', 'tool_call_id' => $x['id'], 'content' => $x['content']];
-        }
     }
 }

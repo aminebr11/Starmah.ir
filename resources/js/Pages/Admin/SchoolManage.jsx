@@ -222,7 +222,7 @@ function StudentRow({ s, i }) {
             </tr>
             {open && (
                 <tr><td colSpan={6} style={{ background: 'var(--cream)' }}>
-                    <form onSubmit={save} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 10, alignItems: 'end', padding: 8 }}>
+                    <form onSubmit={save} className="tbl-form" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 10, alignItems: 'end', padding: 8 }}>
                         {['name', 'phone', 'national_id', 'password'].map((f) => (
                             <div className="field" key={f} style={{ margin: 0 }}><label>{{ name: 'نام', phone: 'موبایل', national_id: 'کد ملی', password: 'رمز جدید' }[f]}</label>
                                 <input className="input" value={edit.data[f]} onChange={(e) => edit.setData(f, e.target.value)} dir={['phone', 'national_id'].includes(f) ? 'ltr' : 'rtl'} placeholder={f === 'password' ? 'بدون تغییر' : ''} />

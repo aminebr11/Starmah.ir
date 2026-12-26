@@ -70,7 +70,7 @@ function EditRow({ u, onDone }) {
     return (
         <tr>
             <td colSpan={5} style={{ background: 'var(--cream)' }}>
-                <form onSubmit={save} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 10, alignItems: 'end', padding: 6 }}>
+                <form onSubmit={save} className="tbl-form" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 10, alignItems: 'end', padding: 6 }}>
                     <div className="field" style={{ margin: 0 }}><label>نام</label><input className="input" value={f.data.name} onChange={(e) => f.setData('name', e.target.value)} />{f.errors.name && <small style={{ color: '#e8505b' }}>{f.errors.name}</small>}</div>
                     <div className="field" style={{ margin: 0 }}><label>شماره موبایل</label><input className="input" dir="ltr" inputMode="tel" value={f.data.phone} onChange={(e) => f.setData('phone', e.target.value)} />{f.errors.phone && <small style={{ color: '#e8505b' }}>{f.errors.phone}</small>}</div>
                     <div style={{ display: 'flex', gap: 8 }}>

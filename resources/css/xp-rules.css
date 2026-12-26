@@ -141,7 +141,7 @@
 .xr-reset:disabled { opacity: .45; cursor: default; }
 
 /* نوارِ ذخیره */
-.xr-bar { position: sticky; bottom: 12px; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 18px;
+.xr-bar { position: sticky; bottom: max(12px, var(--bn, 0px)); z-index: 30; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 18px;
   background: #1f1a4d; color: #fff; box-shadow: 0 18px 40px rgba(31, 26, 77, .35); transform: translateY(140%); opacity: 0; pointer-events: none;
   transition: transform .3s cubic-bezier(.2, .9, .3, 1.2), opacity .2s; }
 .xr-bar.show { transform: none; opacity: 1; pointer-events: auto; }

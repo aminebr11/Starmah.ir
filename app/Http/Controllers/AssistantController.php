@@ -32,13 +32,14 @@ class AssistantController extends Controller
 
         $data = $request->validate([
             'message'           => ['required', 'string', 'max:1000'],
+            'page'              => ['nullable', 'string', 'max:300'],
             'history'           => ['nullable', 'array', 'max:20'],
             'history.*.role'    => ['required_with:history', 'in:user,assistant'],
             'history.*.content' => ['required_with:history', 'string', 'max:4000'],
         ]);
 
         try {
-            $result = $assistant->reply($user, $data['history'] ?? [], $data['message']);
+            $result = $assistant->reply($user, $data['history'] ?? [], $data['message'], $data['page'] ?? null);
         } catch (\Throwable $e) {
             // حتی اگر همه‌چیز بشکند، کاربر نباید «نتوانستم پاسخ بدهم» ببیند
             Log::warning('assistant failed: ' . get_class($e) . ' — ' . $e->getMessage()
@@ -77,6 +78,16 @@ class AssistantController extends Controller
         }
 
         return response()->json($res);
+    }
+
+    /** جوابِ بچه به سؤالِ تمرینیِ داخلِ گفت‌وگو (نمره ندارد و جایی ثبت نمی‌شود). */
+    public function answer(Request $request, \App\Services\MahooPractice $practice): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless(AssistantAccess::visible($user) && \App\Support\MahooAbilities::allowed($user, 'practice'), 403);
+        $data = $request->validate(['token' => ['required', 'string', 'max:2000'], 'choice' => ['required', 'integer', 'min:0', 'max:9']]);
+
+        return response()->json($practice->answer($user, $data['token'], (int) $data['choice']));
     }
 
     /** خوش‌آمدِ گفتاری (اگر سرویسِ صدا روشن باشد): فایلِ صدای «سلام <نام>!» */
@@ -119,6 +130,8 @@ class AssistantController extends Controller
             'first' => trim(explode(' ', trim((string) $user->name))[0] ?? ''),
             'stats' => $stats,
             'ai'    => app(\App\Services\AiContentService::class)->isConfigured() && AssistantAccess::aiAllowed($user),
+            // کارهای روی میزِ همین کاربر، هر کدام با یک لمس
+            'todo'  => \Illuminate\Support\Facades\Cache::remember("assistant-todo:{$user->id}", 60, fn () => rescue(fn () => app(\App\Services\MahooDesk::class)->todo($user), [])),
             // کارهایی که ماهو برای این کاربر انجام می‌دهد (به انتخابِ ادمینِ کل و مدیرِ مدرسه)
             'abilities' => \App\Support\MahooAbilities::forUser($user),
         ]);

@@ -10,6 +10,7 @@ import { router } from '@inertiajs/react';
 import { initToasts } from './lib/toast';
 import { initPresence } from './lib/presence';
 import { initPrefetch } from './lib/prefetch';
+import { initNavGuard } from './lib/navGuard';
 
 initUi();
 // داخلِ اپِ اندروید window.print کاری نمی‌کند؛ همه‌ی دکمه‌های چاپ از پلِ اپ استفاده کنند
@@ -49,4 +50,5 @@ createInertiaApp({
 // نصب‌پذیریِ اپ + به‌روزرسانیِ خودکار با هر انتشارِ تازه
 initPwa();
 initToasts();
+initNavGuard();
 initPrefetch(resolvePage);

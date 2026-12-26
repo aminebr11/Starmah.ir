@@ -52,7 +52,7 @@ export default function StudentRecord({ s, themes = [], grades = [], onClose, in
 
     return (
         <div onClick={onClose} className="no-print"
-            style={{ position: 'fixed', inset: 0, background: 'rgba(10,16,36,.55)', zIndex: 60, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: 16, overflowY: 'auto' }}>
+            style={{ position: 'fixed', inset: 0, background: 'rgba(10,16,36,.55)', zIndex: 1500, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: 16, overflowY: 'auto' }}>
             <div onClick={(e) => e.stopPropagation()} className="panel"
                 style={{ maxWidth: 780, width: '100%', margin: '20px 0', maxHeight: 'none' }}>
 

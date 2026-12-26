@@ -907,7 +907,8 @@ class TeacherBot
         $edit ? $this->api->edit($chat, $edit, $msg, $rows) : $this->api->send($chat, $msg, $rows);
     }
 
-    private function previewAttendance(Classroom $class, array $params): array
+    /** پیش‌نمایشِ حضور و غیاب (ماهوی سایت هم همین را نشان می‌دهد). */
+    public function previewAttendance(Classroom $class, array $params): array
     {
         $roster = $this->roster($class);
         if (! $roster) {
@@ -1193,7 +1194,7 @@ class TeacherBot
         }
     }
 
-    private function doAttendance(User $user, Classroom $class, array $payload): array
+    public function doAttendance(User $user, Classroom $class, array $payload): array
     {
         $date = $payload['date'] ?? now()->toDateString();
         $before = AttendanceRecord::withoutGlobalScopes()->where('classroom_id', $class->id)->whereDate('date', $date)->pluck('status', 'student_id')->all();

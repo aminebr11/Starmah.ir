@@ -338,6 +338,24 @@
 .mh-abl:active{transform:translateY(2px);box-shadow:0 1px 0 #e9e1fc}
 
 /* کارتِ کار در گفت‌وگو */
+.mh-todo{display:grid;gap:7px}
+.mh-todo button{display:flex;align-items:center;gap:9px;width:100%;text-align:start;border:1.5px solid #f3dfae;background:linear-gradient(180deg,#fffdf5,#fff7df);color:#4a3a12;border-radius:16px;padding:10px 12px;font:inherit;cursor:pointer}
+.mh-todo button b{flex:1;font-size:13.5px;font-weight:800;line-height:1.7}
+.mh-todo button span{font-size:19px}.mh-todo button i{font-style:normal;font-size:20px;color:#b98a1c}
+.mh-todo button:hover{border-color:#e8bf58}
+.mh-next{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.mh-next button{border:1.5px solid #d9ccfa;background:#f6f2ff;color:#4b2bb8;border-radius:14px;padding:8px 12px;min-height:40px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;text-align:start}
+.mh-next button:hover{background:#ece4ff}
+.mh-todo button:focus-visible,.mh-next button:focus-visible,.mh-quiz-c button:focus-visible{outline:2px solid #7c3aed;outline-offset:2px}
+.mh-quiz{margin-top:10px;border-radius:18px;background:linear-gradient(180deg,#fff,#f4f8ff);border:1.5px solid #cfdffb;padding:12px;box-shadow:0 4px 0 #dfe9fb}
+.mh-quiz-a{font-size:12px;color:#5a6a94;font-weight:700}
+.mh-quiz p{margin:4px 0 10px;font-size:15.5px;font-weight:800;line-height:1.9;white-space:pre-wrap}
+.mh-quiz-c{display:grid;gap:7px}
+.mh-quiz-c button{display:flex;align-items:center;gap:9px;text-align:start;border:1.5px solid #d8e2f7;background:#fff;color:#22305c;border-radius:14px;padding:10px 12px;min-height:44px;font:inherit;font-size:14.5px;cursor:pointer}
+.mh-quiz-c button span{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#eaf0fd;font-size:13px;font-weight:900}
+.mh-quiz-c button.ok{border-color:#58c98a;background:#effbf4}.mh-quiz-c button.ok span{background:#1f9d5b;color:#fff}
+.mh-quiz-c button.no{opacity:.6;background:#faf7f5}
+.mh-quiz-c button:disabled{cursor:default}
 .mh-act{margin-top:10px;border-radius:18px;background:linear-gradient(180deg,#fff,#faf7ff);border:1.5px solid #e2d8fc;padding:12px;box-shadow:0 4px 0 #ece5fd;animation:mh-rise .4s ease both}
 .mh-act-h{font-weight:900;font-size:14.5px;margin-bottom:6px}
 .mh-act ul{margin:0;padding-inline-start:18px;font-size:13.2px;line-height:1.9;color:#4b4470}

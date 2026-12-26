@@ -4,6 +4,7 @@ import { play, buzz, muted, setMuted, unlockSound } from '@/lib/mahooSound';
 import axios from 'axios';
 import Mascot from '@/Components/Mascot';
 import useTuck from '@/lib/fabCover';
+import mt from '@/lib/mathText';
 import ErrorBoundary from '@/Components/ErrorBoundary';
 import '@/../css/assistant.css';
 
@@ -22,50 +23,50 @@ const ROLES = ['student', 'teacher', 'school_admin', 'parent', 'super_admin'];
 
 const CARDS = {
     student: [
-        { icon: '📊', title: 'گزارشِ تحلیلیِ من', sub: 'وضعیتم را کامل بگو', q: 'گزارش تحلیلی بده' },
-        { icon: '🎯', title: 'امروز چه کنم؟', sub: 'برنامه‌ی کوتاهِ امروز', q: 'امروز چه کار کنم؟' },
-        { icon: '🌱', title: 'چی تمرین کنم؟', sub: 'یک تمرینِ کوچک', q: 'کدوم درسم تمرین می‌خواد؟' },
-        { icon: '📈', title: 'پیشرفت و امتیازم', sub: 'نسبت به هفته‌ی پیش', q: 'چقدر امتیاز دارم؟' },
+        { icon: '🎯', title: 'امروز چه کنم؟', sub: 'کارهای مانده‌ی امروز', q: 'امروز چه کار کنم؟' },
+        { icon: '🧠', title: 'یک سؤال بپرس', sub: 'تمرینِ بی‌نمره با راهنما', q: 'یک سؤال از من بپرس' },
+        { icon: '📊', title: 'پیشرفتِ من', sub: 'نسبت به هفته‌ی پیش', q: 'گزارش تحلیلی بده' },
+        { icon: '🔁', title: 'اشتباه‌های من', sub: 'امتیازِ جامانده را برگردان', q: 'اشتباه های من' },
     ],
     teacher: [
-        { icon: '📊', title: 'وضعیتِ کلاس‌ها', sub: 'تحلیل با عدد', q: 'وضعیتِ کلاس‌هام چطوره؟' },
-        { icon: '📉', title: 'کدام درس تمرین می‌خواهد؟', sub: 'و پیشنهادِ اقدام', q: 'کلاسم در کدوم درس‌ها بیشتر تمرین می‌خواد و چه کنم؟' },
-        { icon: '🎯', title: 'طرحِ یک مأموریت', sub: 'آماده‌ی ساخت', q: 'برای درسی که کلاس بیشتر تمرین می‌خواد یک مأموریت طراحی کن' },
-        { icon: '🏆', title: 'مسابقه‌ی زنده', sub: 'چطور بسازم و اجرا کنم', q: 'مسابقه‌ی زنده چطور بسازم؟' },
+        { icon: '🗂️', title: 'خلاصه‌ی امروز', sub: 'کارهای مانده‌ی کلاس', q: 'خلاصه‌ی امروز' },
+        { icon: '📋', title: 'ثبتِ غیبت', sub: 'فقط نام‌ها را بگویید', fill: 'امروز  غایب است', caret: 6 },
+        { icon: '📭', title: 'چه کسی نفرستاده؟', sub: 'تکلیف، املا، کاربرگ', q: 'چه کسی تکلیف را نفرستاده؟' },
+        { icon: '🎯', title: 'یک مأموریت بساز', sub: 'از بانکِ سؤالِ خودتان', q: 'یک مأموریت برای درسی که بیشتر تمرین می‌خواهد بساز' },
     ],
     school_admin: [
-        { icon: '📊', title: 'گزارشِ مدرسه', sub: 'نمای کلی با عدد', q: 'گزارشِ مدرسه' },
-        { icon: '📉', title: 'درس‌های نیازمندِ تمرین', sub: 'و اقدامِ مدیریتی', q: 'کدوم درس‌های مدرسه تمرینِ بیشتری می‌خوان و چه کنم؟' },
-        { icon: '👩‍🏫', title: 'مدیریتِ معلم‌ها', sub: 'کلاس و دسترسی', q: 'مدیریتِ معلم‌ها' },
-        { icon: '📢', title: 'اطلاع‌رسانی', sub: 'اطلاعیه و پیامک', q: 'اطلاعیه چطور بگذارم؟' },
+        { icon: '📋', title: 'حضورِ امروز', sub: 'کلاس به کلاس', q: 'غایب‌های امروز کی هستند؟' },
+        { icon: '👩‍🏫', title: 'فعالیتِ معلم‌ها', sub: 'در هفت روزِ اخیر', q: 'فعالیتِ معلم‌ها چطور بوده؟' },
+        { icon: '🚨', title: 'نیازمندِ توجه', sub: 'کلاس‌هایی که افت کرده‌اند', q: 'کدام کلاس‌ها نیازمند توجه‌اند؟' },
+        { icon: '🏫', title: 'مقایسه‌ی کلاس‌ها', sub: 'فعالیت، نمره، غیبت', q: 'مقایسه‌ی کلاس‌ها' },
     ],
     parent: [
-        { icon: '📊', title: 'وضعیتِ فرزندم', sub: 'خلاصه با عدد', q: 'وضعیتِ فرزندم چطوره؟' },
-        { icon: '📉', title: 'درسِ نیازمندِ تمرین', sub: 'کدام درس؟', q: 'کدوم درسش تمرین می‌خواد؟' },
-        { icon: '🏠', title: 'کمک در خانه', sub: 'سه کارِ ساده', q: 'در خانه چه کمکی کنم؟' },
-        { icon: '✉️', title: 'گفت‌وگو با معلم', sub: 'از کجا پیام بدهم', q: 'چطور با معلم حرف بزنم؟' },
+        { icon: '🌞', title: 'امروزِ فرزندم', sub: 'کارها و خلاصه‌ی هفته', q: 'امروز چه خبر؟' },
+        { icon: '🏠', title: 'کمک در خانه', sub: 'کارهای ساده', q: 'در خانه چه کمکی کنم؟' },
+        { icon: '🌱', title: 'درسِ نیازمندِ تمرین', sub: 'کدام درس؟', q: 'کدوم درسش تمرین می‌خواد؟' },
+        { icon: '✉️', title: 'پیام به معلم', sub: 'همین‌جا بنویسید', fill: 'به معلم بگو: ' },
     ],
     super_admin: [
-        { icon: '🩺', title: 'سلامتِ سیستم', sub: 'چه چیزی را چک کنم', q: 'سلامتِ سیستم را از کجا ببینم؟' },
-        { icon: '🤖', title: 'هوش مصنوعی', sub: 'کلید و تنظیمات', q: 'کلیدِ هوش مصنوعی را کجا بگذارم؟' },
+        { icon: '🌍', title: 'نبضِ سامانه', sub: 'کاربرانِ فعال و اشتراک‌ها', q: 'وضعیتِ سامانه' },
+        { icon: '🩺', title: 'سلامتِ سیستم', sub: 'خطاها و به‌روزرسانی', q: 'سلامتِ سیستم را از کجا ببینم؟' },
+        { icon: '🤖', title: 'هوش مصنوعی', sub: 'کلید و مصرف', q: 'کلیدِ هوش مصنوعی را کجا بگذارم؟' },
         { icon: '🏫', title: 'مدرسه‌ی تازه', sub: 'ساخت و اشتراک', q: 'مدرسه‌ی تازه چطور بسازم؟' },
-        { icon: '📈', title: 'گزارش‌ها', sub: 'بازدید و فعالیت', q: 'گزارش‌ها' },
     ],
 };
 
 const CHIPS = {
-    student: ['📊 گزارش تحلیلی بده', '📈 پیشرفتم چطوره؟', '🌱 کدوم درسم تمرین می‌خواد؟', '🎯 امروز چه کار کنم؟', '⚡ چقدر امتیاز دارم؟', '📔 نمره‌هام چیه؟'],
-    teacher: ['📊 وضعیتِ کلاس‌هام چطوره؟', '🌱 کدوم درس تمرین می‌خواد؟', '🎯 چطور مأموریت بسازم؟', '🎨 کاربرگ چطور بسازم؟'],
-    school_admin: ['📊 گزارشِ مدرسه', '👩‍🏫 مدیریتِ معلم‌ها', '📢 اطلاعیه چطور بگذارم؟'],
-    parent: ['📊 وضعیتِ فرزندم چطوره؟', '🌱 کدوم درسش تمرین می‌خواد؟', '🏠 در خانه چه کمکی کنم؟', '✉️ چطور با معلم حرف بزنم؟'],
-    super_admin: ['🩺 سلامتِ سیستم', '🤖 تنظیمِ هوش مصنوعی', '📈 گزارش‌ها'],
+    student: ['🎯 امروز چه کار کنم؟', '🧠 یک سؤال از من بپرس', '📈 پیشرفتم چطوره؟', '🌱 کدوم درسم تمرین می‌خواد؟', '🗓️ فردا چه درسی داریم؟', '📔 نمره‌هام چیه؟'],
+    teacher: ['🗂️ خلاصه‌ی امروز', '📋 کی غایب بود؟', '✍️ چی منتظرِ تصحیح است؟', '📭 چه کسی تکلیف را نفرستاده؟', '📊 وضعیتِ کلاس‌هام چطوره؟', '❔ این صفحه چیست؟'],
+    school_admin: ['🗂️ خلاصه‌ی امروز', '👩‍🏫 فعالیتِ معلم‌ها چطور بوده؟', '🏫 مقایسه‌ی کلاس‌ها', '📊 گزارشِ مدرسه', '❔ این صفحه چیست؟'],
+    parent: ['🌞 امروز چه خبر؟', '🌱 کدوم درسش تمرین می‌خواد؟', '🏠 در خانه چه کمکی کنم؟', '📊 گزارشِ فرزندم'],
+    super_admin: ['🌍 وضعیتِ سامانه', '🩺 سلامتِ سیستم را از کجا ببینم؟', '❔ این صفحه چیست؟'],
     default: ['راهنمای سایت', 'چطور امتیاز بگیرم؟'],
 };
 
 const INTRO = {
-    student: 'من ماهو هستم، دوستِ درس‌خوانِ تو 🌙 از نمره و پیشرفتت تا برنامه‌ی امروز، هرچه بخواهی از داده‌ی واقعیِ خودت می‌گویم.',
-    teacher: 'من ماهو هستم، دستیارِ آموزشیِ شما. کلاس‌هایتان را تحلیل می‌کنم و برای درس‌هایی که تمرین می‌خواهند مأموریت و محتوا پیشنهاد می‌دهم.',
-    school_admin: 'من ماهو هستم، تحلیلگرِ مدرسه‌ی شما. نمای کلی، درس‌های نیازمندِ تمرین و اقدام‌های پیشنهادی را با عدد می‌گویم.',
+    student: 'من ماهو هستم، دوستِ درس‌خوانِ تو 🌙 می‌گویم امروز چه کار داری، با هم تمرین می‌کنیم و پیشرفتت را نشانت می‌دهم.',
+    teacher: 'من ماهو هستم، دستیارِ شما. غیبت، امتیاز و پیام را با یک جمله ثبت می‌کنم، می‌گویم چه کسی نفرستاده و چه چیزی منتظرِ شماست.',
+    school_admin: 'من ماهو هستم، دستیارِ مدرسه‌ی شما. حضورِ امروز، فعالیتِ معلم‌ها و کلاس‌های نیازمندِ توجه را با عدد می‌گویم و اطلاعیه می‌فرستم.',
     parent: 'من ماهو هستم. وضعیتِ درسیِ فرزندتان و راه‌های کمک در خانه را از داده‌ی واقعیِ او می‌گویم.',
     super_admin: 'من ماهو هستم. در راه‌اندازی، تنظیمات و گزارش‌های کلِ سامانه کنارتان هستم.',
     default: 'من ماهو هستم، دستیارِ هوشمندِ ستاره ماه. هر سؤالی داری بپرس.',
@@ -108,6 +109,11 @@ const ABILITY_EX = {
     class_notice: { fill: 'به کلاس بگو: ' },
     school_notice: { fill: 'اطلاعیه بده برای همه: ' },
     remedial: { q: 'از سؤال‌های سخت آزمون جبرانی بساز' },
+    practice: { q: 'یک سؤال از من بپرس' },
+    attendance: { fill: 'امروز  غایب است', caret: 6 },
+    mission: { fill: 'از  یک مأموریت بساز', caret: 3 },
+    parent_note: { fill: 'به خانواده‌ی  بگو: ', caret: 13 },
+    message_teacher: { fill: 'به معلم بگو: ' },
 };
 
 // نام‌های رایجِ بخش‌ها که در پاسخ‌ها می‌آیند ولی عینِ عنوانِ منو نیستند
@@ -364,13 +370,32 @@ function TimerPill({ timer, onCancel, style }) {
     );
 }
 
+/** سؤالِ تمرینی در گفت‌وگو: دو فرصت، بعد از اولی راهنما؛ جوابِ درست را فقط سرور می‌داند. */
+function Quiz({ m, onAnswer, disabled }) {
+    const a = m.action;
+    return (
+        <div className={`mh-quiz ${a.done ? 'done' : ''}`}>
+            {a.about && <small className="mh-quiz-a">{a.about}</small>}
+            <p>{mt(a.prompt)}</p>
+            <div className="mh-quiz-c">
+                {a.choices.map((c, i) => (
+                    <button key={i} type="button" onClick={() => onAnswer(m, i)} disabled={disabled || a.busy || a.done || (a.wrong ?? []).includes(i)}
+                        className={a.right === i ? 'ok' : (a.wrong ?? []).includes(i) ? 'no' : ''}>
+                        <span aria-hidden="true">{a.right === i ? '✓' : (a.wrong ?? []).includes(i) ? '×' : fa(i + 1)}</span>{mt(c)}
+                    </button>
+                ))}
+            </div>
+        </div>
+    );
+}
+
 /** کارتِ کار در گفت‌وگو: تأیید/انصراف، رفتن به صفحه، جوابِ چیستان. */
-function ActionView({ m, link, onConfirm, onCancel, onNav }) {
+function ActionView({ m, link, onConfirm, onCancel, onNav, onAnswer }) {
     const a = m.action;
     const [show, setShow] = useState(false);
     if (!a) return null;
     if (a.type === 'navigate') {
-        const href = link(a.target);
+        const href = a.href ?? link(a.target);
         return href
             ? <Link href={href} className="mh-act-go" onClick={onNav}>🧭 باز کردنِ «{a.target}» ↖</Link>
             : <div className="mh-act-note">این بخش را در منوی شما پیدا نکردم؛ نامش را از منو بگو.</div>;
@@ -381,6 +406,7 @@ function ActionView({ m, link, onConfirm, onCancel, onNav }) {
             : <button type="button" className="mh-act-go" onClick={(e) => { setShow(true); play('tada'); const r = e.currentTarget.getBoundingClientRect(); burst(r.left + r.width / 2, r.top, 14); }}>🤔 جواب را ببینم</button>;
     }
     if (a.type === 'timer') return <div className="mh-act-note">⏱️ تایمر کنارِ دکمه‌ی ماهو در حالِ شمارش است.</div>;
+    if (a.type === 'quiz') return <Quiz m={m} onAnswer={onAnswer} />;
     if (a.type !== 'confirm') return null;
     return (
         <div className={`mh-act ${a.state ?? ''}`}>
@@ -690,12 +716,12 @@ function Assistant({ menu = [] }) {
         const ctrl = new AbortController();
         abortRef.current = ctrl;
         try {
-            const { data } = await axios.post(url('assistant.chat', '/assistant/chat'), { message, history }, { signal: ctrl.signal });
+            const { data } = await axios.post(url('assistant.chat', '/assistant/chat'), { message, history, page: window.location.pathname }, { signal: ctrl.signal });
             const id = uid();
             const action = data.action ?? null;
             if (action?.type === 'timer') startTimer(action.minutes, action.label);
-            if (action?.type === 'navigate') autoNav.current = link(action.target);
-            setMsgs((m) => [...m, { id, role: 'assistant', content: data.reply, diag: data.diag, mode: data.mode, action, at: Date.now(), fresh: true }]);
+            if (action?.type === 'navigate') autoNav.current = action.href ?? link(action.target);
+            setMsgs((m) => [...m, { id, role: 'assistant', content: data.reply, diag: data.diag, mode: data.mode, action, next: data.next, at: Date.now(), fresh: true }]);
             setTyping(id);
             play(action?.type === 'confirm' ? 'squeak' : 'msg');
         } catch (err) {
@@ -736,18 +762,36 @@ function Assistant({ menu = [] }) {
             setMsgs((list) => [...list, { id: uid(), role: 'assistant', content: 'الان نشد؛ چند لحظه بعد دوباره امتحان کنید.', local: true, err: true, at: Date.now() }]);
         }
     };
+    // جوابِ سؤالِ تمرینی: دو فرصت؛ راهنما و توضیح از سرور می‌آید
+    const answerQuiz = async (m, i) => {
+        if (busy || m.action.busy || m.action.done) return;
+        setAct(m.id, { busy: true });
+        try {
+            const { data } = await axios.post(url('assistant.answer', '/assistant/answer'), { token: m.action.token, choice: i });
+            const miss = !data.ok && data.right !== i;
+            setAct(m.id, { busy: false, done: data.done, right: data.right, token: data.token ?? null, wrong: miss ? [...(m.action.wrong ?? []), i] : m.action.wrong });
+            setMsgs((list) => [...list, { id: uid(), role: 'assistant', content: data.reply, next: data.next, local: true, at: Date.now() }]);
+            if (data.ok) { play('tada'); setJoy(true); setTimeout(() => setJoy(false), 1800); } else play('pop');
+        } catch {
+            setAct(m.id, { busy: false });
+            setMsgs((list) => [...list, { id: uid(), role: 'assistant', content: 'جوابت نرسید؛ اینترنت را نگاه کن و دوباره بزن.', local: true, err: true, at: Date.now() }]);
+        }
+    };
     const cancelAct = (m) => { setAct(m.id, { state: 'cancel', token: null }); play('pop'); };
 
     // «کارهایی که بلدم»: مثال را بفرست یا در کادر بگذار تا کامل شود
+    const fill = (text, caret) => {
+        setInput(text);
+        setTimeout(() => { const t = taRef.current; if (t) { t.focus(); const p = caret ?? text.length; t.setSelectionRange(p, p); } }, 60);
+    };
     const tryAbility = (ab) => {
         const ex = ABILITY_EX[ab.key];
         if (!ex) return;
-        if (ex.fill) {
-            setInput(ex.fill);
-            setTimeout(() => { const t = taRef.current; if (t) { t.focus(); const p = ex.caret ?? ex.fill.length; t.setSelectionRange(p, p); } }, 60);
-            return;
-        }
-        send(ex.q ?? ex[role] ?? ex.student);
+        if (ex.fill) fill(ex.fill, ex.caret); else send(ex.q ?? ex[role] ?? ex.student);
+    };
+    // قدمِ بعدی: باز کردنِ صفحه، پرسیدنِ یک چیز، یا گذاشتنِ متنِ نیمه‌آماده در کادر
+    const step = (n) => {
+        if (n.href) { onNav(); router.visit(n.href); } else if (n.fill) fill(n.fill, n.caret); else send(n.q);
     };
 
     const stop = () => {
@@ -850,6 +894,16 @@ function Assistant({ menu = [] }) {
                                     <small className="mh-hero-tip">👆 به من دست بزن! · می‌توانی دکمه‌ام را بکشی و هر جا بگذاری</small>
                                 </div>
                                 {hello === null && <div className="mh-stats"><div className="mh-stat sk" /><div className="mh-stat sk" /><div className="mh-stat sk" /></div>}
+                                {hello?.todo?.length > 0 && (
+                                    <>
+                                        <div className="mh-label">{role === 'student' ? '🎯 کارهای امروزت' : '🗂️ روی میزِ شما'}</div>
+                                        <div className="mh-todo">
+                                            {hello.todo.map((t, i) => (
+                                                <button key={i} type="button" onClick={() => step(t)}><span aria-hidden="true">{t.icon}</span><b>{t.t}</b><i aria-hidden="true">‹</i></button>
+                                            ))}
+                                        </div>
+                                    </>
+                                )}
                                 {hello?.stats?.length > 0 && (
                                     <>
                                         <div className="mh-label">نمای من · فقط داده‌ای که شما اجازه‌ی دیدنش را دارید</div>
@@ -875,7 +929,7 @@ function Assistant({ menu = [] }) {
                                 {cards.length > 0 && <div className="mh-label">از این‌جا شروع کن</div>}
                                 <div className="mh-cards">
                                     {cards.map((c, i) => (
-                                        <button key={c.title} type="button" className="mh-card" style={{ animationDelay: `${120 + i * 70}ms` }} onClick={() => send(c.q)}>
+                                        <button key={c.title} type="button" className="mh-card" style={{ animationDelay: `${120 + i * 70}ms` }} onClick={() => step(c)}>
                                             <span className="ic">{c.icon}</span><b>{c.title}</b><small>{c.sub}</small>
                                         </button>
                                     ))}
@@ -895,10 +949,13 @@ function Assistant({ menu = [] }) {
                                     <div className="mh-text">
                                         {typing === m.id
                                             ? <Typed text={m.content} link={link} onNav={onNav} onDone={finishTyping} onTick={() => toEnd()} stopRef={stopRef} />
-                                            : <Rich text={m.content} link={link} onNav={onNav} />}
+                                            : <Rich text={mt(m.content)} link={link} onNav={onNav} />}
                                     </div>
                                     {m.diag && <div className="mh-diag">⚠️ {m.diag}</div>}
-                                    {m.action && typing !== m.id && <ActionView m={m} link={link} onConfirm={confirmAct} onCancel={cancelAct} onNav={onNav} />}
+                                    {m.action && typing !== m.id && <ActionView m={m} link={link} onConfirm={confirmAct} onCancel={cancelAct} onNav={onNav} onAnswer={answerQuiz} />}
+                                    {m.next?.length > 0 && m.id === msgs[msgs.length - 1].id && typing !== m.id && (
+                                        <div className="mh-next">{m.next.map((n) => <button key={n.t} type="button" onClick={() => step(n)}>{n.t}</button>)}</div>
+                                    )}
                                     {typing !== m.id && (
                                         <div className="mh-tools">
                                             <time>{clock(m.at)}</time>

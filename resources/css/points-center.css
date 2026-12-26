@@ -106,7 +106,7 @@
 .pc-toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-top: 10px; cursor: pointer; line-height: 1.7; }
 
 /* نوارِ ثبت */
-.pc-submit { position: sticky; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); z-index: 15; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 12px; border-radius: 20px;
+.pc-submit { position: sticky; bottom: max(calc(env(safe-area-inset-bottom, 0px) + 12px), var(--bn, 0px)); z-index: 15; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 12px; border-radius: 20px;
   background: rgba(255, 255, 255, .96); border: 1px solid var(--pc-line); box-shadow: 0 14px 36px rgba(30, 50, 110, .18);
   /* جای دکمه‌ی شناورِ دستیار (🤖) در گوشه خالی می‌ماند */
   margin-inline-end: 76px; }
@@ -177,7 +177,6 @@
   .pc-split { grid-template-columns: 1fr; }
   .pc-rows { max-height: 340px; }
   .pc-kpis { grid-template-columns: repeat(2, 1fr); }
-  .pc-submit { bottom: calc(env(safe-area-inset-bottom, 0px) + 104px); }
 }
 @media (max-width: 560px) {
   .pc-hero { padding: 14px; border-radius: 20px; }

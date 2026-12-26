@@ -91,7 +91,7 @@ export default function Starter() {
             </div>
 
             {picked.length > 0 && (
-                <div style={{ position: 'sticky', bottom: 96, zIndex: 5, display: 'grid', placeItems: 'center' }}>
+                <div style={{ position: 'sticky', bottom: 'max(14px, var(--bn, 0px))', zIndex: 31, display: 'grid', placeItems: 'center' }}>
                     <button type="button" className="btn" disabled={busy} onClick={approve} style={{ boxShadow: '0 10px 26px -8px rgba(0,0,0,.45)' }}>✅ تأیید و افزودنِ {fa(picked.length)} سؤال به بانکِ من</button>
                 </div>
             )}

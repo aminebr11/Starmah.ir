@@ -62,9 +62,10 @@ class AssistantService
      * داده‌ی واقعیِ کاربر ساخته می‌شود و همیشه مفید است.
      *
      * @param array<int,array{role:string,content:string}> $history
-     * @return array{reply:string,mode:string}
+     * @param ?string $page  نشانیِ صفحه‌ای که کاربر در آن است (برای «این صفحه چیست؟»)
+     * @return array{reply:string,mode:string,action?:array,next?:array}
      */
-    public function reply(User $user, array $history, string $message): array
+    public function reply(User $user, array $history, string $message, ?string $page = null): array
     {
         // حرفِ نگران‌کننده (کتک، آزار، ناامیدی، آسیب به خود) پیش از هر چیزِ دیگر: متنِ ثابت، بدونِ شوخی و هوش مصنوعی
         if ($care = MahooCare::reply($user, $message)) {
@@ -83,6 +84,13 @@ class AssistantService
             return $direct + ['mode' => 'action', 'skipped' => []];
         }
 
+        // پرسشِ روشن درباره‌ی کارِ روزانه («کی غایب بود؟»، «امروز چه کار کنم؟»): مستقیم از داده، بی‌معطلی
+        $desk = app(MahooDesk::class);
+        $ready = $this->tryOr(fn () => $desk->answer($user, $message, $page), null, 'میزِ کارِ ماهو');
+        if ($ready) {
+            return array_filter($ready) + ['mode' => 'data', 'skipped' => $this->skippedParts()];
+        }
+
         try {
             $context = $this->userContext($user, $message);
         } catch (\Throwable $e) {
@@ -93,23 +101,52 @@ class AssistantService
 
         if ($this->ai->isConfigured() && AssistantAccess::aiAllowed($user)) {
             try {
-                $reply = $this->private($user, fn ($hide) => $this->llm($hide($this->systemPrompt($user, $context)),
-                    array_map(fn ($t) => is_array($t) ? array_map(fn ($v) => is_string($v) ? $hide($v) : $v, $t) : $t, $history), $hide($message)));
-                if (trim($reply) !== '') {
-                    [$reply, $action] = $actions->fromAi($user, $reply);
+                $res = $this->askAi($user, $history, $message, $context, $page);
+                if ($res && (trim($res['reply']) !== '' || ! empty($res['action']))) {
+                    if (empty($res['action'])) {
+                        [$res['reply'], $act, $next] = $actions->fromAi($user, $res['reply']);
+                        $res += array_filter(['action' => $act, 'next' => $next]);
+                    }
+                    $res['reply'] .= $this->privacyNote($user, $message);
 
-                    return array_filter(['reply' => $reply . $this->privacyNote($user, $message), 'mode' => 'ai', 'action' => $action, 'skipped' => $this->skippedParts()], fn ($v) => $v !== null);
+                    return $res + ['mode' => 'ai', 'skipped' => $this->skippedParts()];
                 }
             } catch (\Throwable $e) {
                 Log::info('assistant AI unavailable, using templates: ' . $e->getMessage());
             }
         }
 
-        return [
+        return array_filter([
             'reply'   => $this->localReply($user, $message, $context) . $this->privacyNote($user, $message),
-            'mode'    => 'local',
-            'skipped' => $this->skippedParts(),
-        ];
+            // بدونِ هوش مصنوعی هم گفت‌وگو به بن‌بست نرسد: یک قدمِ بعدی
+            'next'    => $user->isStudent() ? $desk->practiceChip($user) : null,
+        ]) + ['mode' => 'local', 'skipped' => $this->skippedParts()];
+    }
+
+    /** یک نوبتِ هوش مصنوعی: اول با ابزار (داده و کارِ واقعی)، و اگر سرویس ابزار نفهمد با روشِ ساده. */
+    private function askAi(User $user, array $history, string $message, string $context, ?string $page): ?array
+    {
+        [$hide, $show] = $this->masks($user);
+        $at = \App\Support\MahooGuide::at($user, $page);
+        $here = $at ? "\nکاربر الان در صفحه‌ی «{$at['label']}» است." : '';
+        $turns = $this->turns(array_map(fn ($t) => is_array($t) ? array_map(fn ($v) => is_string($v) ? $hide($v) : $v, $t) : $t, $history), $hide($message));
+        $noTools = false;
+
+        if (MahooBrain::usable()) {
+            $res = app(MahooBrain::class)->think($user, $hide($this->systemPrompt($user, $context . $here, true)), $turns, $hide, $show);
+            if ($res !== null) {
+                $res['reply'] = $show($res['reply']);
+
+                return $res;
+            }
+            $noTools = true;
+        }
+        $reply = $show($this->llm($hide($this->systemPrompt($user, $context . $here)), $turns));
+        if ($noTools && $reply !== '') {
+            MahooBrain::markUnsupported();
+        }
+
+        return ['reply' => $reply];
     }
 
     /**
@@ -273,9 +310,11 @@ class AssistantService
      * دستور می‌گرفتند و پاسخ‌ها برای معلم و مدیر بی‌ربط درمی‌آمد.
      */
     /**
-     * نامِ بچه، والد و معلمش به هوش مصنوعی فرستاده نمی‌شود: پیش از فرستادن با نشانه عوض و در جواب برگردانده می‌شود.
+     * نامِ بچه‌ها (و والد و معلمشان) به هوش مصنوعی فرستاده نمی‌شود: پیش از فرستادن با نشانه عوض و در جواب برگردانده می‌شود.
+     *
+     * @return array{0:\Closure(string):string,1:\Closure(string):string} [پنهان کن، برگردان]
      */
-    private function private(User $user, \Closure $ask): string
+    private function masks(User $user): array
     {
         $map = [];
         if ($user->hasRole(Roles::STUDENT) || $user->hasRole(Roles::PARENT)) {
@@ -289,15 +328,24 @@ class AssistantService
                     }
                 }
             }
-            $map = array_filter($map, fn ($k) => mb_strlen(trim((string) $k)) >= 3, ARRAY_FILTER_USE_KEY);
+        } elseif ($user->hasRole(Roles::TEACHER) || $user->hasRole(Roles::SCHOOL_ADMIN)) {
+            // نامِ کاملِ بچه‌ها در جوابِ ابزارها با شماره عوض می‌شود؛ معلم در جواب همان نام را می‌بیند
+            foreach ($this->tryOr(fn () => app(MahooDesk::class)->staff($user)[3], [], 'فهرستِ کلاس') as $id => $name) {
+                $map[$name] ??= "[شاگرد{$id}]";
+            }
         }
+        $map = array_filter($map, fn ($k) => mb_strlen(trim((string) $k)) >= 3, ARRAY_FILTER_USE_KEY);
         // شماره‌ی تلفن، کدِ ملی، کارت و ایمیل در پیام و تاریخچه هم به بیرون نمی‌رود
         $secret = [];
-        $reply = $ask(function (string $s) use ($map, &$secret) {
-            return \App\Support\Pii::hide($map ? strtr($s, $map) : $s, $secret);
-        });
 
-        return strtr($reply, array_flip($map) + $secret);
+        return [
+            function (string $s) use ($map, &$secret) {
+                return \App\Support\Pii::hide($map ? strtr($s, $map) : $s, $secret);
+            },
+            function (string $s) use ($map, &$secret) {
+                return strtr($s, array_flip($map) + $secret);
+            },
+        ];
     }
 
     /** بچه‌ای که شماره یا کدش را نوشته: یادآوریِ کوتاه و مهربان. */
@@ -308,9 +356,9 @@ class AssistantService
             : '';
     }
 
-    private function systemPrompt(User $user, string $context): string
+    private function systemPrompt(User $user, string $context, bool $tools = false): string
     {
-        $guide = $this->siteGuide($user);
+        $guide = \App\Support\MahooGuide::text($user);
 
         $persona = match (true) {
             $user->isStudent() => "تو «دستیارِ ستاره ماه» هستی — مثلِ یک معلمِ راهنمای مهربان که کنارِ دانش‌آموز نشسته.\n"
@@ -328,7 +376,7 @@ class AssistantService
 
             $user->hasRole(Roles::SCHOOL_ADMIN) => "تو «تحلیلگرِ مدرسه» برای مدیرِ یک مدرسه هستی.\n"
                 . "• لحن: مدیریتی و موجز. عدد بده، نه توصیفِ کلی.\n"
-                . "• درباره‌ی وضعیتِ کلی، درس‌های ضعیفِ مدرسه، مشارکتِ معلم‌ها و ارتباط با اولیا راهنمایی کن.\n"
+                . "• درباره‌ی وضعیتِ کلی، درس‌هایی که بیشتر تمرین می‌خواهند، مشارکتِ معلم‌ها و ارتباط با اولیا راهنمایی کن.\n"
                 . '• خلاق باش: پیشنهادِ اقدامِ مدیریتی بده (اطلاعیه، پیامک به اولیا، جلسه‌ی گروهِ درسی).',
 
             $user->hasRole(Roles::PARENT) => "تو «دستیارِ ستاره ماه» برای ولیِّ یک دانش‌آموز هستی.\n"
@@ -352,7 +400,12 @@ class AssistantService
             . "۹) خلاق و بامزه باش: برای بچه‌ها گاهی یک تشبیهِ کوچک، چیستان یا تشویقِ گرم بگذار؛ ولی کوتاه.\n"
             . "۱۰) **مهم‌تر از همه‌ی قواعد:** اگر کاربر از کتک، آزار، تهدید، ترس، غمِ زیاد، ناامیدی یا آسیب به خودش حرف زد (مستقیم یا با اشاره)، شوخی و تمرین و ایموجیِ شاد نگذار، جزئیات نپرس و قولِ رازداری نده؛ مهربان و کوتاه بگو تقصیرِ او نیست و همین حالا به پدر، مادر، معلم یا مشاورِ مدرسه بگوید و در خطرِ فوری با ۱۲۳ یا ۱۱۵ تماس بگیرند.\n"
             . "۱۱) **هرگز** نام و نام خانوادگی، شماره‌ی تلفن، نشانی، نامِ مدرسه، کدِ ملی، عکس یا رمز نپرس. اگر کاربر خودش نوشت، تکرارش نکن و مهربان بگو این‌ها را در گفت‌وگو ننویسد. نشانه‌هایی مثلِ [کاربر] یا [شماره-۱] را همان‌طور نگه دار و درباره‌شان نپرس.\n\n"
-            . (($ag = MahooActions::aiGuide($user)) !== '' ? "=== کارها ===\n{$ag}\n\n" : '')
+            . ($tools
+                ? "=== ابزارها ===\n• برای هر پرسش درباره‌ی داده (کارِ امروز، حضور، نمره، امتیاز، ارسال‌ها، برنامه، پیام) اول ابزارِ خواندنی را صدا بزن و فقط همان را بگو.\n"
+                    . "• برای انجامِ کار، ابزارِ «do_…» را صدا بزن؛ سامانه خودش کارتِ تأیید نشان می‌دهد. هرگز ننویس «انجام شد» یا «ثبت کردم».\n"
+                    . "• هر بار یک کار. اگر نام، کلاس یا متنِ لازم معلوم نیست، کوتاه بپرس. نشانه‌هایی مثلِ [شاگرد۱۲] نامِ واقعی‌اند؛ عیناً همان را به کار ببر.\n"
+                    . '• امروز ' . \App\Support\Jalali::format(now(), true) . ' (' . now()->toDateString() . ") است.\n\n"
+                : (($ag = MahooActions::aiGuide($user)) !== '' ? "=== کارها ===\n{$ag}\n\n" : ''))
             . "=== راهنمای سایت ===\n{$guide}\n\n=== اطلاعاتِ کاربر ===\n{$context}";
     }
 
@@ -467,37 +520,6 @@ class AssistantService
         return implode("\n", $lines);
     }
 
-    /** راهنمای بخش‌های سایت متناسب با نقش. */
-    private function siteGuide(User $user): string
-    {
-        if ($user->hasRole(Roles::STUDENT)) {
-            return "بخش‌های دانش‌آموز:\n"
-                . "• مأموریت‌های من: هر روز مأموریت‌هایی که معلم گذاشته را انجام بده و امتیاز بگیر.\n"
-                . "• دنیای بازی‌ها: بازی‌های آموزشیِ معلم؛ امتیاز فقط بارِ اول.\n"
-                . "• آزمون هوشمند: آزمون‌های تطبیقی؛ بعد از پایان، پاسخنامه و کارنامه‌ی هوشمند را ببین.\n"
-                . "• کارنامه: خلاصه، درس‌به‌درس، نمرات کلاسی و آزمون هوشمند در یک صفحه با تب.\n"
-                . "• رقابت تیم‌ها: امتیازِ تو به تیمت اضافه می‌شود؛ جدولِ رقابت را ببین.\n"
-                . "• محتوای کلاس: جزوه/پادکست/گالری؛ گوش‌دادنِ واقعیِ پادکست امتیاز دارد.\n"
-                . "• کاربرگ‌ها (در تکالیف/محتوا): دانلود کن، پر کن، برای معلم بفرست؛ امتیازِ یک‌بار.\n"
-                . "• ارتباط با معلم: پیام دوسویه با معلم و مدیر.\n"
-                . "• امتیاز/سطح: هر ۱۵۰ امتیاز یک سطح بالاتر (قابلِ تنظیم توسط معلم).";
-        }
-        if ($user->hasRole(Roles::TEACHER)) {
-            return "بخش‌های معلم:\n"
-                . "• مأموریت‌های روزانه: مأموریت تعریف کن (سؤالِ بانک/پادکست/کاربرگ/بازی) برای تیم یا همه.\n"
-                . "• استودیوی بازی و آزمون هوشمند: با بانکِ سؤال یا هوش مصنوعی بساز.\n"
-                . "• مطالب و محتوا: جزوه/پادکست/گالری/تکلیف/کاربرگ بارگذاری کن؛ به دانش‌آموز اعلان می‌رود.\n"
-                . "• امتیازدهی گروهی و مدیریت امتیازات: به تیم/فرد امتیاز بده، ویرایش و حذف کن.\n"
-                . "• کارنامه/گزارش‌ها: تحلیلِ درس‌به‌درسِ کلاس‌ها.\n"
-                . "• ارتباط با والدین/مدیر: پیام دوسویه.";
-        }
-        if ($user->hasRole(Roles::SCHOOL_ADMIN)) {
-            return "بخش‌های مدیرِ مدرسه: معلم‌ها و کلاس‌ها، دانش‌آموزان، برنامه، اطلاعیه‌ها، حضوروغیاب، "
-                . "گزارش آزمون‌ها، بانک سؤالات، ارتباط با والدین/معلم، و گزارش‌های کلی.";
-        }
-        return "این سایت یک سامانه‌ی آموزشیِ گیمیفای‌شده است: مأموریت، بازی، آزمون، کاربرگ، امتیاز و کارنامه.";
-    }
-
     /**
      * پاسخِ محلی (بدونِ کلیدِ هوش مصنوعی).
      *
@@ -510,6 +532,12 @@ class AssistantService
         $m = mb_strtolower(str_replace(['‌', 'ي', 'ك'], [' ', 'ی', 'ک'], $message));
         $has = fn (array $kw) => collect($kw)->contains(fn ($k) => str_contains($m, $k));
         $fa = fn ($n) => \App\Support\Jalali::fa((string) $n);
+
+        // «از کجا مأموریت بسازم؟» → همان بخش، با لینک
+        $page = \App\Support\MahooGuide::mentioned($user, $message);
+        if ($page && preg_match('/کجا|چطور|چطوری|چگونه|راهنما|یاد بده|چیه|چیست|به چه درد/u', $m)) {
+            return '📍 ' . \App\Support\MahooGuide::link($page) . "\n{$page['desc']}";
+        }
 
         if ($user->hasRole(Roles::STUDENT)) {
             [$p, $a] = $this->tryOr(fn () => $this->student($user), [null, null], 'پرونده‌ی دانش‌آموز');
@@ -623,7 +651,7 @@ class AssistantService
 
             if ($has(['کلاس', 'وضعیت', 'گزارش', 'تحلیل', 'عملکرد', 'ضعیف', 'ضعف'])) {
                 if ($rows->isEmpty()) {
-                    return 'هنوز فعالیتِ نمره‌داری در کلاس‌هایت ثبت نشده. با یک مأموریت یا آزمونِ کوتاه شروع کن تا نقشه‌ی ضعف و قوتِ کلاس ساخته شود.';
+                    return 'هنوز فعالیتِ نمره‌داری در کلاس‌هایت ثبت نشده. با یک مأموریت یا آزمونِ کوتاه شروع کن تا معلوم شود کلاس در کدام درس‌ها قوی است و کجا تمرین می‌خواهد.';
                 }
                 // فقط درس‌هایی که واقعاً زیرِ ۷۰٪ هستند «ضعیف»اند؛ وگرنه
                 // درسِ ۱۰۰٪ هم در فهرستِ ضعف می‌نشست و گمراه‌کننده بود.
@@ -702,23 +730,16 @@ class AssistantService
         }
 
         // ── راهنمای بخش‌ها (همه‌ی نقش‌ها) ──────────────────────────────
-        if ($has(['آزمون', 'امتحان'])) {
-            return 'برای آزمون: از منو وارد «آزمون هوشمند» شو، آزمونِ باز را انتخاب و شروع کن. پس از پایان، پاسخنامه و «کارنامه‌ی هوشمند» را می‌بینی.';
+        if ($page) {
+            return '📍 ' . \App\Support\MahooGuide::link($page) . "\n{$page['desc']}";
         }
-        if ($has(['بازی'])) {
-            return 'به «دنیای بازی‌ها» برو و یک بازیِ باز را انتخاب کن. امتیاز فقط بارِ اول محاسبه می‌شود؛ دفعاتِ بعد تمرین است.';
-        }
-        if ($has(['کاربرگ'])) {
-            return 'کاربرگ را از «محتوای کلاس» → تبِ «کاربرگ‌ها» باز کن، چاپ یا دانلود کن، پرش کن و عکسش را برای معلم بفرست. دانلود و ارسال هرکدام یک‌بار امتیاز دارند.';
-        }
-        if ($has(['پادکست', 'محتوا', 'جزوه', 'ویدیو', 'تکلیف'])) {
-            return 'همه‌چیز در «محتوای کلاس» است: جزوه، پادکست، ویدیو، گالری، تکالیف و کاربرگ‌ها — هرکدام یک تب. گوش‌دادنِ کاملِ پادکست (بدونِ پرش) امتیاز دارد.';
-        }
-        if ($has(['پیام', 'ارتباط', 'معلم', 'مدیر', 'والدین'])) {
-            return 'از «ارتباط با معلم» پیام بده و سوابق را ببین. هر پیامِ تازه‌ای هم در زنگوله‌ی بالای صفحه می‌آید و با کلیک مستقیم همان گفت‌وگو باز می‌شود.';
-        }
-        if ($has(['اعلان', 'زنگوله', 'اطلاعیه'])) {
-            return 'زنگوله‌ی بالای صفحه همه‌ی اعلان‌ها را یک‌جا دارد: اطلاعیه، پیام، نمره، مأموریت و پیامِ والدین. با کلیک روی هر کدام مستقیم به صفحه‌اش می‌روی و همان‌جا «مطالعه شد» ثبت می‌شود.';
+
+        // سؤالِ درس بدونِ هوش مصنوعی: صادقانه بگو و یک راهِ واقعی نشان بده
+        if ($user->hasRole(Roles::STUDENT) && preg_match('/چیست|چیه|یعنی چ|چرا|چطور|چگونه|چند|معنی|حل کن|توضیح|[?؟]/u', $m)) {
+            return "🌱 جوابِ این سؤال را الان بلد نیستم و نمی‌خواهم حدس بزنم.\n"
+                . "• درسش را در [محتوای کلاس](/class-content) دوباره ببین.\n"
+                . "• یا از معلمت بپرس: بنویس «به معلم بگو: …» تا برایش بفرستم.\n"
+                . '• یا بگو «یک سؤال از من بپرس» تا با هم تمرین کنیم.';
         }
 
         if ($user->hasRole(Roles::STUDENT)) {
@@ -732,11 +753,9 @@ class AssistantService
             . 'درباره‌ی هر بخشِ سایت هم بپرسی راهنمایی می‌کنم.';
     }
 
-    /** فراخوانیِ LLM با system + تاریخچه + پیامِ جدید. */
-    private function llm(string $system, array $history, string $message): string
+    /** فراخوانیِ LLM با system + گفت‌وگو. */
+    private function llm(string $system, array $turns): string
     {
-        $turns = $this->turns($history, $message);
-
         if ($this->ai->provider() === 'openai' && $this->ai->openaiKey()) {
             $res = \App\Support\AiConfig::postChat($this->ai->openaiKey(), [
                 'model' => \App\Support\AiConfig::model(),

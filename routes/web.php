@@ -555,13 +555,15 @@ Route::middleware('auth')->group(function () {
         Route::post('/chapters', [\App\Http\Controllers\Curriculum\ChapterController::class, 'storeForSchool'])->name('chapters.store');
     });
     Route::post('/assistant/chat', [\App\Http\Controllers\AssistantController::class, 'chat'])
-        ->middleware('throttle:20,1')->name('assistant.chat');
+        ->middleware('throttle:20,1,mahoo-chat')->name('assistant.chat');
     Route::get('/assistant/hello', [\App\Http\Controllers\AssistantController::class, 'hello'])
-        ->middleware('throttle:30,1')->name('assistant.hello');
+        ->middleware('throttle:30,1,mahoo-hello')->name('assistant.hello');
     Route::post('/assistant/act', [\App\Http\Controllers\AssistantController::class, 'act'])
-        ->middleware('throttle:20,1')->name('assistant.act');
+        ->middleware('throttle:20,1,mahoo-act')->name('assistant.act');
+    Route::post('/assistant/answer', [\App\Http\Controllers\AssistantController::class, 'answer'])
+        ->middleware('throttle:60,1,mahoo-answer')->name('assistant.answer');
     Route::post('/assistant/voice', [\App\Http\Controllers\AssistantController::class, 'voice'])
-        ->middleware('throttle:10,1')->name('assistant.voice');
+        ->middleware('throttle:10,1,mahoo-voice')->name('assistant.voice');
 
     // ارتباطِ محرمانه‌ی معلم/مدیر با والدین (کنترلِ نقش داخلِ کنترلر)
     Route::get('/family-notes', [\App\Http\Controllers\ParentNoteController::class, 'index'])->name('family.notes');
