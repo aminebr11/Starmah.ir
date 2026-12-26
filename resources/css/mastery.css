@@ -49,3 +49,20 @@
 .mp-box.warn{background:linear-gradient(160deg,#fff4ea,#fff 70%)}
 .mp-box.good{background:linear-gradient(160deg,#eafbf2,#fff 70%)}
 .tag-bad{background:#fde4e6;color:#b0303c}
+
+/* نقشه‌ی تسلطِ کلاس: ستونِ اسم ثابت، فقط خانه‌ها اسکرول می‌شوند. --rh و --hh هم‌ردیفی را نگه می‌دارند */
+.mgr{--rh:43px;--hh:66px;display:flex;align-items:flex-start}
+.mgr-names{flex:none;width:clamp(96px,34%,190px);position:relative;z-index:1;background:#fff;box-shadow:-10px 0 10px -10px rgba(20,30,70,.28)}
+.mgr-scroll{flex:1;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.mgr-scroll table{border-collapse:collapse;width:100%;table-layout:fixed}
+.mgr-scroll th,.mgr-scroll td{padding:0 2.5px;height:var(--rh)}
+.mgr-scroll th{height:var(--hh)}
+.mgr-h{height:var(--hh);display:flex;flex-direction:column;justify-content:center;gap:3px;font-size:12px;font-weight:800;line-height:1.45;color:var(--navy-700)}
+.mgr-scroll .mgr-h{align-items:center;text-align:center}
+.mgr-h.warn{color:#c2410c}
+.mgr-h small{font-size:12px;background:#fde7dc;border-radius:8px;padding:0 7px;white-space:nowrap}
+.mgr-topic,.mgr-n{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.mgr-r{height:var(--rh);display:flex;align-items:center;gap:4px;padding-inline-end:8px;font-size:13px;font-weight:700;line-height:1.4;color:#1b2742}
+.mgr-t{flex:none}
+.mgr-r.is-avg{font-size:12.5px;color:var(--muted);border-top:2px solid var(--line)}
+.mgr-c{height:calc(var(--rh) - 5px);display:grid;place-items:center;border-radius:10px;font-size:12px;font-weight:800;padding:0 4px;text-align:center;line-height:1.3}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import '@/../css/mastery.css';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 
@@ -50,40 +51,47 @@ export default function MasteryGrid({ data }) {
                             ))}
                             <span style={{ fontSize: 12, fontWeight: 700, borderRadius: 20, padding: '2px 10px', background: TINT.none[0], color: TINT.none[1] }}>— هنوز کافی نیست</span>
                         </div>
-                        <div style={{ overflowX: 'auto' }}>
-                            <table style={{ borderCollapse: 'separate', borderSpacing: 5, minWidth: 140 + sub.topics.length * 112 }}>
-                                <thead>
-                                    <tr>
-                                        <th style={{ textAlign: 'start', fontSize: 12.5, color: 'var(--navy-700)', position: 'sticky', insetInlineStart: 0, background: '#fff' }}>دانش‌آموز</th>
-                                        {sub.topics.map((t) => {
-                                            const warn = (sub.low[t] || 0) >= lowLimit;
-                                            return (
-                                                <th key={t} style={{ fontSize: 12, fontWeight: 800, color: warn ? '#c2410c' : 'var(--navy-700)', minWidth: 104, lineHeight: 1.5, verticalAlign: 'bottom' }}>
-                                                    {warn && '⚠️ '}{t}
-                                                    {warn && <div style={{ fontSize: 12, background: '#fde7dc', borderRadius: 8, padding: '1px 4px', marginTop: 3 }}>{fa(sub.low[t])} نفر «نیاز به تلاش بیشتر»</div>}
-                                                </th>
-                                            );
-                                        })}
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {sub.rows.map((r) => (
-                                        <tr key={r.id}>
-                                            <td style={{ fontSize: 13.5, fontWeight: 700, whiteSpace: 'nowrap', position: 'sticky', insetInlineStart: 0, background: '#fff', paddingInlineEnd: 8 }}>
-                                                {r.name}
-                                                {r.trend != null && r.trend <= -10 && <span title="افت در دو هفته‌ی اخیر" style={{ color: '#c2410c', marginInlineStart: 4 }}>↓</span>}
-                                                {r.trend != null && r.trend >= 10 && <span title="رشد در دو هفته‌ی اخیر" style={{ color: '#05784a', marginInlineStart: 4 }}>↑</span>}
-                                            </td>
-                                            {sub.topics.map((t) => <Cell key={t} c={r.cells[t]} />)}
+                        {/* اسم‌ها بیرون از بخشِ اسکرول‌شونده‌اند: همیشه دیده می‌شوند و به position:sticky (که بعضی گوشی‌ها دیر می‌کشندش) وابسته نیستند.
+                            هم‌ردیفی با ارتفاعِ ثابتِ ردیف‌ها در mastery.css است. */}
+                        <div className="mgr">
+                            <div className="mgr-names">
+                                <div className="mgr-h">دانش‌آموز</div>
+                                {sub.rows.map((r) => (
+                                    <div key={r.id} className="mgr-r" title={r.name}>
+                                        <span className="mgr-n">{r.name}</span>
+                                        {r.trend != null && r.trend <= -10 && <span title="افت در دو هفته‌ی اخیر" className="mgr-t" style={{ color: '#c2410c' }}>↓</span>}
+                                        {r.trend != null && r.trend >= 10 && <span title="رشد در دو هفته‌ی اخیر" className="mgr-t" style={{ color: '#05784a' }}>↑</span>}
+                                    </div>
+                                ))}
+                                <div className="mgr-r is-avg">میانگینِ کلاس</div>
+                            </div>
+                            <div className="mgr-scroll" key={sub.name} tabIndex={0} role="region" aria-label="سطح‌ها در هر مبحث">
+                                <table style={{ minWidth: sub.topics.length * 112 }}>
+                                    <thead>
+                                        <tr>
+                                            {sub.topics.map((t) => {
+                                                const warn = (sub.low[t] || 0) >= lowLimit;
+                                                return (
+                                                    <th key={t} scope="col" title={warn ? `${t} — ${fa(sub.low[t])} نفر «نیاز به تلاش بیشتر»` : t}>
+                                                        <div className={`mgr-h ${warn ? 'warn' : ''}`}>
+                                                            <span className="mgr-topic">{t}</span>
+                                                            {warn && <small>⚠️ {fa(sub.low[t])} نفر</small>}
+                                                        </div>
+                                                    </th>
+                                                );
+                                            })}
                                         </tr>
-                                    ))}
-                                    <tr>
-                                        <td style={{ fontSize: 12.5, color: 'var(--muted)', fontWeight: 700, position: 'sticky', insetInlineStart: 0, background: '#fff', borderTop: '2px solid var(--line)' }}>میانگینِ کلاس</td>
-                                        {sub.topics.map((t) => <Cell key={t} c={sub.avg[t]} />)}
-                                    </tr>
-                                </tbody>
-                            </table>
+                                    </thead>
+                                    <tbody>
+                                        {sub.rows.map((r) => (
+                                            <tr key={r.id}>{sub.topics.map((t) => <Cell key={t} c={r.cells[t]} who={`${r.name} · ${t}`} />)}</tr>
+                                        ))}
+                                        <tr>{sub.topics.map((t) => <Cell key={t} c={sub.avg[t]} who={`میانگینِ کلاس · ${t}`} />)}</tr>
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
+                        {sub.low && Object.values(sub.low).some((n) => n >= lowLimit) && <p style={{ color: 'var(--muted)', fontSize: 12, margin: '8px 0 0' }}>⚠️ یعنی چند نفر در این مبحث «نیاز به تلاش بیشتر» دارند.</p>}
                     </>
                 )}
             </div>
@@ -116,12 +124,8 @@ export default function MasteryGrid({ data }) {
     );
 }
 
-function Cell({ c }) {
+function Cell({ c, who }) {
     const [bg, fg] = tint(c?.mastery != null ? c.key : 'none');
-    return (
-        <td title={c ? (c.mastery != null ? `${fa(c.mastery)}٪ · ${fa(c.n)} نشانه` : `${fa(c.n)} نشانه — هنوز کافی نیست`) : 'تمرینی ثبت نشده'}
-            style={{ height: 38, borderRadius: 10, textAlign: 'center', fontSize: 12, fontWeight: 800, background: bg, color: fg, padding: '0 6px', whiteSpace: 'nowrap' }}>
-            {c?.mastery != null ? c.label : '—'}
-        </td>
-    );
+    const info = c ? (c.mastery != null ? `${fa(c.mastery)}٪ · ${fa(c.n)} نشانه` : `${fa(c.n)} نشانه — هنوز کافی نیست`) : 'تمرینی ثبت نشده';
+    return <td title={`${who}: ${info}`}><div className="mgr-c" style={{ background: bg, color: fg }}>{c?.mastery != null ? c.label : '—'}</div></td>;
 }
