@@ -1,11 +1,12 @@
 import { usePage, useForm, router } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 import DashLayout, { adminMenu } from '@/Layouts/DashLayout';
+import ChapterCompare from '@/Components/ChapterCompare';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 
 export default function Curriculum() {
-    const { levels = {}, books = [], chapters = {}, flash } = usePage().props;
+    const { levels = {}, books = [], chapters = {}, compare, flash } = usePage().props;
     const [openBook, setOpenBook] = useState(null);
     const levelNames = Object.keys(levels);
     const [level, setLevel] = useState(levelNames[0] || '');
@@ -76,6 +77,8 @@ export default function Curriculum() {
                     <p style={{ color: 'var(--muted)', fontSize: 12.5, marginTop: 12 }}>💡 روی هر درس بزنید تا فصل‌هایش را ببینید و ویرایش کنید.</p>
                 </div>
             </div>
+
+            <ChapterCompare data={compare} />
 
             {book && <Chapters book={book} rows={chapters[`${book.grade}|${book.name}`] || []} />}
         </DashLayout>

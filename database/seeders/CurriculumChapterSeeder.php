@@ -11,7 +11,7 @@ use Illuminate\Database\Seeder;
  * فصل‌های «پیشنهادیِ» کتاب‌های دبستان — سراسری و قابلِ ویرایش در «ادمین کل → دروس و کتاب‌ها».
  *
  * فهرست در database/data/chapters.txt است. به کتابی که از قبل فصل دارد دست
- * نمی‌زند؛ تنها استثنا فهرستِ قدیمیِ خودمان برای ریاضیِ چهارم و پنجم است و آن
+ * نمی‌زند؛ تنها استثنا متن‌های قدیمیِ خودِ ماست (OLD و CORRECTIONS) و آن
  * هم فقط اگر کسی ویرایشش نکرده باشد: ردیف‌ها می‌مانند و عنوان و شماره‌شان
  * درست می‌شود تا سؤال‌هایی که به فصل وصل‌اند جابه‌جا نشوند.
  */
@@ -25,6 +25,26 @@ class CurriculumChapterSeeder extends Seeder
             'اندازه‌گیری' => 6, 'تناسب و درصد' => 3, 'آمار و احتمال' => 7],
     ];
 
+    /** اصلاح‌های بعدیِ فهرستِ خودمان: ردیف فقط اگر عیناً همان متنِ قدیمی باشد عوض می‌شود. [پایه، درس، شماره، عنوانِ قدیمی، درس‌های قدیمی] */
+    private const CORRECTIONS = [
+        ['پنجم', 'هدیه‌های آسمانی', 3, 'درس سوم (عنوان را از کتاب بنویسید)', []],
+        ['پنجم', 'مطالعات اجتماعی', 2, 'سرزمین ما', ['جمعیت ایران', 'منابع آب ایران', 'نواحی صنعتی مهم ایران', 'راه‌ها و حمل و نقل ۱', 'راه‌ها و حمل و نقل ۲']],
+    ];
+
+    /** @return array<string,array<string,string>> پایه → درس → منبعِ فهرست (برای نمایش در پنل) */
+    public static function sources(): array
+    {
+        $out = [];
+        foreach (file(database_path('data/chapters.txt'), FILE_IGNORE_NEW_LINES) as $line) {
+            if (str_starts_with($line, '==')) {
+                [$g, $s, $src] = array_pad(array_map('trim', explode('|', trim($line, '= '))), 3, '');
+                $out[$g][$s] = $src;
+            }
+        }
+
+        return $out;
+    }
+
     /** @return array<string,array<string,array<int,array{title:string,lessons:array<int,string>}>>> پایه → درس → فصل‌ها */
     public static function data(): array
     {
@@ -36,7 +56,7 @@ class CurriculumChapterSeeder extends Seeder
                 continue;
             }
             if (str_starts_with($line, '==')) {
-                [$grade, $subject] = array_map('trim', explode('|', trim($line, '= ')));
+                [$grade, $subject] = array_map('trim', explode('|', trim($line, '= ')));   // بخشِ سوم: sources()
 
                 continue;
             }
@@ -49,7 +69,9 @@ class CurriculumChapterSeeder extends Seeder
 
     public function run(): void
     {
-        foreach (self::data() as $grade => $subjects) {
+        $data = self::data();
+        $this->correct($data);
+        foreach ($data as $grade => $subjects) {
             $level = Curriculum::levelOf($grade);
             foreach ($subjects as $subject => $chapters) {
                 $rows = CurriculumChapter::whereNull('school_id')->where('grade', $grade)->where('subject', $subject)->orderBy('number')->get();
@@ -64,6 +86,17 @@ class CurriculumChapterSeeder extends Seeder
                         'title' => $c['title'], 'lessons' => $c['lessons'] ?: null, 'level' => $level, 'curriculum_book_id' => $book]);
                 }
             }
+        }
+    }
+
+    private function correct(array $data): void
+    {
+        foreach (self::CORRECTIONS as [$grade, $subject, $number, $title, $lessons]) {
+            $new = $data[$grade][$subject][$number - 1] ?? null;
+            CurriculumChapter::whereNull('school_id')->where('grade', $grade)->where('subject', $subject)
+                ->where('number', $number)->where('title', $title)->get()
+                ->filter(fn ($r) => $new && array_values((array) $r->lessons) === $lessons)
+                ->each(fn ($r) => $r->update(['title' => $new['title'], 'lessons' => $new['lessons'] ?: null]));
         }
     }
 

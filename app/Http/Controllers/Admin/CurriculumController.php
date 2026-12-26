@@ -29,7 +29,27 @@ class CurriculumController extends Controller
                     'id' => $c->id, 'number' => $c->number, 'title' => $c->title,
                     'lessons' => implode('؛ ', (array) ($c->lessons ?? [])),
                 ])->values()),
+            // «تطبیق با فهرستِ کتاب» — فقط وقتی دکمه‌اش زده شود حساب می‌شود
+            'compare' => Inertia::optional(fn () => app(\App\Services\ChapterSync::class)->compare(
+                array_values(array_intersect((array) request('grades', []), Levels::allGrades()))
+            )),
         ]);
+    }
+
+    /** اعمالِ تغییرهای تیک‌خورده‌ی یک کتاب از «تطبیق با فهرستِ کتاب». */
+    public function sync(Request $request, \App\Services\ChapterSync $sync): RedirectResponse
+    {
+        $data = $request->validate([
+            'grade' => ['required', \Illuminate\Validation\Rule::in(Levels::allGrades())],
+            'subject' => ['required', 'string', 'max:80'],
+            'keys' => ['required', 'array', 'min:1', 'max:120'],
+            'keys.*' => ['string', 'max:24'],
+        ]);
+        $n = $sync->apply($data['grade'], $data['subject'], $data['keys']);
+
+        return back()->with('flash', $n
+            ? \App\Support\Jalali::fa((string) $n) . " تغییر در «{$data['subject']} {$data['grade']}» اعمال شد ✅"
+            : 'چیزی برای تغییر نمانده بود.');
     }
 
     public function store(Request $request): RedirectResponse

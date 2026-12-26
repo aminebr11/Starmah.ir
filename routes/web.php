@@ -110,6 +110,7 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('admin')->name('admin.')
     // دروس/کتاب‌های مقاطع
     Route::get('/curriculum', [\App\Http\Controllers\Admin\CurriculumController::class, 'index'])->name('curriculum');
     Route::post('/curriculum', [\App\Http\Controllers\Admin\CurriculumController::class, 'store'])->name('curriculum.store');
+    Route::post('/curriculum/sync', [\App\Http\Controllers\Admin\CurriculumController::class, 'sync'])->middleware('throttle:60,1,chsync')->name('curriculum.sync');
     Route::put('/curriculum/{curriculumBook}', [\App\Http\Controllers\Admin\CurriculumController::class, 'update'])->name('curriculum.update');
     Route::delete('/curriculum/{curriculumBook}', [\App\Http\Controllers\Admin\CurriculumController::class, 'destroy'])->name('curriculum.destroy');
     Route::post('/curriculum/{curriculumBook}/chapters', [\App\Http\Controllers\Curriculum\ChapterController::class, 'adminStore'])->name('chapters.store');
