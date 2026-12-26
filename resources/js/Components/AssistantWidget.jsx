@@ -411,7 +411,7 @@ function ActionView({ m, link, onConfirm, onCancel, onNav, onAnswer }) {
     return (
         <div className={`mh-act ${a.state ?? ''}`}>
             <div className="mh-act-h">{a.title}</div>
-            <ul>{a.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+            <ul>{a.lines.map((l, i) => <li key={i}>{mt(l)}</li>)}</ul>
             {!a.state && (
                 <div className="mh-act-b">
                     <button type="button" className="ok" onClick={(e) => onConfirm(m, e)}>{a.button}</button>
@@ -690,7 +690,9 @@ function Assistant({ menu = [] }) {
 
     const finishTyping = useCallback(() => {
         setTyping(null);
-        setTimeout(() => toEnd(), 40);
+        // کارت و دکمه‌ها تازه بعد از متن می‌آیند؛ اگر کاربر پایین بود، همان پایین بماند
+        const stick = atEndRef.current;
+        setTimeout(() => toEnd(stick), 60);
         setJoy(true);
         setTimeout(() => setJoy(false), 1800);
         // «برو به …»: بعد از نوشتنِ پاسخ، خودش صفحه را باز می‌کند
@@ -820,7 +822,7 @@ function Assistant({ menu = [] }) {
     if (!assistantOn) return null;
 
     const mood = busy ? 'think' : typing ? 'talk' : joy ? 'happy' : 'idle';
-    const status = busy ? 'در حال فکر کردن…' : typing ? 'در حال نوشتن…' : 'آنلاین · آماده‌ی کمک';
+    const status = busy ? 'در حال فکر کردن…' : typing ? 'در حال نوشتن…' : 'آماده‌ی کمک';
     const asked = new Set(msgs.filter((m) => m.role === 'user').map((m) => norm(m.content)));
     const chips = (CHIPS[role] ?? CHIPS.default).filter((c) => !asked.has(norm(c)));
     const cards = CARDS[role] ?? [];

@@ -385,7 +385,7 @@ function NewStudent({ classroom, themes = [], grades = [], count = 0, onClose })
                                     📷 عکس
                                     <input type="file" accept="image/*" onChange={pickPhoto} style={{ display: 'none' }} />
                                 </label>
-                                {form.errors.avatar && <div style={{ color: '#e8505b', fontSize: 11.5 }}>{form.errors.avatar}</div>}
+                                {form.errors.avatar && <div style={{ color: '#e8505b', fontSize: 12 }}>{form.errors.avatar}</div>}
                             </div>
 
                             <div style={{ flex: 1, minWidth: 260, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 12 }}>

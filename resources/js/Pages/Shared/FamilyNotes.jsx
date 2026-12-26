@@ -57,7 +57,7 @@ export default function FamilyNotes() {
                                     border: selectedId === s.id ? '2px solid var(--gold)' : '1px solid var(--line)',
                                     background: selectedId === s.id ? '#fff8e8' : '#fff', borderRadius: 12, padding: '9px 12px' }}>
                                 <span style={{ flex: 1 }}>{s.name}</span>
-                                {s.unread > 0 && <span style={{ background: '#e8505b', color: '#fff', borderRadius: 20, minWidth: 20, height: 20, fontSize: 11, fontWeight: 800, display: 'grid', placeItems: 'center', padding: '0 5px' }}>{fa(s.unread)}</span>}
+                                {s.unread > 0 && <span style={{ background: '#e8505b', color: '#fff', borderRadius: 20, minWidth: 20, height: 20, fontSize: 12, fontWeight: 800, display: 'grid', placeItems: 'center', padding: '0 5px' }}>{fa(s.unread)}</span>}
                             </button>
                         ))}
                         {shown.length === 0 && <p style={{ color: 'var(--muted)', fontSize: 13 }}>دانش‌آموزی یافت نشد.</p>}
@@ -100,7 +100,7 @@ export default function FamilyNotes() {
                                             <b style={{ color: 'var(--navy-800)' }}>{n.from_parent ? '👨‍👩‍👧 والدِ دانش‌آموز' : `🏫 ${n.sender}`}</b>
                                             {n.title && <span>· {n.title}</span>}
                                             {!n.from_parent && (
-                                                <span className="tag" style={{ fontSize: 10.5, background: n.seen ? '#e2f6ec' : '#eef2f8', color: n.seen ? '#177a4c' : 'var(--muted)' }}>
+                                                <span className="tag" style={{ fontSize: 12, background: n.seen ? '#e2f6ec' : '#eef2f8', color: n.seen ? '#177a4c' : 'var(--muted)' }}>
                                                     {n.seen ? '✓ خوانده شد' : 'هنوز خوانده نشده'}
                                                 </span>
                                             )}

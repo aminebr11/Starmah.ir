@@ -60,7 +60,7 @@ export default function SmartExamResult() {
                                             <span style={{ flex: 'none', marginTop: 2 }}><SadFace size={30} /></span>
                                             <div style={{ flex: 1, minWidth: 0 }}>
                                                 <div style={{ fontWeight: 800, fontSize: 14.5 }}>{mt(w.prompt)}</div>
-                                                {w.topic && <span style={{ display: 'inline-block', marginTop: 5, background: 'rgba(255,255,255,.25)', borderRadius: 20, padding: '2px 10px', fontSize: 11, fontWeight: 700 }}>سرفصل: {w.topic}</span>}
+                                                {w.topic && <span style={{ display: 'inline-block', marginTop: 5, background: 'rgba(255,255,255,.25)', borderRadius: 20, padding: '2px 10px', fontSize: 12, fontWeight: 700 }}>سرفصل: {w.topic}</span>}
                                                 {w.explanation && <div style={{ marginTop: 8, background: 'rgba(255,255,255,.18)', borderRadius: 12, padding: '9px 12px', fontSize: 13, lineHeight: 1.9 }}>💡 {mt(w.explanation)}</div>}
                                             </div>
                                         </div>
@@ -125,7 +125,7 @@ export default function SmartExamResult() {
         </ThemedDash>
     );
 }
-function M({ v, l }) { return <div style={{ background: 'rgba(0,0,0,.22)', borderRadius: 14, padding: '12px 18px' }}><b style={{ fontSize: 20 }}>{v}</b><div style={{ fontSize: 11.5, opacity: .85 }}>{l}</div></div>; }
+function M({ v, l }) { return <div style={{ background: 'rgba(0,0,0,.22)', borderRadius: 14, padding: '12px 18px' }}><b style={{ fontSize: 20 }}>{v}</b><div style={{ fontSize: 12, opacity: .85 }}>{l}</div></div>; }
 
 // پالت‌های رنگیِ مختلف برای سؤال‌های غلط
 const WT = [['#e8505b', '#b0333f'], ['#e8862e', '#a5570f'], ['#a24cf0', '#6f2fb0'], ['#0ea5b7', '#0a7d8a'], ['#3d7bf0', '#2555c0'], ['#d6336c', '#a01f4f']];

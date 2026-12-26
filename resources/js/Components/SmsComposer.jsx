@@ -151,13 +151,13 @@ export default function SmsComposer({ sendRoute, classrooms = [], students = [],
                                     }}>
                                         <input type="checkbox" checked={on} onChange={() => toggle(s.id)} style={{ width: 17, height: 17, flex: 'none' }} />
                                         <span style={{ fontWeight: 700, fontSize: 13.5, flex: 1, minWidth: 0 }}>{s.name}</span>
-                                        {s.classroom && <span className="tag tag-info" style={{ fontSize: 11 }}>{s.classroom}</span>}
+                                        {s.classroom && <span className="tag tag-info" style={{ fontSize: 12 }}>{s.classroom}</span>}
                                         {s.phone
-                                            ? <span className="tag tag-ok" style={{ fontSize: 11 }} title={s.phone}>🎓 شماره دارد</span>
-                                            : <span className="tag" style={{ fontSize: 11, background: '#f1f4f9', color: '#8896ad' }}>🎓 بدونِ شماره</span>}
+                                            ? <span className="tag tag-ok" style={{ fontSize: 12 }} title={s.phone}>🎓 شماره دارد</span>
+                                            : <span className="tag" style={{ fontSize: 12, background: '#f1f4f9', color: '#8896ad' }}>🎓 بدونِ شماره</span>}
                                         {(s.parents ?? []).length
-                                            ? <span className="tag tag-ok" style={{ fontSize: 11 }} title={(s.parents ?? []).join('، ')}>👪 {fa((s.parents ?? []).length)} شماره</span>
-                                            : <span className="tag" style={{ fontSize: 11, background: '#fdecee', color: '#b0333f' }}>👪 بدونِ ولی</span>}
+                                            ? <span className="tag tag-ok" style={{ fontSize: 12 }} title={(s.parents ?? []).join('، ')}>👪 {fa((s.parents ?? []).length)} شماره</span>
+                                            : <span className="tag" style={{ fontSize: 12, background: '#fdecee', color: '#b0333f' }}>👪 بدونِ ولی</span>}
                                         {!has && <span title="با این انتخاب، پیامکی برای او نمی‌رود">⚠️</span>}
                                     </label>
                                 );

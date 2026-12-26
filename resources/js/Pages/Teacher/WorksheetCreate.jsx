@@ -279,7 +279,7 @@ export default function WorksheetCreate() {
                             </label>
                             <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13, marginTop: 8, lineHeight: 1.8 }}>
                                 <input type="checkbox" checked={spec.save_to_bank} onChange={(e) => set('save_to_bank', e.target.checked)} style={{ marginTop: 4 }} />
-                                <span>🗂️ سؤال‌ها در <b>بانکِ سؤال</b> هم ذخیره شوند<div style={{ fontSize: 11.5, color: 'var(--muted)' }}>تا بعداً در آزمون، بازی و مأموریتِ روزانه هم به‌کار بیایند. سؤالِ تکراری دوباره ثبت نمی‌شود.</div></span>
+                                <span>🗂️ سؤال‌ها در <b>بانکِ سؤال</b> هم ذخیره شوند<div style={{ fontSize: 12, color: 'var(--muted)' }}>تا بعداً در آزمون، بازی و مأموریتِ روزانه هم به‌کار بیایند. سؤالِ تکراری دوباره ثبت نمی‌شود.</div></span>
                             </label>
 
                             <ImagePicker spec={spec} set={set} image={image} art={art} artBusy={artBusy} onPreview={previewArt} />
@@ -308,7 +308,7 @@ function ImagePicker({ spec, set, image, art, artBusy, onPreview }) {
     return (
         <div style={{ marginTop: 12, border: '1px solid var(--line)', borderRadius: 14, padding: 12, background: '#faf9ff' }}>
             <b style={{ fontSize: 13.5 }}>🖼️ تصویرِ کاربرگ</b>
-            <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 3, lineHeight: 1.9 }}>{image.note}</div>
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 3, lineHeight: 1.9 }}>{image.note}</div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))', gap: 8, marginTop: 10 }}>
                 {opts.map((o) => (
@@ -320,7 +320,7 @@ function ImagePicker({ spec, set, image, art, artBusy, onPreview }) {
                             background: spec.image_mode === o.v ? '#fff8e8' : '#fff' }}>
                         <div style={{ fontSize: 20 }}>{o.ic}</div>
                         <div style={{ fontWeight: 800, fontSize: 12.5, marginTop: 2 }}>{o.t}</div>
-                        <div style={{ fontSize: 11, color: 'var(--muted)' }}>{o.d}</div>
+                        <div style={{ fontSize: 12, color: 'var(--muted)' }}>{o.d}</div>
                     </button>
                 ))}
             </div>
@@ -331,7 +331,7 @@ function ImagePicker({ spec, set, image, art, artBusy, onPreview }) {
                         {artBusy ? 'در حال ساخت…' : '👁️ پیش‌نمایشِ تصویرِ تم'}
                     </button>
                     {spec.image_mode === 'ai' && (
-                        <span style={{ fontSize: 11, color: 'var(--muted)', marginInlineStart: 8 }}>
+                        <span style={{ fontSize: 12, color: 'var(--muted)', marginInlineStart: 8 }}>
                             پیش‌نمایش همیشه تصویرِ محلی است؛ تصویرِ هوش مصنوعی هنگامِ ذخیره ساخته می‌شود.
                         </span>
                     )}

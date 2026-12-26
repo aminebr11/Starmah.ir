@@ -141,8 +141,8 @@ export default function RemediationPanel({ data }) {
                                                 </td>
                                                 <td>
                                                     <span className="rm-pill" style={{ background: `${STATUS[r.status]?.[1]}22`, color: STATUS[r.status]?.[1] }}>{STATUS[r.status]?.[0] || r.status}</span>
-                                                    {r.status === 'open' && r.due && <div style={{ fontSize: 11, color: 'var(--muted)' }}>نوبت: {r.due}</div>}
-                                                    {r.cap > 0 && <div style={{ fontSize: 11, color: 'var(--muted)' }}>⚡ {fa(r.recovered)} از {fa(r.cap)}</div>}
+                                                    {r.status === 'open' && r.due && <div style={{ fontSize: 12, color: 'var(--muted)' }}>نوبت: {r.due}</div>}
+                                                    {r.cap > 0 && <div style={{ fontSize: 12, color: 'var(--muted)' }}>⚡ {fa(r.recovered)} از {fa(r.cap)}</div>}
                                                 </td>
                                                 <td style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{r.created}</td>
                                                 <td>{r.status === 'open' && <button type="button" className="btn btn-ghost btn-sm" title="بستنِ این مرور" onClick={() => { if (confirm('این مرور بسته شود؟ امتیازی که تا الان جبران شده سرِ جایش می‌ماند.')) router.delete(route('teacher.remediations.destroy', r.id), { preserveScroll: true }); }}>✕</button>}</td>

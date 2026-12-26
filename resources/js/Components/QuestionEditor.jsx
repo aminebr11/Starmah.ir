@@ -102,7 +102,7 @@ export default function QuestionEditor({ questions, onChange, maxHeight = 460 })
                             style={{ marginTop: 6, marginInlineStart: 22, width: 'calc(100% - 22px)' }} />
                     )}
                     {q.type === 'blank' && (
-                        <div style={{ fontSize: 11.5, color: 'var(--muted-2)', marginTop: 4, marginInlineStart: 22 }}>
+                        <div style={{ fontSize: 12, color: 'var(--muted-2)', marginTop: 4, marginInlineStart: 22 }}>
                             برای جای خالی در متنِ سؤال از «…» یا «____» استفاده کن.
                         </div>
                     )}

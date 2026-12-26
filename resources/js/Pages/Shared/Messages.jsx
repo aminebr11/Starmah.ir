@@ -61,9 +61,9 @@ function Mailbox() {
                             <span style={{ width: 34, height: 34, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', background: 'linear-gradient(135deg,#3d7bf0,#2555c0)', color: '#fff', fontWeight: 800 }}>{(c.name || '?').slice(0, 1)}</span>
                             <span style={{ flex: 1, minWidth: 0 }}>
                                 <span style={{ fontWeight: 800, fontSize: 13.5, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
-                                <span style={{ fontSize: 11, color: C.sub }}>{c.role}</span>
+                                <span style={{ fontSize: 12, color: C.sub }}>{c.role}</span>
                             </span>
-                            {c.unread > 0 && <span style={{ background: '#e8505b', color: '#fff', borderRadius: 20, minWidth: 20, height: 20, fontSize: 11, fontWeight: 800, display: 'grid', placeItems: 'center', padding: '0 5px' }}>{fa(c.unread)}</span>}
+                            {c.unread > 0 && <span style={{ background: '#e8505b', color: '#fff', borderRadius: 20, minWidth: 20, height: 20, fontSize: 12, fontWeight: 800, display: 'grid', placeItems: 'center', padding: '0 5px' }}>{fa(c.unread)}</span>}
                         </button>
                     ))}
                 </div>
@@ -100,7 +100,7 @@ function Mailbox() {
                                             </div>
                                         ) : m.body}
                                     </div>
-                                    <div style={{ fontSize: 10, color: C.sub, marginTop: 3, textAlign: m.mine ? 'left' : 'right', display: 'flex', gap: 8, justifyContent: m.mine ? 'flex-end' : 'flex-start' }}>
+                                    <div style={{ fontSize: 12, color: C.sub, marginTop: 3, textAlign: m.mine ? 'left' : 'right', display: 'flex', gap: 8, justifyContent: m.mine ? 'flex-end' : 'flex-start' }}>
                                         <span>{m.date}{m.edited ? ' · ویرایش‌شده' : ''}</span>
                                         {m.mine && editId !== m.id && (
                                             <>
@@ -125,4 +125,4 @@ function Mailbox() {
 }
 
 const btn = { background: 'linear-gradient(135deg,#3d7bf0,#2555c0)', color: '#fff', border: 0, borderRadius: 10, padding: '8px 14px', fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' };
-const linkBtn = (c) => ({ background: 'none', border: 0, color: c, cursor: 'pointer', fontFamily: 'inherit', fontSize: 10, fontWeight: 700, padding: 0 });
+const linkBtn = (c) => ({ background: 'none', border: 0, color: c, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, padding: 0 });

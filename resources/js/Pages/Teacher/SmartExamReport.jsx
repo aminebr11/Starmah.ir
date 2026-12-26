@@ -58,7 +58,7 @@ export default function SmartExamReport() {
                                 <div key={k} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%', gap: 4 }}>
                                     <b style={{ fontSize: 12, color: 'var(--sm-p1)' }}>{fa(v)}</b>
                                     <div style={{ width: '100%', maxWidth: 40, height: `${(v / maxB) * 100}%`, minHeight: 3, borderRadius: '6px 6px 0 0', background: 'linear-gradient(180deg,#6d28d9,#4c1d95)' }} />
-                                    <span style={{ fontSize: 10, color: '#7c7595' }}>{k}</span>
+                                    <span style={{ fontSize: 12, color: '#7c7595' }}>{k}</span>
                                 </div>
                             ))}
                         </div>
@@ -145,7 +145,7 @@ function ReleaseTable({ rows, exam }) {
                         {rs.sorted.map((r, i) => (
                             <tr key={i}>
                                 <td><input type="checkbox" checked={sel.includes(r.student_id)} onChange={() => toggle(r.student_id)} /></td>
-                                <td>{fa(i + 1)}</td><td style={{ fontWeight: 700 }}>{r.name}{r.shadow && <span title="ثبت نشد: در میانگین، رتبه و امتیاز حساب نمی‌شود" style={{ marginInlineStart: 6, fontSize: 11.5, fontWeight: 800, background: '#efe9ff', color: '#5b34c9', borderRadius: 99, padding: '1px 7px' }}>👻 ثبت نشد</span>}</td>
+                                <td>{fa(i + 1)}</td><td style={{ fontWeight: 700 }}>{r.name}{r.shadow && <span title="ثبت نشد: در میانگین، رتبه و امتیاز حساب نمی‌شود" style={{ marginInlineStart: 6, fontSize: 12, fontWeight: 800, background: '#efe9ff', color: '#5b34c9', borderRadius: 99, padding: '1px 7px' }}>👻 ثبت نشد</span>}</td>
                                 <td>{fa(r.score)}/{fa(r.max)}</td>
                                 <td>{r.status === 'completed' ? <span className={`tag ${r.percent >= 50 ? 'tag-ok' : 'tag-warn'}`}>{fa(r.percent)}٪</span> : '—'}</td>
                                 <td>{fa(r.attempts)}</td><td>{mins(r.duration || 0)}</td>
@@ -227,7 +227,7 @@ function SmartQStat({ p }) {
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
                 <span style={{ fontSize: 13, flex: 1 }}>{fa(p.i + 1)}. {mt(p.prompt)}</span>
                 {p.type === 'desc'
-                    ? <span className="smart-tag sample" style={{ fontSize: 11 }}>تشریحی</span>
+                    ? <span className="smart-tag sample" style={{ fontSize: 12 }}>تشریحی</span>
                     : <>
                         <div style={{ width: 110, height: 10, borderRadius: 6, background: '#eee', overflow: 'hidden', flex: 'none' }}>
                             <div style={{ width: `${p.pct ?? 0}%`, height: '100%', background: barColor }} />

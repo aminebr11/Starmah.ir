@@ -109,7 +109,7 @@ function Overview({ report, onMastery }) {
                             <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, height: '100%', justifyContent: 'flex-end' }}>
                                 <b style={{ fontSize: 12, color: 'var(--acc)' }}>{fa(t.value)}</b>
                                 <div style={{ width: '100%', maxWidth: 44, height: `${(t.value / maxTrend) * 100}%`, minHeight: 4, borderRadius: '8px 8px 3px 3px', background: 'linear-gradient(180deg,var(--p1),var(--p2))' }} />
-                                <span style={{ fontSize: 10.5, opacity: .75, textAlign: 'center' }}>{t.label}</span>
+                                <span style={{ fontSize: 12, opacity: .75, textAlign: 'center' }}>{t.label}</span>
                             </div>
                         ))}
                     </div>
@@ -151,17 +151,17 @@ function CrossSubject({ data }) {
                                 <span style={{ width: 42, height: 42, borderRadius: 12, display: 'grid', placeItems: 'center', fontWeight: 900, color: '#fff', background: hue(s.pct), flex: 'none' }}>{s.pct == null ? '—' : `${fa(s.pct)}٪`}</span>
                                 <div style={{ flex: 1, minWidth: 0 }}>
                                     <div style={{ fontWeight: 900, fontSize: 15 }}>{s.subject}</div>
-                                    <div style={{ fontSize: 11, opacity: .7 }}>{fa(s.activities)} فعالیت · {s.status === 'good' ? 'عملکردِ عالی 🌟' : s.status === 'mid' ? 'در حال پیشرفت 📈' : s.status === 'low' ? 'نیاز به تمرین 💪' : 'مشارکتی'}</div>
+                                    <div style={{ fontSize: 12, opacity: .7 }}>{fa(s.activities)} فعالیت · {s.status === 'good' ? 'عملکردِ عالی 🌟' : s.status === 'mid' ? 'در حال پیشرفت 📈' : s.status === 'low' ? 'نیاز به تمرین 💪' : 'مشارکتی'}</div>
                                 </div>
                                 {s.mastery != null && (
-                                    <span title="تسلط: برآوردِ وزن‌دار از همه‌ی شواهد (نمره‌ی معلم سنگین‌تر، کارهای تازه مهم‌تر)" style={{ flex: 'none', fontSize: 11.5, fontWeight: 800, borderRadius: 20, padding: '4px 10px', color: '#fff', background: s.level?.color || '#3d7bf0' }}>
+                                    <span title="تسلط: برآوردِ وزن‌دار از همه‌ی شواهد (نمره‌ی معلم سنگین‌تر، کارهای تازه مهم‌تر)" style={{ flex: 'none', fontSize: 12, fontWeight: 800, borderRadius: 20, padding: '4px 10px', color: '#fff', background: s.level?.color || '#3d7bf0' }}>
                                         🎯 تسلط {fa(s.mastery)}٪
                                     </span>
                                 )}
                             </div>
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                                 {Object.entries(s.sections || {}).map(([k, v]) => (
-                                    <span key={k} style={{ fontSize: 11.5, background: 'rgba(255,255,255,.08)', borderRadius: 20, padding: '3px 10px' }}>
+                                    <span key={k} style={{ fontSize: 12, background: 'rgba(255,255,255,.08)', borderRadius: 20, padding: '3px 10px' }}>
                                         {SEC_ICON[k]} {SEC_LABEL[k]}{v.pct != null ? `: ${fa(v.pct)}٪` : ''} <span style={{ opacity: .6 }}>({fa(v.count)})</span>
                                     </span>
                                 ))}
@@ -203,7 +203,7 @@ function Grades({ grades, onMastery }) {
                                 🎯 تسلط {fa(s.mastery)}٪ · {s.level?.label}
                             </button>
                         ) : s.mastery_n > 0 ? (
-                            <span style={{ marginInlineStart: 'auto', fontSize: 11.5, opacity: .75, fontWeight: 600 }}>🎯 تسلط: {fa(s.need)} نشانه‌ی دیگر لازم است</span>
+                            <span style={{ marginInlineStart: 'auto', fontSize: 12, opacity: .75, fontWeight: 600 }}>🎯 تسلط: {fa(s.need)} نشانه‌ی دیگر لازم است</span>
                         ) : null}
                     </div>
                     <div style={card}>
@@ -216,7 +216,7 @@ function Grades({ grades, onMastery }) {
                                         <div style={{ fontWeight: 700 }}>{g.title}</div>
                                         {g.topic && <div style={{ opacity: .65, fontSize: 12 }}>{g.topic}</div>}
                                         {g.feedback && <div style={{ opacity: .8, fontSize: 12, marginTop: 3 }}>💬 {g.feedback}</div>}
-                                        {g.jdate && <div style={{ opacity: .55, fontSize: 11, marginTop: 2 }}>📅 {g.jdate}</div>}
+                                        {g.jdate && <div style={{ opacity: .55, fontSize: 12, marginTop: 2 }}>📅 {g.jdate}</div>}
                                     </div>
                                     <div style={{ textAlign: 'center' }}>
                                         {isNum ? (
@@ -224,7 +224,7 @@ function Grades({ grades, onMastery }) {
                                         ) : (
                                             <span style={{ background: rc ? rc[0] : 'rgba(255,255,255,.1)', color: rc ? rc[1] : '#fff', borderRadius: 20, padding: '6px 14px', fontWeight: 800, fontSize: 13 }}>{GICON[g.value] || ''} {g.value || '—'}</span>
                                         )}
-                                        {g.xp !== 0 && <div style={{ fontSize: 11, marginTop: 4, color: g.xp > 0 ? '#7be05a' : '#ff8d8d', fontWeight: 700 }}>{g.xp > 0 ? '+' : ''}{fa(g.xp)} امتیاز</div>}
+                                        {g.xp !== 0 && <div style={{ fontSize: 12, marginTop: 4, color: g.xp > 0 ? '#7be05a' : '#ff8d8d', fontWeight: 700 }}>{g.xp > 0 ? '+' : ''}{fa(g.xp)} امتیاز</div>}
                                     </div>
                                 </div>
                             );
@@ -260,7 +260,7 @@ function Smart({ smart }) {
                                 {t.exams.map((e, j) => (
                                     <div key={j} style={{ flex: 'none', textAlign: 'center', width: 44 }} title={`${e.exam} · ${e.date}`}>
                                         <div style={{ height: 66, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}><div style={{ width: 20, height: `${Math.max(8, e.percent)}%`, borderRadius: 6, background: hue(e.percent) }} /></div>
-                                        <div style={{ fontSize: 10.5, fontWeight: 800, marginTop: 3, color: hue(e.percent) }}>{fa(e.percent)}٪</div>
+                                        <div style={{ fontSize: 12, fontWeight: 800, marginTop: 3, color: hue(e.percent) }}>{fa(e.percent)}٪</div>
                                     </div>
                                 ))}
                             </div>
@@ -273,7 +273,7 @@ function Smart({ smart }) {
                 <div key={i} style={{ ...card, marginTop: 14 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
                         <span style={{ width: 46, height: 46, borderRadius: 12, display: 'grid', placeItems: 'center', fontWeight: 900, color: '#fff', background: hue(s.pct) }}>{fa(s.pct)}٪</span>
-                        <div style={{ flex: 1 }}><div style={{ fontWeight: 900, fontSize: 16 }}>{s.name}</div><div style={{ fontSize: 11.5, opacity: .7 }}>{fa(s.total)} سؤال</div></div>
+                        <div style={{ flex: 1 }}><div style={{ fontWeight: 900, fontSize: 16 }}>{s.name}</div><div style={{ fontSize: 12, opacity: .7 }}>{fa(s.total)} سؤال</div></div>
                     </div>
                     <div style={{ display: 'grid', gap: 8 }}>
                         {s.topics.map((t, j) => (
@@ -291,7 +291,7 @@ function Smart({ smart }) {
 
 /* ---------- کمکی ---------- */
 function Kpi({ ic, l, v, c1, c2 }) {
-    return <div style={{ borderRadius: 16, padding: 14, color: '#fff', background: `linear-gradient(135deg,${c1},${c2})`, textAlign: 'center' }}><div style={{ fontSize: 20 }}>{ic}</div><div style={{ fontSize: 22, fontWeight: 900 }}>{v}</div><div style={{ fontSize: 11.5, opacity: .9 }}>{l}</div></div>;
+    return <div style={{ borderRadius: 16, padding: 14, color: '#fff', background: `linear-gradient(135deg,${c1},${c2})`, textAlign: 'center' }}><div style={{ fontSize: 20 }}>{ic}</div><div style={{ fontSize: 22, fontWeight: 900 }}>{v}</div><div style={{ fontSize: 12, opacity: .9 }}>{l}</div></div>;
 }
 function ST({ children }) { return <div style={{ fontWeight: 900, fontSize: 15, marginBottom: 12 }}>{children}</div>; }
 function Empty({ children }) { return <div style={{ opacity: .7, fontSize: 13, padding: '6px 0' }}>{children}</div>; }

@@ -39,20 +39,20 @@ export default function SmartExams() {
                     return (
                         <div key={e.id} data-hl={e.id} className="k3-card" style={{ opacity: playable ? 1 : .9 }}>
                             <div style={{ height: 70, borderRadius: 14, marginBottom: 10, display: 'grid', placeItems: 'center', fontSize: 34, background: `linear-gradient(135deg,${pal[0]},${pal[1]})`, position: 'relative' }}>
-                                🧪<span style={{ position: 'absolute', top: 8, insetInlineEnd: 8, background: s.c, color: '#fff', borderRadius: 20, padding: '2px 9px', fontSize: 11, fontWeight: 800 }}>{s.t}</span>
+                                🧪<span style={{ position: 'absolute', top: 8, insetInlineEnd: 8, background: s.c, color: '#fff', borderRadius: 20, padding: '2px 9px', fontSize: 12, fontWeight: 800 }}>{s.t}</span>
                             </div>
                             <div style={{ fontWeight: 900, fontSize: 15 }}>{e.title}</div>
-                            <div style={{ fontSize: 11.5, opacity: .78, marginTop: 3 }}>{KIND[e.kind]}{e.subject ? ` · ${e.subject}` : ''}{e.topic ? ` · ${e.topic}` : ''}</div>
-                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, fontSize: 11 }}>
+                            <div style={{ fontSize: 12, opacity: .78, marginTop: 3 }}>{KIND[e.kind]}{e.subject ? ` · ${e.subject}` : ''}{e.topic ? ` · ${e.topic}` : ''}</div>
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, fontSize: 12 }}>
                                 <span style={{ background: 'rgba(255,255,255,.12)', borderRadius: 20, padding: '3px 9px' }}>❓ {fa(e.count)}</span>
                                 {e.duration && <span style={{ background: 'rgba(255,255,255,.12)', borderRadius: 20, padding: '3px 9px' }}>⏱️ {fa(e.duration)}د</span>}
                                 <span style={{ background: 'rgba(255,255,255,.12)', borderRadius: 20, padding: '3px 9px' }}>🎟️ {fa(e.attemptsLeft)} تلاش</span>
                                 {e.published && <span style={{ background: 'rgba(255,255,255,.12)', borderRadius: 20, padding: '3px 9px' }}>🗓️ {e.published}</span>}
                                 {e.adaptive && <span style={{ background: 'rgba(255,255,255,.12)', borderRadius: 20, padding: '3px 9px' }}>🧬 تطبیقی</span>}
                             </div>
-                            {e.lastScore != null && <div style={{ fontSize: 11.5, marginTop: 6, color: '#c4b5fd' }}>آخرین نتیجه: {fa(e.lastScore)}/{fa(e.lastMax)}</div>}
-                            {e.opens && <div style={{ fontSize: 10.5, color: '#c4b5fd', marginTop: 4 }}>🗓️ باز می‌شود: {e.opens}</div>}
-                            {e.closes && <div style={{ fontSize: 10.5, opacity: .6, marginTop: 4 }}>مهلت: {e.closes}</div>}
+                            {e.lastScore != null && <div style={{ fontSize: 12, marginTop: 6, color: '#c4b5fd' }}>آخرین نتیجه: {fa(e.lastScore)}/{fa(e.lastMax)}</div>}
+                            {e.opens && <div style={{ fontSize: 12, color: '#c4b5fd', marginTop: 4 }}>🗓️ باز می‌شود: {e.opens}</div>}
+                            {e.closes && <div style={{ fontSize: 12, opacity: .6, marginTop: 4 }}>مهلت: {e.closes}</div>}
                             {playable
                                 ? <StartLink href={route('student.smart.take', e.id)} kind="exam" title={e.title} count={e.count} duration={e.duration}
                                     resume={e.status === 'in_progress'} className="k3-btn" style={{ display: 'block', marginTop: 10, fontSize: 13, textAlign: 'center', textDecoration: 'none' }}>{s.btn}</StartLink>

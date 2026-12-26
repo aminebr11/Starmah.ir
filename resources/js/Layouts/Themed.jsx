@@ -43,7 +43,7 @@ export default function Themed({ title, children, nav = null, active = '' }) {
                     {nav.map((n) => (
                         <Link key={n.key} href={n.href} style={{
                             flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3,
-                            paddingTop: 11, textDecoration: 'none', fontSize: 10, fontWeight: 700,
+                            paddingTop: 11, textDecoration: 'none', fontSize: 12, fontWeight: 700,
                             color: active === n.key ? 'var(--acc)' : 'rgba(255,255,255,.6)',
                         }}>
                             <span style={{ fontSize: 20, transform: active === n.key ? 'translateY(-2px) scale(1.12)' : 'none', transition: '.2s' }}>{n.icon}</span>

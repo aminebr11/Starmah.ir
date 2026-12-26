@@ -162,8 +162,8 @@ function MiniStat({ l, v, sub, tone }) {
     const c = tone === 'ok' ? '#7be0b0' : tone === 'warn' ? '#ffcf99' : '#fff';
     return (
         <div style={{ ...card, padding: '11px 14px' }}>
-            <div style={{ fontSize: 11.5, opacity: .75 }}>{l}</div>
-            <div style={{ fontWeight: 900, fontSize: 18, color: c }}>{v} {sub && <small style={{ fontSize: 11, opacity: .9 }}>{sub}</small>}</div>
+            <div style={{ fontSize: 12, opacity: .75 }}>{l}</div>
+            <div style={{ fontWeight: 900, fontSize: 18, color: c }}>{v} {sub && <small style={{ fontSize: 12, opacity: .9 }}>{sub}</small>}</div>
         </div>
     );
 }

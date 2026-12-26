@@ -125,7 +125,7 @@ export default function ClassContent() {
                                     <span style={{ fontSize: 24 }}>{THEME_EMOJI[w.theme] || '🎨'}</span>
                                     <div style={{ flex: 1, minWidth: 0 }}>
                                         <div style={{ fontWeight: 800 }}>{w.title}</div>
-                                        <div style={{ fontSize: 11.5, opacity: .75 }}>{[w.subject].filter(Boolean).join(' · ')} · {w.date}</div>
+                                        <div style={{ fontSize: 12, opacity: .75 }}>{[w.subject].filter(Boolean).join(' · ')} · {w.date}</div>
                                     </div>
                                 </div>
                                 <div style={{ marginTop: 8, fontSize: 12.5, fontWeight: 800, color: w.submitted ? '#7be0b0' : '#ffd27a' }}>

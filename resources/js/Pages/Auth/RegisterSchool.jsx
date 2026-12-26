@@ -69,7 +69,7 @@ export default function RegisterSchool() {
                                             <div style={{ fontSize: 13, color: 'var(--gold-2)', fontWeight: 800, marginTop: 3 }}>
                                                 {p.price === 0 ? 'رایگان' : `${toman(p.price)} ت`}
                                             </div>
-                                            {p.period_label && p.price > 0 && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{p.period_label}</div>}
+                                            {p.period_label && p.price > 0 && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{p.period_label}</div>}
                                         </button>
                                     ))}
                                 </div>

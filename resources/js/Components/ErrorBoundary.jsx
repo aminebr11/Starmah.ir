@@ -55,7 +55,7 @@ export default class ErrorBoundary extends Component {
                         ↻ تازه‌کردنِ صفحه
                     </button>
                     <a href="/" style={{ display: 'block', marginTop: 14, fontSize: 13, color: '#6d28d9' }}>رفتن به صفحه‌ی اول</a>
-                    <code dir="ltr" style={{ display: 'block', marginTop: 16, padding: 10, borderRadius: 12, background: '#f5f2fd', color: '#7a7398', fontSize: 11, wordBreak: 'break-word' }}>
+                    <code dir="ltr" style={{ display: 'block', marginTop: 16, padding: 10, borderRadius: 12, background: '#f5f2fd', color: '#7a7398', fontSize: 12, wordBreak: 'break-word' }}>
                         {String(error?.message ?? error).slice(0, 300)}
                     </code>
                 </div>

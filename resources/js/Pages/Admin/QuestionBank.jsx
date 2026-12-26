@@ -202,7 +202,7 @@ function AddTab({ isSuper, cur, aiOn, onDone }) {
             </div>
 
             <div style={{ border: '1px solid #ddd6fe', borderRadius: 12, padding: 12, marginTop: 12, background: '#f5f3ff', opacity: catReady ? 1 : .55, pointerEvents: catReady ? 'auto' : 'none' }}>
-                <b style={{ fontSize: 13.5 }}>② 🤖 ساخت سؤال با هوش مصنوعی {!aiOn && <span style={{ fontSize: 11, color: '#b0333f' }}>(کلید AI تنظیم نشده — «نمونه» را بزنید)</span>}</b>
+                <b style={{ fontSize: 13.5 }}>② 🤖 ساخت سؤال با هوش مصنوعی {!aiOn && <span style={{ fontSize: 12, color: '#b0333f' }}>(کلید AI تنظیم نشده — «نمونه» را بزنید)</span>}</b>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'end', marginTop: 8 }}>
                     <div className="field" style={{ margin: 0 }}><label>تعداد</label><input type="number" min={1} max={20} className="input" style={{ width: 80 }} value={ai.count} onChange={(e) => setAi({ ...ai, count: +e.target.value })} dir="ltr" /></div>
                     <div className="field" style={{ margin: 0 }}><label>نوع</label><select className="input" value={ai.type} onChange={(e) => setAi({ ...ai, type: e.target.value })}><option value="mc">چهارگزینه‌ای</option><option value="tf">درست/نادرست</option><option value="desc">تشریحی</option></select></div>
@@ -326,9 +326,9 @@ function BankRow({ q }) {
                 <>
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 4 }}>
                         {isSuper && <input type="checkbox" checked={selected} onChange={() => toggle(q.id)} title="انتخاب برای حذف گروهی" />}
-                        <span className="tag" style={{ background: q.source === 'ai' ? '#ede9fe' : '#e0f2fe', color: q.source === 'ai' ? '#6d28d9' : '#0369a1', fontSize: 11 }}>{q.source === 'ai' ? 'AI' : q.source === 'sample' ? 'نمونه' : 'دستی'}</span>
+                        <span className="tag" style={{ background: q.source === 'ai' ? '#ede9fe' : '#e0f2fe', color: q.source === 'ai' ? '#6d28d9' : '#0369a1', fontSize: 12 }}>{q.source === 'ai' ? 'AI' : q.source === 'sample' ? 'نمونه' : 'دستی'}</span>
                         <span style={{ fontSize: 12, color: 'var(--muted)' }}>{TYPE[q.type]} · {DIFF[q.difficulty]}{q.topic ? ` · موضوع: ${q.topic}` : ''}</span>
-                        {q.author && <span style={{ fontSize: 11.5, color: 'var(--muted-2)' }}>👤 طراح: {q.author}</span>}
+                        {q.author && <span style={{ fontSize: 12, color: 'var(--muted-2)' }}>👤 طراح: {q.author}</span>}
                         {q.can_edit && (
                             <span style={{ marginInlineStart: 'auto', display: 'flex', gap: 4 }}>
                                 <button onClick={() => setEdit(true)} className="btn btn-ghost btn-sm">✏️</button>

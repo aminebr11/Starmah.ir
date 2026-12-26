@@ -66,7 +66,7 @@ export default function GameReport() {
                                     <tr key={i}>
                                         <td className="no-print"><input type="checkbox" checked={sel.includes(r.student_id)} onChange={() => toggle(r.student_id)} /></td>
                                         <td>{fa(i + 1)}</td>
-                                        <td style={{ fontWeight: 700 }}>{r.name}{r.shadow && <span title="ثبت نشد: در میانگین، رتبه و امتیاز حساب نمی‌شود" style={{ marginInlineStart: 6, fontSize: 11.5, fontWeight: 800, background: '#efe9ff', color: '#5b34c9', borderRadius: 99, padding: '1px 7px' }}>👻 ثبت نشد</span>}</td>
+                                        <td style={{ fontWeight: 700 }}>{r.name}{r.shadow && <span title="ثبت نشد: در میانگین، رتبه و امتیاز حساب نمی‌شود" style={{ marginInlineStart: 6, fontSize: 12, fontWeight: 800, background: '#efe9ff', color: '#5b34c9', borderRadius: 99, padding: '1px 7px' }}>👻 ثبت نشد</span>}</td>
                                         <td style={{ color: 'var(--gold-2)', fontWeight: 800 }}>{fa(r.score)}/{fa(r.max)}</td>
                                         <td><span className={`tag ${r.percent >= 50 ? 'tag-ok' : 'tag-warn'}`}>{fa(r.percent)}٪</span></td>
                                         <td>{r.status === 'completed' ? '✅ تکمیل' : '⏳ ناتمام'}</td>
@@ -160,5 +160,5 @@ function HardQuestions({ game, list, errors }) {
 }
 
 function Kpi({ v, l, c }) {
-    return <div style={{ borderRadius: 14, padding: 14, color: '#fff', textAlign: 'center', background: `linear-gradient(135deg,${c},${c}bb)` }}><b style={{ fontSize: 22, display: 'block' }}>{v}</b><span style={{ fontSize: 11.5, opacity: .9 }}>{l}</span></div>;
+    return <div style={{ borderRadius: 14, padding: 14, color: '#fff', textAlign: 'center', background: `linear-gradient(135deg,${c},${c}bb)` }}><b style={{ fontSize: 22, display: 'block' }}>{v}</b><span style={{ fontSize: 12, opacity: .9 }}>{l}</span></div>;
 }

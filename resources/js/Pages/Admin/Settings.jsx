@@ -101,7 +101,7 @@ export default function Settings() {
                                         border: form.data.ws_image_provider === o.v ? '2px solid var(--gold)' : '1px solid var(--line)',
                                         background: form.data.ws_image_provider === o.v ? '#fff8e8' : '#fff' }}>
                                     <div style={{ fontWeight: 800, fontSize: 13 }}>{o.t}</div>
-                                    <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{o.d}</div>
+                                    <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{o.d}</div>
                                 </button>
                             ))}
                         </div>
@@ -131,7 +131,7 @@ export default function Settings() {
                         <button type="button" onClick={runTest} disabled={testing} className="btn btn-ghost">
                             {testing ? 'در حال آزمایش…' : '🧪 آزمایشِ تصویرساز'}
                         </button>
-                        <span style={{ fontSize: 11.5, color: 'var(--muted)', marginInlineStart: 10 }}>
+                        <span style={{ fontSize: 12, color: 'var(--muted)', marginInlineStart: 10 }}>
                             یک تصویرِ آزمایشی می‌سازد و بلافاصله پاک می‌کند. تنظیماتِ ذخیره‌شده را آزمایش می‌کند، پس اول ذخیره کنید.
                         </span>
                         {test && (

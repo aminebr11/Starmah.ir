@@ -91,13 +91,13 @@ class WorksheetSheetService
         $rows = '';
         foreach (array_values($questions) as $idx => $q) {
             $n = $fa($idx + 1);
-            $prompt = $e($q['prompt'] ?? '');
+            $prompt = $e(\App\Support\MathText::show((string) ($q['prompt'] ?? '')));
             $type = $q['type'] ?? 'mc';
             $body = '';
             if (in_array($type, ['mc', 'tf'], true) && ! empty($q['choices'])) {
                 $body .= '<div style="display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:8px">';
                 foreach ($q['choices'] as $ci => $c) {
-                    $lbl = $e($c['value'] ?? '');
+                    $lbl = $e(\App\Support\MathText::show((string) ($c['value'] ?? '')));
                     $letters = ['الف', 'ب', 'ج', 'د'];
                     $L = $letters[$ci] ?? ($ci + 1);
                     $body .= "<span style=\"display:inline-flex;align-items:center;gap:7px;font-size:14px;color:#1b2742\"><span style=\"display:inline-flex;width:22px;height:22px;border:2px solid {$t['p1']};border-radius:50%;flex:0 0 auto\"></span><b style=\"color:{$t['p2']}\">{$L})</b> {$lbl}</span>";

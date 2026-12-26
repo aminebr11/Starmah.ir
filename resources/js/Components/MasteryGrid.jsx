@@ -26,7 +26,7 @@ export default function MasteryGrid({ data }) {
     return (
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 340px', gap: 20, alignItems: 'start' }} className="themes-grid">
             <div className="panel">
-                <h3>🧭 نقشه‌ی تسلطِ کلاس <span style={{ background: '#2bb673', color: '#fff', fontSize: 11, borderRadius: 20, padding: '1px 9px' }}>جدید</span></h3>
+                <h3>🧭 نقشه‌ی تسلطِ کلاس <span style={{ background: '#2bb673', color: '#fff', fontSize: 12, borderRadius: 20, padding: '1px 9px' }}>جدید</span></h3>
                 <p style={{ color: 'var(--muted)', fontSize: 12.5, margin: '0 0 10px', lineHeight: 1.9 }}>
                     هر خانه سطحِ یک دانش‌آموز در یک مبحث است — برآوردشده از همه‌ی پاسخ‌هایش در مأموریت، مرور، آزمون، بازی و نمره‌ی شما.
                     سطح‌ها همان ارزشیابیِ توصیفی است و برای پر کردنِ کارنامه‌ی توصیفی کمک می‌کند.
@@ -60,7 +60,7 @@ export default function MasteryGrid({ data }) {
                                             return (
                                                 <th key={t} style={{ fontSize: 12, fontWeight: 800, color: warn ? '#c2410c' : 'var(--navy-700)', minWidth: 104, lineHeight: 1.5, verticalAlign: 'bottom' }}>
                                                     {warn && '⚠️ '}{t}
-                                                    {warn && <div style={{ fontSize: 11, background: '#fde7dc', borderRadius: 8, padding: '1px 4px', marginTop: 3 }}>{fa(sub.low[t])} نفر «نیاز به تلاش بیشتر»</div>}
+                                                    {warn && <div style={{ fontSize: 12, background: '#fde7dc', borderRadius: 8, padding: '1px 4px', marginTop: 3 }}>{fa(sub.low[t])} نفر «نیاز به تلاش بیشتر»</div>}
                                                 </th>
                                             );
                                         })}
@@ -100,7 +100,7 @@ export default function MasteryGrid({ data }) {
                         {h.low.length > 0 && (
                             <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 3, lineHeight: 2 }}>
                                 {fa(h.low.length)} مبحث در «نیاز به تلاش بیشتر»:{' '}
-                                {h.low.map((t) => <span key={t} style={{ display: 'inline-block', fontSize: 11.5, fontWeight: 800, borderRadius: 20, padding: '0 9px', margin: '0 0 2px 3px', background: TINT.beginning[0], color: TINT.beginning[1] }}>{t}</span>)}
+                                {h.low.map((t) => <span key={t} style={{ display: 'inline-block', fontSize: 12, fontWeight: 800, borderRadius: 20, padding: '0 9px', margin: '0 0 2px 3px', background: TINT.beginning[0], color: TINT.beginning[1] }}>{t}</span>)}
                             </div>
                         )}
                         {h.drops.map((d) => (

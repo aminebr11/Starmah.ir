@@ -48,7 +48,7 @@ export default function Activities() {
                             <span style={{ fontSize: 18 }}>{e.kind === 'plus' ? '➕' : '➖'}</span>
                             <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ fontWeight: 700, fontSize: 13.5 }}>{e.reason || 'فعالیت'}</div>
-                                <div style={{ fontSize: 11, opacity: .65 }}>{e.date}</div>
+                                <div style={{ fontSize: 12, opacity: .65 }}>{e.date}</div>
                             </div>
                             <b style={{ flex: 'none', fontSize: 15, color: e.kind === 'plus' ? '#7be0b0' : '#ffb3b3' }}>{e.amount >= 0 ? '+' : ''}{fa(e.amount)}</b>
                         </div>

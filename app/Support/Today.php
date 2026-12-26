@@ -78,7 +78,7 @@ class Today
     {
         return MissionAccess::pendingToday($user)->values()->map(fn ($m, $i) => [
             'kind' => 'mission', 'icon' => $m->badge_icon ?: '🎯', 'title' => $m->title,
-            'hint' => 'مأموریت · ' . Jalali::fa((string) (int) XpRules::apply($user, 'mission', (int) $m->xp_reward)) . ' امتیاز',
+            'hint' => 'مأموریت، ' . Jalali::fa((string) (int) XpRules::apply($user, 'mission', (int) $m->xp_reward)) . ' امتیاز',
             'href' => match ($m->type ?? 'quiz') { 'quiz' => "/missions/{$m->id}/play", 'lab' => "/lab/{$m->tool}?mission={$m->id}", default => '/missions' }, 'cta' => 'شروع',
             'order' => 10 + $i * 13,
         ])->all();

@@ -132,7 +132,7 @@ export default function Schools() {
                                         <select className="input" value={c.plan_id} onChange={(e) => set(r.id, { plan_id: e.target.value })}>
                                             {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                                         </select>
-                                        {selPlan && <div style={{ color: 'var(--muted-2)', fontSize: 11, marginTop: 4 }}>{planSummary(selPlan)}</div>}
+                                        {selPlan && <div style={{ color: 'var(--muted-2)', fontSize: 12, marginTop: 4 }}>{planSummary(selPlan)}</div>}
                                     </div>
                                     <div className="field" style={{ margin: 0 }}>
                                         <label>رمز مدیر مدرسه</label>

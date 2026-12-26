@@ -198,7 +198,7 @@ export default function SmartExamTake() {
                 <div style={{ height: 10, borderRadius: 6, background: 'rgba(255,255,255,.18)', overflow: 'hidden', marginTop: 10 }}>
                     <div style={{ width: `${(answeredCount / total) * 100}%`, height: '100%', background: 'linear-gradient(90deg,#a78bfa,#7c3aed)', transition: 'width .3s' }} />
                 </div>
-                <div style={{ fontSize: 11.5, opacity: .85, marginTop: 5 }}>پاسخ‌داده: {fa(answeredCount)} از {fa(total)} · {preview ? 'پیش‌نمایش — چیزی ذخیره نمی‌شود' : net === 'saved' ? 'ذخیره شد 💾' : net === 'offline' ? '📶 اینترنت ضعیف است؛ جواب‌هایت روی همین گوشی مانده' : 'در حالِ ذخیره…'}</div>
+                <div style={{ fontSize: 12, opacity: .85, marginTop: 5 }}>پاسخ‌داده: {fa(answeredCount)} از {fa(total)} · {preview ? 'پیش‌نمایش — چیزی ذخیره نمی‌شود' : net === 'saved' ? 'ذخیره شد 💾' : net === 'offline' ? '📶 اینترنت ضعیف است؛ جواب‌هایت روی همین گوشی مانده' : 'در حالِ ذخیره…'}</div>
             </div>
 
             {submitting && (
@@ -301,6 +301,6 @@ function PreviewResult({ pv, exam, preview, onRetry }) {
 const M = ({ v, l }) => (
     <div style={{ background: 'rgba(255,255,255,.1)', borderRadius: 14, padding: '12px 16px' }}>
         <b style={{ fontSize: 20, color: 'var(--gacc,#f5b53f)' }}>{v}</b>
-        <div style={{ fontSize: 11.5, opacity: .8 }}>{l}</div>
+        <div style={{ fontSize: 12, opacity: .8 }}>{l}</div>
     </div>
 );

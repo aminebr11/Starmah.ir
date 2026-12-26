@@ -57,7 +57,7 @@ export default function Missions() {
                         <div style={{ height: 12, borderRadius: 99, background: 'rgba(0,0,0,.25)', overflow: 'hidden' }}>
                             <div style={{ width: `${pct}%`, height: '100%', borderRadius: 99, background: 'linear-gradient(90deg,#ffe066,#2bb673)', transition: 'width .5s' }} />
                         </div>
-                        <div style={{ fontSize: 11.5, opacity: .9, marginTop: 5 }}>{fa(pct)}٪ از مأموریت‌های امروز</div>
+                        <div style={{ fontSize: 12, opacity: .9, marginTop: 5 }}>{fa(pct)}٪ از مأموریت‌های امروز</div>
                     </div>
                 )}
             </div>
@@ -163,15 +163,15 @@ function MyLevels({ list }) {
                 <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0', borderTop: k ? '1px solid rgba(255,255,255,.08)' : 0 }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 14, fontWeight: 700 }}>{t.topic}
-                            <span style={{ fontSize: 11, opacity: .6, fontWeight: 500 }}> · {t.subject}{t.due ? ' · وقتِ مرور' : ''}</span>
+                            <span style={{ fontSize: 12, opacity: .6, fontWeight: 500 }}> · {t.subject}{t.due ? ' · وقتِ مرور' : ''}</span>
                         </div>
                         <div style={{ display: 'flex', height: 5, borderRadius: 3, background: 'rgba(255,255,255,.14)', marginTop: 5, overflow: 'hidden' }}>
                             <div style={{ width: `${t.mastery ?? 0}%`, background: t.mastery < 50 ? '#f0a530' : t.level?.color || '#8896ad' }} />
                         </div>
                     </div>
                     {t.mastery != null
-                        ? <span style={{ fontSize: 11.5, fontWeight: 800, borderRadius: 20, padding: '3px 10px', whiteSpace: 'nowrap', color: '#fff', background: t.mastery < 50 ? '#c97a16' : t.level?.color }}>{t.mastery < 50 ? '🌱 تازه جوانه زده' : `${t.level?.emoji} ${t.level?.label}`}</span>
-                        : <span style={{ fontSize: 11, opacity: .7, whiteSpace: 'nowrap' }}>هنوز کافی نیست</span>}
+                        ? <span style={{ fontSize: 12, fontWeight: 800, borderRadius: 20, padding: '3px 10px', whiteSpace: 'nowrap', color: '#fff', background: t.mastery < 50 ? '#c97a16' : t.level?.color }}>{t.mastery < 50 ? '🌱 تازه جوانه زده' : `${t.level?.emoji} ${t.level?.label}`}</span>
+                        : <span style={{ fontSize: 12, opacity: .7, whiteSpace: 'nowrap' }}>هنوز کافی نیست</span>}
                 </div>
             ))}
         </div>
@@ -254,8 +254,8 @@ function WeekStrip({ history }) {
                                     background: h.count ? (h.today ? 'linear-gradient(180deg,#ffe066,#e8862e)' : 'linear-gradient(180deg,#7aa2f7,#3d7bf0)') : 'rgba(255,255,255,.14)',
                                 }} />
                         </div>
-                        <div style={{ fontSize: 11, opacity: h.today ? 1 : .65, fontWeight: h.today ? 900 : 600, marginTop: 4 }}>{h.label}</div>
-                        <div style={{ fontSize: 10, opacity: .55 }}>{h.count ? fa(h.count) : '—'}</div>
+                        <div style={{ fontSize: 12, opacity: h.today ? 1 : .65, fontWeight: h.today ? 900 : 600, marginTop: 4 }}>{h.label}</div>
+                        <div style={{ fontSize: 12, opacity: .55 }}>{h.count ? fa(h.count) : '—'}</div>
                     </div>
                 ))}
             </div>
@@ -294,7 +294,7 @@ function MissionCard({ m }) {
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 900, fontSize: 15.5 }}>{m.title}</div>
-                    <div style={{ fontSize: 11.5, opacity: .7 }}>{t.label} · {sub}</div>
+                    <div style={{ fontSize: 12, opacity: .7 }}>{t.label} · {sub}</div>
                 </div>
             </div>
 
@@ -331,6 +331,6 @@ function MissionCard({ m }) {
 const Pill = ({ v, l }) => (
     <div style={{ background: 'rgba(0,0,0,.22)', borderRadius: 14, padding: '8px 14px', textAlign: 'center' }}>
         <b style={{ fontSize: 20 }}>{v}</b>
-        <div style={{ fontSize: 10.5, opacity: .85 }}>{l}</div>
+        <div style={{ fontSize: 12, opacity: .85 }}>{l}</div>
     </div>
 );

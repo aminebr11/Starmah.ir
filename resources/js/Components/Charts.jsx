@@ -57,7 +57,7 @@ export function AreaTrend({ data = [], color = PAL[0], height = 150, valueLabel 
                     <b>{fa(data[hover].value)}</b> {valueLabel} · {data[hover].label}
                 </div>
             )}
-            <div dir="rtl" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
+            <div dir="rtl" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
                 <span>{data[0]?.label}</span>
                 <b style={{ color }}>{fa(last.value)} {valueLabel} (آخرین روز)</b>
                 <span>{last?.label}</span>
@@ -97,7 +97,7 @@ export function Donut({ items = [], size = 150, thickness = 20, centerLabel = '�
                         <i style={{ width: 11, height: 11, borderRadius: 4, background: PAL[i % PAL.length], flex: 'none' }} />
                         <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
                         <b style={{ fontVariantNumeric: 'tabular-nums' }}>{fa(it.value)}</b>
-                        <span style={{ color: 'var(--muted)', fontSize: 11, minWidth: 34, textAlign: 'end' }}>{fa(Math.round((it.value / total) * 100))}٪</span>
+                        <span style={{ color: 'var(--muted)', fontSize: 12, minWidth: 34, textAlign: 'end' }}>{fa(Math.round((it.value / total) * 100))}٪</span>
                     </div>
                 ))}
             </div>
@@ -135,7 +135,7 @@ export function Heatmap({ weeks = [], days = [], color = PAL[0], legend = 'فع�
         <div>
             <div style={{ display: 'flex', gap, alignItems: 'flex-start' }} dir="rtl">
                 <div style={{ display: 'grid', gap, marginTop: 0 }}>
-                    {days.map((d, i) => <span key={i} style={{ height: cell, fontSize: 9.5, color: 'var(--muted)', lineHeight: `${cell}px` }}>{d}</span>)}
+                    {days.map((d, i) => <span key={i} style={{ height: cell, fontSize: 12, color: 'var(--muted)', lineHeight: `${cell}px` }}>{d}</span>)}
                 </div>
                 {weeks.map((week, w) => (
                     <div key={w} style={{ display: 'grid', gap }}>
@@ -149,7 +149,7 @@ export function Heatmap({ weeks = [], days = [], color = PAL[0], legend = 'فع�
                     </div>
                 ))}
             </div>
-            <div style={{ fontSize: 10.5, color: 'var(--muted)', marginTop: 6 }}>هر ستون یک هفته — رنگِ پررنگ‌تر یعنی {legend}ِ بیشتر</div>
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>هر ستون یک هفته — رنگِ پررنگ‌تر یعنی {legend}ِ بیشتر</div>
         </div>
     );
 }
@@ -167,7 +167,7 @@ export function Gauge({ value = 0, size = 92, label = '', color }) {
                     strokeDasharray={`${(v / 100) * circ} ${circ}`} />
             </svg>
             <div style={{ marginTop: -size / 2 - 14, marginBottom: size / 2 - 26, fontWeight: 900, fontSize: size / 4.6, color: c }}>{fa(v)}٪</div>
-            {label && <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 20 }}>{label}</div>}
+            {label && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 20 }}>{label}</div>}
         </div>
     );
 }
@@ -179,7 +179,7 @@ export function Stat({ icon, label, value, sub, tone }) {
         <div style={{ background: '#fff', border: '1px solid var(--line,#e2e6ee)', borderRadius: 16, padding: '14px 16px', boxShadow: 'var(--shadow,0 6px 18px -12px rgba(20,30,60,.25))' }}>
             <div style={{ fontSize: 12, color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 6 }}>{icon} {label}</div>
             <div style={{ fontWeight: 900, fontSize: 22, color: c, marginTop: 4, fontVariantNumeric: 'tabular-nums' }}>{value}</div>
-            {sub && <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>{sub}</div>}
+            {sub && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{sub}</div>}
         </div>
     );
 }

@@ -67,7 +67,7 @@ export default function Curriculum() {
                                 style={{ border: openBook === b.id ? '2px solid var(--gold)' : '1px solid var(--line)', background: openBook === b.id ? '#fff8e8' : '#fff', borderRadius: 14, padding: 14, display: 'flex', alignItems: 'center', gap: 10, position: 'relative', cursor: 'pointer' }}>
                                 <span style={{ fontSize: 26 }}>{b.icon || '📘'}</span>
                                 <span style={{ fontWeight: 700 }}>{b.name}
-                                    <span style={{ display: 'block', fontSize: 11.5, fontWeight: 500, color: 'var(--muted)' }}>{fa((chapters[`${b.grade}|${b.name}`] || []).length)} فصل</span>
+                                    <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--muted)' }}>{fa((chapters[`${b.grade}|${b.name}`] || []).length)} فصل</span>
                                 </span>
                                 <button onClick={(e) => { e.stopPropagation(); remove(b.id); }} title="حذف" style={{ position: 'absolute', top: 6, insetInlineEnd: 6, background: 'none', border: 0, color: '#e8505b', cursor: 'pointer', fontSize: 15 }}>✕</button>
                             </div>

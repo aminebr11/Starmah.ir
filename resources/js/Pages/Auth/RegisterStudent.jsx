@@ -74,7 +74,7 @@ export default function RegisterStudent() {
                 {pickedTheme && (
                     <div style={{ position: 'relative', zIndex: 2, marginTop: 24, display: 'inline-flex', alignItems: 'center', gap: 10, background: 'rgba(255,255,255,.1)', border: '1px solid rgba(255,255,255,.2)', borderRadius: 16, padding: '10px 16px' }}>
                         <span style={{ fontSize: 26 }}>{pickedTheme.emoji}</span>
-                        <div><div style={{ fontSize: 11, opacity: .8 }}>دنیای انتخابیِ تو</div><b>{pickedTheme.name}</b></div>
+                        <div><div style={{ fontSize: 12, opacity: .8 }}>دنیای انتخابیِ تو</div><b>{pickedTheme.name}</b></div>
                     </div>
                 )}
                 <div className="chips"><span>🎮 بازی و آزمون</span><span>🏆 امتیازِ گروهی</span><span>📈 پیشرفت</span></div>

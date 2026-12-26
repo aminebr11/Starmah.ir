@@ -158,7 +158,7 @@ function SchoolRow({ s }) {
                     <input type="checkbox" checked={f.data.sms_enabled} onChange={(e) => f.setData('sms_enabled', e.target.checked)} />
                     🏫 {s.name}
                 </label>
-                <span className="tag" style={{ fontSize: 11 }}>{s.city || '—'}</span>
+                <span className="tag" style={{ fontSize: 12 }}>{s.city || '—'}</span>
                 <span style={{ marginInlineStart: 'auto', fontSize: 12, color: 'var(--muted)' }}>
                     مصرف: <b>{fa(s.used)}</b> قطعه{s.quota != null ? ` از ${fa(s.quota)}` : ' (بدونِ سقف)'}
                 </span>
@@ -213,8 +213,8 @@ export function LogTable({ log = [], showSchool = false }) {
                                 <td style={{ ...td, maxWidth: 260 }}>{m.body}</td>
                                 <td style={td}>
                                     {m.status === 'sent'
-                                        ? <span className="tag tag-ok" style={{ fontSize: 11 }}>✅ ارسال شد ({fa(m.segments)})</span>
-                                        : <span className="tag" style={{ fontSize: 11, background: '#fdecee', color: '#b0333f' }} title={m.error || ''}>❌ ناموفق</span>}
+                                        ? <span className="tag tag-ok" style={{ fontSize: 12 }}>✅ ارسال شد ({fa(m.segments)})</span>
+                                        : <span className="tag" style={{ fontSize: 12, background: '#fdecee', color: '#b0333f' }} title={m.error || ''}>❌ ناموفق</span>}
                                 </td>
                             </tr>
                         ))}

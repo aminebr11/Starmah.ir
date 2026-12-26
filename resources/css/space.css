@@ -16,7 +16,7 @@
 .ocp-steps b{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:11px;background:var(--gold);color:#5a3b00;font-weight:900;box-shadow:inset 0 -3px 0 rgba(0,0,0,.12)}
 .ocp-steps li:nth-child(2) b{background:#8fd9ff;color:#0b3a5a}.ocp-steps li:nth-child(3) b{background:#7ee2c7;color:#07463a}
 .ocp-steps span{display:grid;font-weight:900;font-size:14px;line-height:1.5}
-.ocp-steps small{font-weight:600;font-size:11.5px;color:var(--mut)}
+.ocp-steps small{font-weight:600;font-size:12px;color:var(--mut)}
 .ocp-cta{display:flex;flex-wrap:wrap;gap:10px}
 .ocp-trust{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:14px;font-size:12.5px;font-weight:700;color:#2f9e7a}
 /* پنجره‌ی نمادینِ کلاس */
@@ -26,7 +26,7 @@
 .ocp-bar{display:flex;align-items:center;gap:6px;padding:10px 14px;background:linear-gradient(135deg,#5b3fd1,#7c5cf0);color:#fff;font-size:13px}
 .ocp-bar i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.45)}
 .ocp-bar b{margin-inline-start:auto;font-weight:900}
-.ocp-live{background:#ef4565;border-radius:99px;padding:1px 9px;font-weight:800;font-size:11.5px;margin-inline-start:6px}
+.ocp-live{background:#ef4565;border-radius:99px;padding:1px 9px;font-weight:800;font-size:12px;margin-inline-start:6px}
 .ocp-body{display:grid;grid-template-columns:1.6fr 1fr;gap:10px;padding:12px}
 .ocp-board{position:relative;min-height:150px;border-radius:16px;background-color:#f8fbff;
   background-image:linear-gradient(#e6eefc 1px,transparent 1px),linear-gradient(90deg,#e6eefc 1px,transparent 1px);background-size:18px 18px;box-shadow:inset 0 0 0 1px #dfe8fb}
@@ -54,11 +54,11 @@
   .ocp-steps{gap:6px}.ocp-steps li{flex-direction:column;text-align:center;padding:9px 6px}
   .ocp-cta .btn{flex:1 1 200px;justify-content:center;text-align:center}
 }
-@media (max-width:420px){.ocp-chat p{font-size:11px}.ocp-board{min-height:128px}.ocp-eq{font-size:20px}.ocp-chip{font-size:11.5px;padding:6px 10px}}
+@media (max-width:420px){.ocp-chat p{font-size:12px}.ocp-board{min-height:128px}.ocp-eq{font-size:20px}.ocp-chip{font-size:12px;padding:6px 10px}}
 @media (prefers-reduced-motion:reduce){.ocp *{animation:none!important}}
 /* منوی بالا: نشانِ «جدید» کنارِ «کلاسِ آنلاین» */
 .nav-new{display:inline-flex;align-items:center;gap:4px}
-.nav-new em{font-style:normal;font-size:10.5px;font-weight:900;line-height:1;padding:3px 6px;border-radius:99px;background:linear-gradient(135deg,#ff7aa8,#ef4565);color:#fff;
+.nav-new em{font-style:normal;font-size:12px;font-weight:900;line-height:1;padding:3px 6px;border-radius:99px;background:linear-gradient(135deg,#ff7aa8,#ef4565);color:#fff;
   box-shadow:inset 0 -2px 0 rgba(0,0,0,.15);transform:translateY(-1px)}
 
 /* صفحه‌ی درخواست */

@@ -20,7 +20,7 @@
 .mahoo .mh-dots circle:nth-child(2){animation-delay:.2s}
 .mahoo .mh-dots circle:nth-child(3){animation-delay:.4s}
 .mahoo .mh-z text{font:900 15px/1 system-ui,sans-serif;fill:#9d8ce8;animation:mh-z 2.4s ease-out infinite}
-.mahoo .mh-z text:nth-child(2){animation-delay:1.2s;font-size:11px}
+.mahoo .mh-z text:nth-child(2){animation-delay:1.2s;font-size:12px}
 .mahoo :is(.mh-happy-eyes,.mh-sleep-eyes,.mh-talk,.mh-o,.mh-dots,.mh-z,.mh-surprised-eyes,.mh-dizzy-eyes,.mh-love-eyes,.mh-wink-eyes,.mh-laugh,.mh-hearts){display:none}
 .mahoo .mh-arm-lg{transform-box:view-box;transform-origin:25px 80px}
 .mahoo .mh-wl{fill:none;stroke:#2a1b5e;stroke-width:3.6;stroke-linecap:round}
@@ -128,7 +128,7 @@
 .mh-avatar .mahoo{margin-top:-4px}
 .mh-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .mh-id b{font-size:17px;font-weight:900;display:flex;align-items:center;gap:6px}
-.mh-badge{font-size:10.5px;font-weight:800;background:rgba(255,255,255,.17);border-radius:99px;padding:2px 8px}
+.mh-badge{font-size:12px;font-weight:800;background:rgba(255,255,255,.17);border-radius:99px;padding:2px 8px}
 .mh-status{font-size:12px;opacity:.9;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mh-status i{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.25);flex:none}
 .mh-status.live i{background:#fbbf24;box-shadow:0 0 0 3px rgba(251,191,36,.3);animation:mh-blinkdot .8s ease-in-out infinite alternate}
@@ -153,7 +153,7 @@
   padding:10px 12px;box-shadow:0 4px 0 #e9e1fc,0 12px 22px -16px rgba(76,47,176,.55);animation:mh-rise .45s cubic-bezier(.2,.9,.3,1.2) both;min-width:0}
 .mh-stat .ic{grid-row:1/3;font-size:24px}
 .mh-stat b{font-size:16.5px;font-weight:900;color:#2a1b5e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mh-stat small{font-size:11.5px;color:#7a7398}
+.mh-stat small{font-size:12px;color:#7a7398}
 .mh-stat.sk{height:58px;background:linear-gradient(90deg,#eee9fb 25%,#f8f5ff 50%,#eee9fb 75%);background-size:200% 100%;animation:mh-shimmer 1.2s linear infinite;box-shadow:none}
 @keyframes mh-shimmer{to{background-position:-200% 0}}
 .mh-cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
@@ -174,7 +174,7 @@
 .mh-row.me{flex-direction:column;align-items:flex-end}
 .mh-bubble{max-width:86%;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;border-radius:20px 20px 20px 6px;padding:10px 14px;
   font-size:14.5px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 10px 20px -14px rgba(109,40,217,.9)}
-.mh-row time,.mh-tools time{font-size:10.5px;color:#a39dbb;margin:3px 6px 0}
+.mh-row time,.mh-tools time{font-size:12px;color:#a39dbb;margin:3px 6px 0}
 .mh-row.bot{align-items:flex-start}
 .mh-mini{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;background:radial-gradient(circle at 40% 35%,#3e2c94,#1a1048);margin-top:2px}
 .mh-msg{flex:1;min-width:0}
@@ -189,7 +189,7 @@
 .mh-text ul li::before{content:"";position:absolute;inset-inline-start:4px;top:.78em;width:7px;height:7px;border-radius:50%;background:linear-gradient(135deg,#a78bfa,#7c3aed)}
 .mh-text ol li{counter-increment:mh;padding-inline-start:28px}
 .mh-text ol li::before{content:counter(mh,persian);position:absolute;inset-inline-start:0;top:.25em;width:21px;height:21px;border-radius:50%;
-  background:#efe9ff;color:#6d28d9;font-size:11.5px;font-weight:900;display:grid;place-items:center;line-height:1}
+  background:#efe9ff;color:#6d28d9;font-size:12px;font-weight:900;display:grid;place-items:center;line-height:1}
 .mh-text .as-h{font-size:15px;font-weight:900;color:#4c1d95;margin:6px 0 3px}
 .mh-text .as-gap{height:4px}
 .mh-text b{color:#3b1a8f}
@@ -200,10 +200,10 @@
 @keyframes mh-caret{to{opacity:0}}
 .mh-diag{margin-top:6px;padding:8px 10px;border:1px dashed #e6c98f;background:#fff8e6;color:#8a6410;border-radius:12px;font-size:12px;line-height:1.8}
 .mh-tools{display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap}
-.mh-tools button{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:#8a7fb0;font:inherit;font-size:11.5px;font-weight:700;
+.mh-tools button{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:#8a7fb0;font:inherit;font-size:12px;font-weight:700;
   padding:6px 8px;border-radius:9px;cursor:pointer;min-height:32px}
 .mh-tools button:hover{background:#efe9ff;color:#6d28d9}
-.mh-ai{font-size:10.5px;font-weight:800;color:#7c3aed;background:#f5f0ff;border-radius:99px;padding:2px 8px}
+.mh-ai{font-size:12px;font-weight:800;color:#7c3aed;background:#f5f0ff;border-radius:99px;padding:2px 8px}
 .mh-thinking{display:inline-flex;align-items:center;gap:10px;flex:none;width:auto;background:#fff;border:1px solid #eee8fb;border-radius:20px 6px 20px 20px;padding:12px 14px}
 .mh-dots3{display:inline-flex;gap:4px}
 .mh-dots3 i{width:7px;height:7px;border-radius:50%;background:#8b5cf6;animation:mh-jump 1s ease-in-out infinite}
@@ -236,7 +236,7 @@
 .mh-send:disabled{background:#ddd6f3;box-shadow:none;cursor:default}
 .mh-send.stop{background:#2a1b5e;box-shadow:0 4px 0 #120a33}
 .mh-send:focus-visible{outline:2px solid #7c3aed;outline-offset:2px}
-.mh-note{text-align:center;font-size:10.5px;color:#a39dbb;margin-top:6px}
+.mh-note{text-align:center;font-size:12px;color:#a39dbb;margin-top:6px}
 
 /* ── گوشی: ورقه‌ی تمام‌صفحه، بالای سربرگ و نوارِ پایین ───────────────── */
 @media (max-width:560px){
@@ -314,7 +314,7 @@
 .mh-enter-say::before{content:"";position:absolute;top:-10px;left:50%;margin-left:-10px;border:10px solid transparent;border-top:0;border-bottom-color:#fff}
 .mh-enter-say b{display:block;font-size:22px;font-weight:900}
 .mh-enter-say span{display:block;margin-top:4px;font-size:15px;line-height:1.9;color:#4b4470}
-.mh-enter-say small{display:block;margin-top:6px;font-size:11.5px;color:#9a93b8}
+.mh-enter-say small{display:block;margin-top:6px;font-size:12px;color:#9a93b8}
 @keyframes mh-say-c{from{opacity:0;transform:translate(-50%,16px) scale(.8)}}
 
 /* سربرگ: ستاره‌های چشمک‌زن */
@@ -330,7 +330,7 @@
 .mh-hero-me:active .mahoo{transform:scale(1.06,.92)}
 .mh-hero-say{position:absolute;top:-6px;inset-inline-start:calc(100% - 14px);white-space:nowrap;background:#fff;color:#2a1b5e;border-radius:14px;padding:5px 11px;
   font-weight:900;font-size:13px;box-shadow:0 4px 0 #e9e1fc,0 12px 22px -14px rgba(76,47,176,.6);animation:mh-say .35s cubic-bezier(.2,1.4,.4,1) both}
-.mh-hero-tip{display:block;margin-top:6px;color:#9a93b8;font-size:11.5px}
+.mh-hero-tip{display:block;margin-top:6px;color:#9a93b8;font-size:12px}
 .mh-abls{display:flex;flex-wrap:wrap;gap:7px}
 .mh-abl{border:1.5px solid #e2d8fc;background:linear-gradient(180deg,#fff,#f6f2ff);color:#3b2a86;border-radius:99px;padding:7px 12px;font:inherit;font-size:12.8px;font-weight:800;
   cursor:pointer;box-shadow:0 3px 0 #e9e1fc;animation:mh-rise .45s cubic-bezier(.2,.9,.3,1.2) both;transition:transform .15s}

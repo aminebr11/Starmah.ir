@@ -24,7 +24,7 @@
 .bt-switch small { color: var(--muted); }
 .bt-code { margin-top: 12px; }
 .bt-code summary { cursor: pointer; font-weight: 800; }
-.bt-code pre { background: #0f1424; color: #d7e0ff; border-radius: 12px; padding: 12px; font-size: 11.5px; line-height: 1.6; overflow: auto; max-height: 360px; text-align: left; }
+.bt-code pre { background: #0f1424; color: #d7e0ff; border-radius: 12px; padding: 12px; font-size: 12px; line-height: 1.6; overflow: auto; max-height: 360px; text-align: left; }
 .bt-save { display: flex; justify-content: flex-end; margin: -4px 0 16px; }
 .bt-logs { display: grid; gap: 6px; }
 .bt-log { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; font-size: 13px; }
@@ -48,7 +48,7 @@
 .bt-step.ok { background: #effaf4; border-color: #bfe9d0; }
 .bt-step.bad { background: #fff3f2; border-color: #f3c2c2; }
 .bt-step.bad.first { box-shadow: 0 0 0 3px rgba(232, 80, 91, .18); }
-.bt-step code { font-size: 11.5px; overflow-wrap: anywhere; color: #4a5578; }
+.bt-step code { font-size: 12px; overflow-wrap: anywhere; color: #4a5578; }
 .bt-step span { color: #7a2d2d; font-weight: 700; }
 .bt-brain { display: grid; gap: 6px; margin-bottom: 8px; }
 .bt-brain span { border-radius: 12px; padding: 7px 10px; font-size: 13px; font-weight: 700; background: #fff6e5; color: #7a4d00; }

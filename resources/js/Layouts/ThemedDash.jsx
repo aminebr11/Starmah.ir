@@ -20,8 +20,8 @@ function PreviewRibbon({ preview }) {
             fontWeight: 800, fontSize: 13, boxShadow: '0 4px 18px -8px rgba(0,0,0,.6)',
         }}>
             <span>👁️ پیش‌نمایشِ معلم — این دقیقاً همان چیزی است که دانش‌آموز می‌بیند</span>
-            <span style={{ background: 'rgba(0,0,0,.18)', borderRadius: 20, padding: '2px 10px', fontSize: 11.5 }}>وضعیت: {st}</span>
-            <span style={{ fontWeight: 600, fontSize: 11.5, opacity: .85 }}>هیچ امتیاز و نمره‌ای ثبت نمی‌شود</span>
+            <span style={{ background: 'rgba(0,0,0,.18)', borderRadius: 20, padding: '2px 10px', fontSize: 12 }}>وضعیت: {st}</span>
+            <span style={{ fontWeight: 600, fontSize: 12, opacity: .85 }}>هیچ امتیاز و نمره‌ای ثبت نمی‌شود</span>
             <a href={preview.back} style={{ marginInlineStart: 'auto', background: '#231603', color: '#ffe9b8', borderRadius: 10, padding: '6px 14px', textDecoration: 'none', fontSize: 12.5 }}>
                 ← بازگشت و ویرایش
             </a>

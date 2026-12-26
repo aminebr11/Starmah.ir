@@ -198,7 +198,7 @@ export default function ExamBuilder() {
                     {bankShown.length === 0 && <p style={{ color: 'var(--muted)', marginTop: 10 }}>بانک خالی است. با «💾 ذخیره در بانک» سؤال اضافه کن.</p>}
                     {bankShown.map((q) => (
                         <div key={q.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 0', borderBottom: '1px solid var(--line)', flexWrap: 'wrap' }}>
-                            <span className="tag tag-info" style={{ fontSize: 11 }}>{QTYPE[q.type]}</span>
+                            <span className="tag tag-info" style={{ fontSize: 12 }}>{QTYPE[q.type]}</span>
                             {q.lesson && <span style={{ color: 'var(--muted)', fontSize: 12 }}>{q.lesson}</span>}
                             <span style={{ flex: 1, minWidth: 140 }}>{q.prompt || '—'}</span>
                             <button onClick={() => insertFromBank(q)} className="btn btn-ghost btn-sm">➕ افزودن به آزمون</button>

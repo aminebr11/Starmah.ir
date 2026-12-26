@@ -291,7 +291,7 @@ const Plus = ({ children }) => (
 );
 
 const Band = ({ children, hi }) => (
-    <span style={{ display: 'inline-block', fontSize: 11.5, fontWeight: 800, borderRadius: 20, padding: '1px 9px',
+    <span style={{ display: 'inline-block', fontSize: 12, fontWeight: 800, borderRadius: 20, padding: '1px 9px',
         background: hi ? 'rgba(79,210,255,.2)' : 'rgba(255,210,63,.18)', color: hi ? '#8fe3ff' : '#ffe17a',
         border: `1px solid ${hi ? 'rgba(79,210,255,.55)' : 'rgba(255,210,63,.55)'}` }}>{children}</span>
 );

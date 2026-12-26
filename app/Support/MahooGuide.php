@@ -189,7 +189,8 @@ class MahooGuide
         $best = null;
         foreach (self::pages($user) as $p) {
             foreach ($p['words'] as $w) {
-                if (mb_strlen($w) >= 3 && preg_match('/(?<!\p{L})' . preg_quote($w, '/') . '/u', $m) && (! $best || mb_strlen($w) > $best[0])) {
+                // «در خانه چه کمکی کنم؟» درباره‌ی صفحه‌ی خانه نیست
+                if (mb_strlen($w) >= 3 && $w !== 'خانه' && preg_match('/(?<!\p{L})' . preg_quote($w, '/') . '/u', $m) && (! $best || mb_strlen($w) > $best[0])) {
                     $best = [mb_strlen($w), $p];
                 }
             }

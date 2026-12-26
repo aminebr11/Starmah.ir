@@ -29,14 +29,14 @@ export default function Schedule() {
                                         <div className="sched-day-head sc2" style={{ '--day': DAY_TINTS[i % 7] }}>{d}</div>
                                         {(c.entries[i] ?? []).map((e) => {
                                             if (e.kind === 'recess') {
-                                                return <div key={e.id} className="sched-recess">🍎 {e.title}{e.time && <span dir="ltr" style={{ opacity: .8, fontSize: 10, display: 'block' }}>{fa(e.time)}</span>}</div>;
+                                                return <div key={e.id} className="sched-recess">🍎 {e.title}{e.time && <span dir="ltr" style={{ opacity: .8, fontSize: 12, display: 'block' }}>{fa(e.time)}</span>}</div>;
                                             }
                                             const k = pal(e.title);
                                             return (
                                                 <div key={e.id} className="sched-card sc2" style={{ '--sc-a': k.a, '--sc-b': k.b, '--sc-grad': k.grad }}>
                                                     {e.period && <span className="sched-period">زنگ {fa(e.period)}</span>}
                                                     <div className="sc2-t"><span className="sc2-e">{k.emoji}</span>{e.title}</div>
-                                                    {e.time && <div style={{ fontSize: 11, opacity: .85 }}>⏰ <span dir="ltr" style={{ display: 'inline-block' }}>{fa(e.time)}</span></div>}
+                                                    {e.time && <div style={{ fontSize: 12, opacity: .85 }}>⏰ <span dir="ltr" style={{ display: 'inline-block' }}>{fa(e.time)}</span></div>}
                                                 </div>
                                             );
                                         })}
@@ -62,7 +62,7 @@ export default function Schedule() {
                                         <tbody>
                                             {c.special.map((e) => (
                                                 <tr key={e.id} style={{ borderTop: '1px solid var(--line)', background: e.is_today ? '#fffbe8' : 'transparent' }}>
-                                                    <td style={tdS}><b>{fa(e.jdate)}</b>{e.is_today && <span className="tag tag-warn" style={{ marginInlineStart: 6, fontSize: 10 }}>امروز</span>}</td>
+                                                    <td style={tdS}><b>{fa(e.jdate)}</b>{e.is_today && <span className="tag tag-warn" style={{ marginInlineStart: 6, fontSize: 12 }}>امروز</span>}</td>
                                                     <td style={tdS}>{e.day}</td>
                                                     <td style={tdS}><span dir="ltr" style={{ display: 'inline-block' }}>{fa(e.time || '—')}</span></td>
                                                     <td style={tdS}>{e.kind === 'recess' ? `☕ ${e.title}` : e.title}{e.period ? ` · زنگ ${fa(e.period)}` : ''}</td>

@@ -102,7 +102,7 @@ export default function Edit() {
                             </Field>
                             <div className="field profile-col-full"><label>شماره موبایل</label>
                                 <input className="input" value={profile.phone || ''} disabled style={{ opacity: .6 }} />
-                                <div style={{ color: 'var(--muted-2)', fontSize: 11, marginTop: 4 }}>تغییر موبایل از طریق مدرسه انجام می‌شود.</div>
+                                <div style={{ color: 'var(--muted-2)', fontSize: 12, marginTop: 4 }}>تغییر موبایل از طریق مدرسه انجام می‌شود.</div>
                             </div>
                             <div className="field profile-col-full">
                                 <label>{isStudent ? 'درباره‌ی من / علاقه‌مندی‌ها' : 'بیوگرافی / درباره‌ی من'}</label>

@@ -120,7 +120,7 @@ export default function Manage() {
                                     return (
                                         <div key={e.id} className="sched-recess">
                                             🍎 {e.title}
-                                            {e.time && <span dir="ltr" style={{ opacity: .8, fontSize: 10, display: 'block' }}>{fa(e.time)}</span>}
+                                            {e.time && <span dir="ltr" style={{ opacity: .8, fontSize: 12, display: 'block' }}>{fa(e.time)}</span>}
                                             {e.jdate && <span className="sched-datebadge">📌 {e.jdate}</span>}
                                             <button onClick={() => del(e.id)} className="sched-del" title="حذف">✕</button>
                                         </div>
@@ -130,7 +130,7 @@ export default function Manage() {
                                 return (
                                     <div key={e.id} className="sched-card sc2" style={{ '--sc-a': k.a, '--sc-b': k.b, '--sc-grad': k.grad }}>
                                         <div className="sc2-t"><span className="sc2-e">{k.emoji}</span>{e.title}</div>
-                                        {e.time && <div style={{ fontSize: 11, opacity: .85 }}>⏰ <span dir="ltr" style={{ display: 'inline-block' }}>{fa(e.time)}</span></div>}
+                                        {e.time && <div style={{ fontSize: 12, opacity: .85 }}>⏰ <span dir="ltr" style={{ display: 'inline-block' }}>{fa(e.time)}</span></div>}
                                         {e.jdate && <span className="sched-datebadge">📌 {e.jdate}</span>}
                                         <button onClick={() => del(e.id)} className="sched-del" title="حذف">✕</button>
                                     </div>
@@ -165,8 +165,8 @@ export default function Manage() {
                                     <tr key={e.id} style={{ borderTop: '1px solid var(--line)', opacity: e.past ? .5 : 1, background: e.is_today ? '#fffbe8' : 'transparent' }}>
                                         <td style={tdS}>
                                             <b>{fa(e.jdate)}</b>
-                                            {e.is_today && <span className="tag tag-warn" style={{ marginInlineStart: 6, fontSize: 10 }}>امروز</span>}
-                                            {e.past && <span className="tag" style={{ marginInlineStart: 6, fontSize: 10 }}>گذشته</span>}
+                                            {e.is_today && <span className="tag tag-warn" style={{ marginInlineStart: 6, fontSize: 12 }}>امروز</span>}
+                                            {e.past && <span className="tag" style={{ marginInlineStart: 6, fontSize: 12 }}>گذشته</span>}
                                         </td>
                                         <td style={tdS}>{e.day}</td>
                                         <td style={tdS}><span dir="ltr" style={{ display: 'inline-block' }}>{fa(e.time || '—')}</span></td>

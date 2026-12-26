@@ -126,7 +126,7 @@ export default function Announcements() {
                                                 border: sel ? '1px solid var(--gold)' : '1px solid transparent', background: sel ? '#fff8e8' : 'transparent' }}>
                                             <span>{sel ? '✅' : (p.role === 'teacher' ? '👩‍🏫' : '🎓')}</span>
                                             <span style={{ fontWeight: 700, flex: 1 }}>{p.name}</span>
-                                            <span className="tag tag-info" style={{ fontSize: 11 }}>{p.role === 'teacher' ? 'معلم' : 'دانش‌آموز'}</span>
+                                            <span className="tag tag-info" style={{ fontSize: 12 }}>{p.role === 'teacher' ? 'معلم' : 'دانش‌آموز'}</span>
                                         </button>
                                     );
                                 })}

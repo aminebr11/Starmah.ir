@@ -43,7 +43,7 @@ export default function Discipline() {
                         <div key={t} style={{ textAlign: 'center', background: 'rgba(255,255,255,.06)', borderRadius: 12, padding: '10px 4px' }}>
                             <div style={{ fontSize: 20 }}>{ic}</div>
                             <div style={{ fontSize: 20, fontWeight: 800, color: c }}>{fa(v ?? 0)}</div>
-                            <div style={{ opacity: .7, fontSize: 11 }}>{t}</div>
+                            <div style={{ opacity: .7, fontSize: 12 }}>{t}</div>
                         </div>
                     ))}
                 </div>

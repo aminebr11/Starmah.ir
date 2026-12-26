@@ -18,7 +18,7 @@ export function ShadowBadge({ s }) {
     if (!s.shadow) return null;
     return (
         <span title={`👻 ${KIND_FA[s.shadow.kinds]} ثبت نمی‌شود${s.shadow.until ? ' تا ' + s.shadow.until : ''}`}
-            style={{ fontSize: 11.5, fontWeight: 800, background: '#efe9ff', color: '#5b34c9', borderRadius: 99, padding: '2px 8px', whiteSpace: 'nowrap' }}>
+            style={{ fontSize: 12, fontWeight: 800, background: '#efe9ff', color: '#5b34c9', borderRadius: 99, padding: '2px 8px', whiteSpace: 'nowrap' }}>
             👻 ثبت نمی‌شود
         </span>
     );

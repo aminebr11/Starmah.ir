@@ -115,7 +115,7 @@ export default function Games() {
                                         <label>🎯 موضوعِ بازی (روی همین موضوع سؤال ساخته می‌شود)</label>
                                         <input className="input" value={ai.topic} onChange={(e) => setAi({ ...ai, topic: e.target.value })}
                                             placeholder={`مثلاً: ${form.data.subject ? form.data.subject + ' — ' : ''}جمع و تفریق، حیواناتِ جنگل…`} />
-                                        <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 3 }}>اگر خالی بماند، از عنوانِ بازی یا نامِ درس استفاده می‌شود.</div>
+                                        <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 3 }}>اگر خالی بماند، از عنوانِ بازی یا نامِ درس استفاده می‌شود.</div>
                                     </div>
                                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'end' }}>
                                         <div className="field" style={{ margin: 0 }}><label>تعداد</label><input type="number" min={1} max={15} className="input" style={{ width: 80 }} value={ai.count} onChange={(e) => setAi({ ...ai, count: +e.target.value })} dir="ltr" /></div>
@@ -184,12 +184,12 @@ export default function Games() {
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                                 <span style={{ fontSize: 22 }}>🎮</span>
                                 <b style={{ flex: 1 }}>{g.title}</b>
-                                <span className={`tag ${g.live ? 'tag-ok' : 'tag-info'}`} style={{ fontSize: 11 }}>{g.live ? 'منتشر' : 'متوقف'}</span>
+                                <span className={`tag ${g.live ? 'tag-ok' : 'tag-info'}`} style={{ fontSize: 12 }}>{g.live ? 'منتشر' : 'متوقف'}</span>
                             </div>
                             <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 6 }}>
                                 {g.subject ? `${g.subject} · ` : ''}{fa(g.count)} سؤال · {fa(g.points)} امتیاز · {fa(g.plays)} بازی‌شده
                             </div>
-                            {(g.jscheduled || g.published) && <div style={{ fontSize: 11.5, color: g.jscheduled ? '#a5570f' : 'var(--muted)', marginTop: 4 }}>{g.jscheduled ? '⏰' : '🗓️'} انتشار: {g.jscheduled || g.published}</div>}
+                            {(g.jscheduled || g.published) && <div style={{ fontSize: 12, color: g.jscheduled ? '#a5570f' : 'var(--muted)', marginTop: 4 }}>{g.jscheduled ? '⏰' : '🗓️'} انتشار: {g.jscheduled || g.published}</div>}
                             <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
                                 <button onClick={() => startEdit(g)} className="btn btn-ghost btn-sm">✏️ ویرایش</button>
                                 <button onClick={() => router.post(route('teacher.games.toggle', g.id), {}, { preserveScroll: true })} className="btn btn-ghost btn-sm">{g.status === 'active' ? '⏸️ توقف' : '▶️ انتشار'}</button>

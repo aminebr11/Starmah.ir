@@ -129,7 +129,7 @@ export default function Visits() {
                         <tbody>
                             {us.sorted.map((u) => (
                                 <tr key={u.id}>
-                                    <td><b>{u.name}</b><div dir="ltr" style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'right' }}>{u.phone}</div></td>
+                                    <td><b>{u.name}</b><div dir="ltr" style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'right' }}>{u.phone}</div></td>
                                     <td>{u.role}</td><td>{u.school || '—'}</td>
                                     <td><span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Dot on={u.online} />{u.online ? 'آنلاین' : 'آفلاین'}</span></td>
                                     <td>{u.last_seen_label}</td>

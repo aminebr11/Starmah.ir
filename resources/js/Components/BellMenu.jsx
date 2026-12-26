@@ -69,7 +69,7 @@ export default function BellMenu({ tone = 'light' }) {
                 style={{ ...btnStyle, position: 'relative', width: 40, height: 40, borderRadius: 12, cursor: 'pointer', fontSize: 18 }}>
                 🔔
                 {unread > 0 && (
-                    <span style={{ position: 'absolute', top: -4, insetInlineEnd: -4, background: '#e8505b', color: '#fff', borderRadius: 20, minWidth: 18, height: 18, fontSize: 11, fontWeight: 800, display: 'grid', placeItems: 'center', padding: '0 4px', boxShadow: '0 0 0 2px rgba(255,255,255,.35)' }}>
+                    <span style={{ position: 'absolute', top: -4, insetInlineEnd: -4, background: '#e8505b', color: '#fff', borderRadius: 20, minWidth: 18, height: 18, fontSize: 12, fontWeight: 800, display: 'grid', placeItems: 'center', padding: '0 4px', boxShadow: '0 0 0 2px rgba(255,255,255,.35)' }}>
                         {fa(unread)}
                     </span>
                 )}
@@ -79,9 +79,9 @@ export default function BellMenu({ tone = 'light' }) {
                 <div style={{ position: 'absolute', top: 48, insetInlineEnd: 0, width: 320, maxWidth: '88vw', background: '#fff', color: 'var(--ink)', borderRadius: 16, boxShadow: '0 20px 50px -20px rgba(0,0,0,.5)', zIndex: 120, overflow: 'hidden' }}>
                     <div style={{ padding: '11px 14px', fontWeight: 800, borderBottom: '1px solid #eef2f8', display: 'flex', alignItems: 'center', gap: 8 }}>
                         🔔 اعلان‌ها
-                        {unread > 0 && <span style={{ background: '#e8505b', color: '#fff', borderRadius: 20, padding: '1px 8px', fontSize: 11 }}>{fa(unread)} جدید</span>}
+                        {unread > 0 && <span style={{ background: '#e8505b', color: '#fff', borderRadius: 20, padding: '1px 8px', fontSize: 12 }}>{fa(unread)} جدید</span>}
                         {unread > 0 && (
-                            <button onClick={readAll} style={{ marginInlineStart: 'auto', border: 0, background: 'none', color: '#2555c0', fontWeight: 700, fontSize: 11.5, cursor: 'pointer', fontFamily: 'inherit' }}>
+                            <button onClick={readAll} style={{ marginInlineStart: 'auto', border: 0, background: 'none', color: '#2555c0', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>
                                 ✓ خواندنِ همه
                             </button>
                         )}
@@ -102,7 +102,7 @@ export default function BellMenu({ tone = 'light' }) {
                                         {!n.read && <span style={{ width: 8, height: 8, borderRadius: 8, background: '#e8505b', flex: 'none', marginTop: 4 }} />}
                                     </div>
                                     {n.body && <div style={{ fontSize: 12, color: '#6b7794', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.body}</div>}
-                                    <div style={{ fontSize: 10.5, color: '#9aa6bd', marginTop: 2 }}>{n.date}</div>
+                                    <div style={{ fontSize: 12, color: '#9aa6bd', marginTop: 2 }}>{n.date}</div>
                                 </div>
                             </a>
                         ))}

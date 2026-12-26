@@ -128,7 +128,7 @@ export default function Missions() {
                                 style={{ textAlign: 'right', cursor: 'pointer', fontFamily: 'inherit', borderRadius: 12, padding: 10, border: form.data.type === ty.v ? '2px solid var(--gold)' : '1px solid var(--line)', background: form.data.type === ty.v ? '#fff8e8' : '#fff' }}>
                                 <div style={{ fontSize: 22 }}>{ty.ic}</div>
                                 <div style={{ fontWeight: 800, fontSize: 13, marginTop: 2 }}>{ty.t}</div>
-                                <div style={{ fontSize: 11, color: 'var(--muted)' }}>{ty.d}</div>
+                                <div style={{ fontSize: 12, color: 'var(--muted)' }}>{ty.d}</div>
                             </button>
                         ))}
                     </div>
@@ -369,13 +369,13 @@ function QRow({ it, pinned, onToggle }) {
             <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 700, fontSize: 13.5, lineHeight: 1.9 }}>{mt(it.prompt)}</div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 5 }}>
-                    {it.subject && <span className="tag tag-info" style={{ fontSize: 10.5 }}>{it.subject}</span>}
-                    {it.lesson_no && <span className="tag" style={{ fontSize: 10.5, background: '#f0f3f8' }}>درس {fa(it.lesson_no)}</span>}
-                    {it.difficulty && <span className="tag" style={{ fontSize: 10.5, background: '#f0f3f8' }}>{DIFF[it.difficulty]}</span>}
-                    <span className="tag" style={{ fontSize: 10.5, background: '#f0f3f8' }}>{fa(it.choices?.length || 0)} گزینه</span>
+                    {it.subject && <span className="tag tag-info" style={{ fontSize: 12 }}>{it.subject}</span>}
+                    {it.lesson_no && <span className="tag" style={{ fontSize: 12, background: '#f0f3f8' }}>درس {fa(it.lesson_no)}</span>}
+                    {it.difficulty && <span className="tag" style={{ fontSize: 12, background: '#f0f3f8' }}>{DIFF[it.difficulty]}</span>}
+                    <span className="tag" style={{ fontSize: 12, background: '#f0f3f8' }}>{fa(it.choices?.length || 0)} گزینه</span>
                 </div>
                 {it.choices?.length > 0 && (
-                    <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 4 }}>
+                    <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
                         ✅ {it.choices.find((c) => c.correct)?.value || '—'}
                     </div>
                 )}
@@ -431,7 +431,7 @@ function QuestionMaker({ form, onSaved }) {
     return (
         <div style={{ border: '1px dashed var(--line)', borderRadius: 12, padding: 12, marginTop: 10, background: '#fff' }}>
             <div style={{ fontWeight: 800, fontSize: 13 }}>➕ سؤالِ تازه</div>
-            <div style={{ fontSize: 11.5, color: 'var(--muted)', margin: '3px 0 8px', lineHeight: 1.9 }}>
+            <div style={{ fontSize: 12, color: 'var(--muted)', margin: '3px 0 8px', lineHeight: 1.9 }}>
                 این سؤال در <b>بانکِ سؤالِ تو</b> ذخیره می‌شود (نه فقط داخلِ این مأموریت) و خودکار به مأموریت سنجاق می‌شود.
             </div>
 
@@ -462,7 +462,7 @@ function QuestionMaker({ form, onSaved }) {
                         {ai.map((s, i) => (
                             <div key={i} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 9 }}>
                                 <div style={{ fontWeight: 700, fontSize: 13, lineHeight: 1.9 }}>{mt(s.prompt)}</div>
-                                <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 3 }}>✅ {(s.choices || []).find((c) => c.correct)?.value || '—'}</div>
+                                <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 3 }}>✅ {(s.choices || []).find((c) => c.correct)?.value || '—'}</div>
                                 <div style={{ display: 'flex', gap: 6, marginTop: 7 }}>
                                     <button type="button" disabled={busy} className="btn btn-sm" onClick={() => save({ prompt: s.prompt, choices: s.choices || [], explanation: s.explanation || '' })}>💾 ذخیره و سنجاق</button>
                                     <button type="button" className="btn btn-ghost btn-sm" onClick={() => setQ({ prompt: s.prompt, choices: (s.choices || []).map((c) => ({ value: c.value || '', correct: !!c.correct })), explanation: s.explanation || '' })}>✏️ ویرایش</button>
@@ -542,7 +542,7 @@ function ResourcePicker({ form, type, list }) {
                 <div style={{ background: '#fff4e5', border: '1px solid #ffd9a8', borderRadius: 12, padding: '11px 13px', fontSize: 13, lineHeight: 1.9 }}>
                     ⚠️ هنوز هیچ {type?.t}ِ آماده‌ای نداری.
                     {type?.make && <> اول یکی بساز: <Link href={type.make} className="btn btn-sm" style={{ marginInlineStart: 8 }}>← {type.makeT}</Link></>}
-                    <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 6 }}>
+                    <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
                         می‌توانی مأموریت را همین حالا هم بسازی و گزینه‌ی «هر موردی» را بگذاری؛ بعداً که ساختی خودبه‌خود به‌کار می‌آید.
                     </div>
                 </div>
@@ -557,7 +557,7 @@ function ResourcePicker({ form, type, list }) {
             {list.length > 0 && type?.make && (
                 <div style={{ marginTop: 6 }}>
                     <Link href={type.make} className="btn btn-ghost btn-sm">➕ {type.makeT}</Link>
-                    <span style={{ fontSize: 11.5, color: 'var(--muted)', marginInlineStart: 8 }}>هرچه آنجا بسازی، همین‌جا هم در فهرست می‌آید.</span>
+                    <span style={{ fontSize: 12, color: 'var(--muted)', marginInlineStart: 8 }}>هرچه آنجا بسازی، همین‌جا هم در فهرست می‌آید.</span>
                 </div>
             )}
         </div>
@@ -572,15 +572,15 @@ function MissionCard({ m, themes, onEdit, onToggle, onDup, onDel }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 22 }}>{m.badge_icon || '🎯'}</span>
                 <b style={{ flex: 1, minWidth: 0 }}>{m.title}</b>
-                <span className={`tag ${m.is_active ? 'tag-ok' : ''}`} style={{ fontSize: 11 }}>{m.is_active ? 'فعال' : 'غیرفعال'}</span>
+                <span className={`tag ${m.is_active ? 'tag-ok' : ''}`} style={{ fontSize: 12 }}>{m.is_active ? 'فعال' : 'غیرفعال'}</span>
                 {m.is_active && !m.running_today && (
-                    <span className="tag" style={{ fontSize: 11, background: '#eef3ff', color: '#2555c0' }}>⏳ خارج از دوره</span>
+                    <span className="tag" style={{ fontSize: 12, background: '#eef3ff', color: '#2555c0' }}>⏳ خارج از دوره</span>
                 )}
             </div>
             {m.description && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 5, lineHeight: 1.8 }}>{m.description}</div>}
 
             <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
-                <span className="tag tag-info" style={{ fontSize: 10.5, marginInlineEnd: 4 }}>{TYPE_LABEL[m.type] || TYPE_LABEL.quiz}</span>
+                <span className="tag tag-info" style={{ fontSize: 12, marginInlineEnd: 4 }}>{TYPE_LABEL[m.type] || TYPE_LABEL.quiz}</span>
                 {m.type === 'quiz'
                     ? (m.question_ids?.length > 0
                         ? `📌 ${fa(m.question_ids.length)} سؤالِ انتخابی`
@@ -588,19 +588,19 @@ function MissionCard({ m, themes, onEdit, onToggle, onDup, onDel }) {
                     : (m.resource_title || 'هر موردی')}
             </div>
 
-            <div style={{ fontSize: 11.5, color: 'var(--muted-2)', marginTop: 4 }}>
+            <div style={{ fontSize: 12, color: 'var(--muted-2)', marginTop: 4 }}>
                 🏆 {team ? `${team.emoji} تیمِ ${team.name}` : 'همه‌ی تیم‌ها'}
                 {m.type === 'quiz' && ` · ${fa(m.question_count)} سؤال · قبولی ${fa(m.pass_percent)}٪`}
                 {` · ⚡${fa(m.xp_reward)}`}{m.badge_name ? ` · 🎖️ ${m.badge_name}` : ''}
                 {m.schedule ? ` · 🗓️ ${fa(m.schedule)}` : ''}
             </div>
 
-            <div style={{ fontSize: 11.5, marginTop: 6, borderRadius: 9, padding: '6px 9px', lineHeight: 1.8,
+            <div style={{ fontSize: 12, marginTop: 6, borderRadius: 9, padding: '6px 9px', lineHeight: 1.8,
                 background: m.ready ? '#e6f7ee' : '#fdecee', color: m.ready ? '#1a8a52' : '#b0333f' }}>
                 {m.ready ? '✅' : '⚠️'} {m.ready_note}
             </div>
 
-            <div style={{ fontSize: 11.5, color: 'var(--muted-2)', marginTop: 6 }}>امروز {fa(m.today)} نفر · مجموع {fa(m.completions)} انجام</div>
+            <div style={{ fontSize: 12, color: 'var(--muted-2)', marginTop: 6 }}>امروز {fa(m.today)} نفر · مجموع {fa(m.completions)} انجام</div>
             <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
                 <button onClick={onEdit} className="btn btn-ghost btn-sm">✏️ ویرایش</button>
                 <button onClick={onToggle} className="btn btn-ghost btn-sm">{m.is_active ? '⏸️ غیرفعال' : '▶️ فعال'}</button>
@@ -616,7 +616,7 @@ const Stat = ({ ic, v, l, c }) => (
         <span style={{ fontSize: 21, lineHeight: 1, flex: 'none' }}>{ic}</span>
         <div style={{ minWidth: 0 }}>
             <div style={{ fontWeight: 900, fontSize: 19, color: c, lineHeight: 1.2 }}>{v}</div>
-            <div style={{ fontSize: 11.5, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l}</div>
+            <div style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l}</div>
         </div>
     </div>
 );

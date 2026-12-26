@@ -82,7 +82,7 @@ export default function StudentRecord({ s, themes = [], grades = [], onClose, in
                                 {img && <button type="button" onClick={dropPhoto} className="btn btn-ghost btn-sm" style={{ color: '#e8505b' }}>حذف</button>}
                             </div>
                         )}
-                        {form.errors.avatar && <div style={{ color: '#e8505b', fontSize: 11.5, marginTop: 4 }}>{form.errors.avatar}</div>}
+                        {form.errors.avatar && <div style={{ color: '#e8505b', fontSize: 12, marginTop: 4 }}>{form.errors.avatar}</div>}
                     </div>
                     <div style={{ flex: 1, minWidth: 200 }}>
                         <div style={{ fontWeight: 900, fontSize: 19 }}>{s.name}</div>

@@ -455,8 +455,24 @@ class MahooDesk
         if (preg_match(self::HELLO, $m) || preg_match(self::TODAY, $m) || preg_match('/امروز|امشب|تکلیف|چطوره|چطور است/u', $m) && ! preg_match('/چطور (با|به|می)|پیام|معلم|کجا|کمک/u', $m)) {
             return $this->todayReply($u, preg_match(self::HELLO, $m) === 1);
         }
+        // «در خانه چه کمکی کنم؟»؛ پرسشِ مشخص‌تر («چطور کسر را یادش بدهم؟») به هوش مصنوعی می‌رود
+        if (preg_match('/(خانه|خونه|منزل).{0,20}(کمک|چه ?کار|چیکار|تمرین)|(چه|چطور) کمک/u', $m)) {
+            $kids = $u->children()->take(3)->get();
+
+            return $kids->isEmpty() ? null : ['reply' => $kids->map(fn ($c) => $this->homeHelp($c))->implode("\n\n"), 'next' => [$this->go('👨‍👩‍👧 ده دقیقه با فرزندم', '/parent'), ['t' => '🌞 کارهای امروزش', 'q' => 'امروز چه خبر؟']]];
+        }
 
         return null;
+    }
+
+    private function homeHelp(User $c): string
+    {
+        $s = FamilySummary::for($c);
+        $a = $s['activity'];
+
+        return "🏠 **ده دقیقه‌ی امشب با {$c->name}**\n• {$s['lines'][2]['text']}"
+            . (! empty($a['steps']) ? "\n" . implode("\n", array_map(fn ($x) => "• {$x}", array_slice((array) $a['steps'], 0, 3))) : (! empty($a['text']) ? "\n• {$a['text']}" : ''))
+            . "\n• اگر گیر کرد جواب را نگویید؛ بپرسید «تا این‌جا چه فهمیدی؟»\n• آخرش یک «آفرینِ خانواده» از «وضعیتِ فرزندِ من» بفرستید.";
     }
 
     /** سه جمله‌ی ساده + کارهای امروزِ یک فرزند. */

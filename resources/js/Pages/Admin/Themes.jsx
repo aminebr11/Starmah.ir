@@ -88,7 +88,7 @@ export default function Themes() {
     );
 }
 
-const btnMini = { fontSize: 11, padding: '4px 10px', borderRadius: 20, border: '1px solid rgba(255,255,255,.3)', background: 'rgba(255,255,255,.15)', color: '#fff', cursor: 'pointer', fontFamily: 'inherit' };
+const btnMini = { fontSize: 12, padding: '4px 10px', borderRadius: 20, border: '1px solid rgba(255,255,255,.3)', background: 'rgba(255,255,255,.15)', color: '#fff', cursor: 'pointer', fontFamily: 'inherit' };
 
 function Field({ label, err, children }) {
     return <div className="field"><label>{label}</label>{children}{err && <div style={{ color: '#e8505b', fontSize: 12, marginTop: 4 }}>{err}</div>}</div>;

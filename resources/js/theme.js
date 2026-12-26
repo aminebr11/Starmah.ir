@@ -35,7 +35,7 @@ export const ui = {
         boxShadow: '0 12px 26px -10px var(--p1)',
     },
     ghost: { background: 'rgba(255,255,255,.07)', color: '#fff', border: '1px solid rgba(255,255,255,.12)', boxShadow: 'none' },
-    pill: { fontSize: 11, fontWeight: 700, padding: '5px 10px', borderRadius: 30, background: 'rgba(255,255,255,.1)', border: '1px solid rgba(255,255,255,.12)', color: '#fff' },
+    pill: { fontSize: 12, fontWeight: 700, padding: '5px 10px', borderRadius: 30, background: 'rgba(255,255,255,.1)', border: '1px solid rgba(255,255,255,.12)', color: '#fff' },
     pillAcc: { background: 'linear-gradient(135deg,var(--acc),#ff9d00)', color: '#1a1200', border: 0 },
     input: {
         width: '100%', padding: 13, borderRadius: 14, background: 'rgba(255,255,255,.08)',

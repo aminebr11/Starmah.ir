@@ -77,7 +77,7 @@ export default function NotificationCenter({ notices = [], tone = 'light' }) {
             <div className={dark ? 'k3-card' : 'panel'}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                     <div style={{ fontWeight: 900, fontSize: 17 }}>📢 اعلان‌ها و پیام‌های من</div>
-                    {unread > 0 && <span style={{ background: '#e8505b', color: '#fff', borderRadius: 20, padding: '2px 10px', fontSize: 11.5, fontWeight: 800 }}>{fa(unread)} خوانده‌نشده</span>}
+                    {unread > 0 && <span style={{ background: '#e8505b', color: '#fff', borderRadius: 20, padding: '2px 10px', fontSize: 12, fontWeight: 800 }}>{fa(unread)} خوانده‌نشده</span>}
                     <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 جست‌وجو…"
                         style={{ marginInlineStart: 'auto', width: 'auto', maxWidth: 220, padding: '9px 12px', borderRadius: 12, fontFamily: 'inherit',
                             border: dark ? '1px solid rgba(255,255,255,.2)' : '1px solid var(--line)',
@@ -134,9 +134,9 @@ export default function NotificationCenter({ notices = [], tone = 'light' }) {
                                     style={{ flex: 1, minWidth: 0, textAlign: 'start', background: 'none', border: 0, cursor: 'pointer', fontFamily: 'inherit', color: 'inherit', padding: 0 }}>
                                     <div style={{ fontWeight: 800, fontSize: 14.5, display: 'flex', gap: 7, alignItems: 'center', flexWrap: 'wrap' }}>
                                         <span>{n.title}</span>
-                                        {!n.read && <span style={{ background: '#e8505b', color: '#fff', borderRadius: 20, padding: '1px 8px', fontSize: 10.5, fontWeight: 800 }}>جدید</span>}
+                                        {!n.read && <span style={{ background: '#e8505b', color: '#fff', borderRadius: 20, padding: '1px 8px', fontSize: 12, fontWeight: 800 }}>جدید</span>}
                                     </div>
-                                    <div style={{ fontSize: 11.5, color: muted, marginTop: 3 }}>
+                                    <div style={{ fontSize: 12, color: muted, marginTop: 3 }}>
                                         {n.sender ? `از ${n.sender} · ` : ''}{fa(n.date)}
                                     </div>
                                     {n.body && (

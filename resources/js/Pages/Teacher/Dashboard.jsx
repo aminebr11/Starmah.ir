@@ -108,7 +108,7 @@ export default function Dashboard() {
                                     <a href={a.href} onClick={(e) => openNotice(a, e)} style={{ color: '#fff', display: 'block' }}>
                                         <div style={{ fontWeight: 800, fontSize: 14.5 }}>{a.icon} {a.title}</div>
                                         {a.body && <div style={{ fontSize: 12.5, opacity: .92, marginTop: 4, lineHeight: 1.9, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{a.body}</div>}
-                                        <div style={{ fontSize: 11, opacity: .8, marginTop: 6 }}>{a.sender ? `از ${a.sender} · ` : ''}{a.date}</div>
+                                        <div style={{ fontSize: 12, opacity: .8, marginTop: 6 }}>{a.sender ? `از ${a.sender} · ` : ''}{a.date}</div>
                                     </a>
                                 </div>
                             );
@@ -137,7 +137,7 @@ export default function Dashboard() {
                         <a key={a.id} href={a.href} onClick={(e) => openNotice(a, e)} style={{ display: 'block', padding: '10px 0', borderBottom: '1px solid var(--line)', color: 'var(--ink)' }}>
                             <div style={{ fontWeight: 800 }}>
                                 {a.icon} {a.title}
-                                {a.group === 'personal' && <span className="tag" style={{ marginInlineStart: 6, background: '#efe9ff', color: '#4c2fb0', fontSize: 11 }}>شخصی</span>}
+                                {a.group === 'personal' && <span className="tag" style={{ marginInlineStart: 6, background: '#efe9ff', color: '#4c2fb0', fontSize: 12 }}>شخصی</span>}
                                 <span style={{ color: 'var(--muted-2)', fontWeight: 400, fontSize: 12, marginInlineStart: 6 }}>· {a.date}</span>
                             </div>
                             {a.body && <div style={{ color: 'var(--muted)', fontSize: 13.5, whiteSpace: 'pre-wrap', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{a.body}</div>}

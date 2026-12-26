@@ -2,98 +2,45 @@
 
 namespace Tests\Feature;
 
-use App\Models\User;
+use App\Support\Roles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\Concerns\BuildsSchool;
 use Tests\TestCase;
 
 class ProfileTest extends TestCase
 {
-    use RefreshDatabase;
+    use BuildsSchool, RefreshDatabase;
 
-    public function test_profile_page_is_displayed(): void
+    public function test_every_role_sees_and_updates_the_profile(): void
     {
-        $user = User::factory()->create();
-
-        $response = $this
-            ->actingAs($user)
-            ->get('/profile');
-
-        $response->assertOk();
+        $this->seedRoles();
+        $school = $this->makeSchool();
+        foreach ([Roles::STUDENT, Roles::TEACHER, Roles::PARENT, Roles::SCHOOL_ADMIN] as $i => $role) {
+            $u = $this->makeUser($school, $role);
+            $this->actingAs($u)->get('/profile')->assertOk();
+            $this->from('/profile')->post('/profile', ['name' => "نامِ تازه {$i}", 'email' => "new{$i}@example.com", 'bio' => 'معرفی'])
+                ->assertSessionHasNoErrors()->assertRedirect('/profile');
+            $u->refresh();
+            $this->assertSame(["نامِ تازه {$i}", "new{$i}@example.com", 'معرفی'], [$u->name, $u->email, $u->settings['bio']]);
+        }
     }
 
-    public function test_profile_information_can_be_updated(): void
+    public function test_password_changes_only_with_the_current_one(): void
     {
-        $user = User::factory()->create();
-
-        $response = $this
-            ->actingAs($user)
-            ->patch('/profile', [
-                'name' => 'Test User',
-                'email' => 'test@example.com',
-            ]);
-
-        $response
-            ->assertSessionHasNoErrors()
-            ->assertRedirect('/profile');
-
-        $user->refresh();
-
-        $this->assertSame('Test User', $user->name);
-        $this->assertSame('test@example.com', $user->email);
-        $this->assertNull($user->email_verified_at);
+        $this->seedRoles();
+        $u = $this->makeUser($this->makeSchool(), Roles::TEACHER);
+        $this->actingAs($u)->from('/profile')->put('/profile/password', ['current_password' => 'wrong', 'password' => 'newpass1', 'password_confirmation' => 'newpass1'])
+            ->assertSessionHasErrors('current_password');
+        $this->put('/profile/password', ['current_password' => 'password', 'password' => 'newpass1', 'password_confirmation' => 'newpass1'])->assertSessionHasNoErrors();
+        $this->assertTrue(Hash::check('newpass1', $u->fresh()->password));
     }
 
-    public function test_email_verification_status_is_unchanged_when_the_email_address_is_unchanged(): void
+    public function test_accounts_cannot_be_deleted_from_the_profile(): void
     {
-        $user = User::factory()->create();
-
-        $response = $this
-            ->actingAs($user)
-            ->patch('/profile', [
-                'name' => 'Test User',
-                'email' => $user->email,
-            ]);
-
-        $response
-            ->assertSessionHasNoErrors()
-            ->assertRedirect('/profile');
-
-        $this->assertNotNull($user->refresh()->email_verified_at);
-    }
-
-    public function test_user_can_delete_their_account(): void
-    {
-        $user = User::factory()->create();
-
-        $response = $this
-            ->actingAs($user)
-            ->delete('/profile', [
-                'password' => 'password',
-            ]);
-
-        $response
-            ->assertSessionHasNoErrors()
-            ->assertRedirect('/');
-
-        $this->assertGuest();
-        $this->assertNull($user->fresh());
-    }
-
-    public function test_correct_password_must_be_provided_to_delete_account(): void
-    {
-        $user = User::factory()->create();
-
-        $response = $this
-            ->actingAs($user)
-            ->from('/profile')
-            ->delete('/profile', [
-                'password' => 'wrong-password',
-            ]);
-
-        $response
-            ->assertSessionHasErrors('password')
-            ->assertRedirect('/profile');
-
-        $this->assertNotNull($user->fresh());
+        $this->seedRoles();
+        $u = $this->makeUser($this->makeSchool(), Roles::STUDENT);
+        $this->actingAs($u)->delete('/profile', ['password' => 'password'])->assertMethodNotAllowed();
+        $this->assertNotNull($u->fresh());
     }
 }

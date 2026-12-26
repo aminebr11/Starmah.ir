@@ -51,7 +51,7 @@ export default function Grades() {
                                         <div style={{ fontWeight: 700 }}>{g.title}</div>
                                         {g.topic && <div style={{ opacity: .65, fontSize: 12 }}>{g.topic}</div>}
                                         {g.feedback && <div style={{ opacity: .8, fontSize: 12, marginTop: 3 }}>💬 {g.feedback}</div>}
-                                        {g.jdate && <div style={{ opacity: .55, fontSize: 11, marginTop: 2 }}>📅 {g.jdate}</div>}
+                                        {g.jdate && <div style={{ opacity: .55, fontSize: 12, marginTop: 2 }}>📅 {g.jdate}</div>}
                                     </div>
                                     <div style={{ textAlign: 'center' }}>
                                         {isNum ? (
@@ -63,7 +63,7 @@ export default function Grades() {
                                                 {ICON[g.value] || ''} {g.value || '—'}
                                             </span>
                                         )}
-                                        {g.xp !== 0 && <div style={{ fontSize: 11, marginTop: 4, color: g.xp > 0 ? '#7be05a' : '#ff8d8d', fontWeight: 700 }}>{g.xp > 0 ? '+' : ''}{fa(g.xp)} امتیاز</div>}
+                                        {g.xp !== 0 && <div style={{ fontSize: 12, marginTop: 4, color: g.xp > 0 ? '#7be05a' : '#ff8d8d', fontWeight: 700 }}>{g.xp > 0 ? '+' : ''}{fa(g.xp)} امتیاز</div>}
                                     </div>
                                 </div>
                             );

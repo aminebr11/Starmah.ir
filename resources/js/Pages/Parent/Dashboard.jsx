@@ -113,7 +113,7 @@ export default function Dashboard() {
                                 ? <p style={{ color: 'var(--muted)', fontSize: 12.5, lineHeight: 2 }}>هنوز فعالیتِ کافی برای برآوردِ تسلط ثبت نشده. پس از چند آزمون، بازی و مأموریت محاسبه می‌شود.</p>
                                 : <>
                                     <Gauge value={r.mastery} label={r.mastery_detail?.level?.label || 'تسلطِ کلی'} size={120} color={r.mastery_detail?.level?.color} />
-                                    <p style={{ color: 'var(--muted)', fontSize: 11.5, marginTop: 8 }}>جزئیاتِ هر درس در پایینِ همین صفحه است.</p>
+                                    <p style={{ color: 'var(--muted)', fontSize: 12, marginTop: 8 }}>جزئیاتِ هر درس در پایینِ همین صفحه است.</p>
                                 </>}
                         </div>
                         <div className="panel">

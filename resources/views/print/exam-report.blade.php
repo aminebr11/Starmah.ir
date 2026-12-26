@@ -57,7 +57,7 @@
             @foreach($perQuestion as $p)
                 <tr>
                     <td class="num">{{ $fa(($p['i'] ?? 0) + 1) }}</td>
-                    <td>{{ $p['prompt'] }}</td>
+                    <td>{{ \App\Support\MathText::show($p['prompt']) }}</td>
                     <td>@if(isset($p['pct']))<span class="badge {{ $cls($p['pct']) }}">{{ $fa($p['pct']) }}٪</span>@else — @endif</td>
                     <td class="num">{{ $fa($p['wrong'] ?? 0) }}</td>
                 </tr>

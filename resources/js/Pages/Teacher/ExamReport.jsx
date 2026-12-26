@@ -55,7 +55,7 @@ export default function ExamReport() {
                             <div className="rchart-bars">
                                 <div style={{ height: `${count / maxBucket * 100}%`, background: 'linear-gradient(#1d4ed8,#3b82f6)', width: 26 }} title={`${count} نفر`} />
                             </div>
-                            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6, writingMode: 'horizontal-tb' }}>{label}<br /><b style={{ color: 'var(--navy-700)' }}>{fa(count)}</b></div>
+                            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6, writingMode: 'horizontal-tb' }}>{label}<br /><b style={{ color: 'var(--navy-700)' }}>{fa(count)}</b></div>
                         </div>
                     ))}
                 </div>
@@ -134,7 +134,7 @@ function DescGrader({ exam, r }) {
         <div style={{ border: '1px solid var(--line)', borderRadius: 12, padding: 12, marginBottom: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <b>{r.name}</b>
-                {r.descGraded ? <span className="tag tag-ok" style={{ fontSize: 11 }}>تصحیح‌شده</span> : <span className="tag tag-warn" style={{ fontSize: 11 }}>در انتظار تصحیح</span>}
+                {r.descGraded ? <span className="tag tag-ok" style={{ fontSize: 12 }}>تصحیح‌شده</span> : <span className="tag tag-warn" style={{ fontSize: 12 }}>در انتظار تصحیح</span>}
                 <span style={{ color: 'var(--muted)', fontSize: 12 }}>نمره‌ی فعلی: {fa(r.score)} از {fa(r.max)}</span>
                 <button onClick={() => setOpen(!open)} className="btn btn-ghost btn-sm" style={{ marginInlineStart: 'auto' }}>{open ? 'بستن' : '✍️ تصحیح'}</button>
             </div>
@@ -173,9 +173,9 @@ function QStat({ q }) {
                 {q.type === 'desc'
                     ? <span className="tag" style={{ background: '#fef3c7', color: '#b45309' }}>تشریحی</span>
                     : <>
-                        <span className="tag tag-ok" style={{ fontSize: 11 }}>✅ {fa(q.correct)}</span>
-                        <span className="tag" style={{ background: '#fee2e2', color: '#b91c1c', fontSize: 11 }}>❌ {fa(q.wrong)}</span>
-                        {q.blank > 0 && <span className="tag tag-warn" style={{ fontSize: 11 }}>بی‌پاسخ {fa(q.blank)}</span>}
+                        <span className="tag tag-ok" style={{ fontSize: 12 }}>✅ {fa(q.correct)}</span>
+                        <span className="tag" style={{ background: '#fee2e2', color: '#b91c1c', fontSize: 12 }}>❌ {fa(q.wrong)}</span>
+                        {q.blank > 0 && <span className="tag tag-warn" style={{ fontSize: 12 }}>بی‌پاسخ {fa(q.blank)}</span>}
                         <b style={{ color: barColor }}>{pct == null ? '—' : `${fa(pct)}٪`}</b>
                     </>}
             </div>
@@ -203,7 +203,7 @@ function StudentAnswers({ r }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <b>{r.name}</b>
                 <span style={{ color: 'var(--muted)', fontSize: 12 }}>نمره: {fa(r.score)} از {fa(r.max)} ({fa(r.percent)}٪)</span>
-                {wrongCount > 0 && <span className="tag" style={{ background: '#fee2e2', color: '#b91c1c', fontSize: 11 }}>{fa(wrongCount)} اشتباه</span>}
+                {wrongCount > 0 && <span className="tag" style={{ background: '#fee2e2', color: '#b91c1c', fontSize: 12 }}>{fa(wrongCount)} اشتباه</span>}
                 <button onClick={() => setOpen(!open)} className="btn btn-ghost btn-sm" style={{ marginInlineStart: 'auto' }}>{open ? 'بستن' : 'مشاهده پاسخ‌ها'}</button>
             </div>
             {open && (

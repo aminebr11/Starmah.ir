@@ -75,6 +75,7 @@ class MahooDeskTest extends TestCase
         $x->update(['name' => 'نیما احدی']);
         $r = $this->ask($this->teacher, 'امروز نیما غایب است');
         $this->assertArrayNotHasKey('action', $r);
+        $this->assertStringContainsString('پیدا نکردم', $r['reply']);
 
         $second = \App\Models\Classroom::create(['school_id' => $this->school->id, 'name' => 'کلاسِ دوم', 'teacher_id' => $this->teacher->id, 'grade' => 'چهارم', 'join_code' => 'ZZ1234']);
         $second->students()->attach([$this->sara->id, $this->ali->id]);
@@ -111,8 +112,9 @@ class MahooDeskTest extends TestCase
 
         $mom = $this->makeUser($this->school, Roles::PARENT);
         $mom->children()->attach($this->sara->id);
-        $r = $this->ask($mom, 'به معلم بگو: سارا فردا کمی دیر می‌رسد');
+        $r = $this->ask($mom, 'به معلم بگو: سارا فردا کمی دیر می‌رسد (ساعتِ ۸)');
         $this->assertSame('message_teacher', $r['action']['kind']);
+        $this->assertContains('متن: سارا فردا کمی دیر می‌رسد (ساعتِ ۸)', $r['action']['lines']);   // عینِ نوشته‌ی خودش
         $this->ok($mom, $r);
         $msg = Message::firstOrFail();
         $this->assertSame([$mom->id, $this->teacher->id], [$msg->sender_id, $msg->recipient_id]);
@@ -180,7 +182,7 @@ class MahooDeskTest extends TestCase
 
         foreach ([[$this->teacher, 'خلاصه‌ی امروز', 'حضور و غیابِ امروز ثبت نشده'], [$this->teacher, 'وضعیت سارا', 'سارا محمدی'], [$this->teacher, 'سارا', 'سارا محمدی'],
             [$admin, 'سلام', 'هنوز حضور و غیابِ امروز'], [$admin, 'فعالیت معلم‌ها چطور بوده؟', $this->teacher->name], [$admin, 'مقایسه‌ی کلاس‌ها', $this->classroom->name],
-            [$mom, 'امروز چه خبر؟', 'سارا محمدی'], [$root, 'وضعیت سامانه', 'نبضِ سامانه'], [$this->sara, 'امروز چه کار کنم؟', 'امروز']] as [$u, $q, $want]) {
+            [$mom, 'امروز چه خبر؟', 'سارا محمدی'], [$mom, 'در خانه چه کمکی کنم؟', 'ده دقیقه‌ی امشب'], [$root, 'وضعیت سامانه', 'نبضِ سامانه'], [$this->sara, 'امروز چه کار کنم؟', 'امروز']] as [$u, $q, $want]) {
             $r = $this->ask($u, $q);
             $this->assertSame('data', $r['mode'], $q);
             $this->assertStringContainsString($want, $r['reply'], $q);

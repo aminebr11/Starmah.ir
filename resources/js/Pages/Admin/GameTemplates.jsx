@@ -74,7 +74,7 @@ const PRESETS = {
 const BOARD_MAX = 200000;
 
 const Counter = ({ n }) => (
-    <div style={{ fontSize: 11, color: n > BOARD_MAX ? '#e8505b' : 'var(--muted-2)', marginTop: 4, textAlign: 'end' }}>
+    <div style={{ fontSize: 12, color: n > BOARD_MAX ? '#e8505b' : 'var(--muted-2)', marginTop: 4, textAlign: 'end' }}>
         {fa(n.toLocaleString('en-US'))} از {fa(BOARD_MAX.toLocaleString('en-US'))} نویسه
     </div>
 );
@@ -198,12 +198,12 @@ export default function GameTemplates() {
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                                         <span style={{ fontSize: 26 }}>{t.icon}</span>
                                         <b style={{ flex: 1 }}>{t.name}</b>
-                                        <span className={`tag ${t.is_active ? 'tag-ok' : 'tag-info'}`} style={{ fontSize: 11 }}>{t.is_active ? 'فعال' : 'غیرفعال'}</span>
+                                        <span className={`tag ${t.is_active ? 'tag-ok' : 'tag-info'}`} style={{ fontSize: 12 }}>{t.is_active ? 'فعال' : 'غیرفعال'}</span>
                                     </div>
                                     <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 6, minHeight: 34 }}>{t.description}</div>
-                                    <div style={{ fontSize: 11.5, color: 'var(--muted-2)', marginTop: 4 }}>{fa(t.games)} بازی{t.board_html ? ' · 🧩 تختهٔ سفارشی' : ' · تختهٔ پیش‌فرض'}</div>
+                                    <div style={{ fontSize: 12, color: 'var(--muted-2)', marginTop: 4 }}>{fa(t.games)} بازی{t.board_html ? ' · 🧩 تختهٔ سفارشی' : ' · تختهٔ پیش‌فرض'}</div>
                                     {t.games > 0 && (
-                                        <div style={{ fontSize: 11, color: '#b9831a', marginTop: 3 }}>
+                                        <div style={{ fontSize: 12, color: '#b9831a', marginTop: 3 }}>
                                             🔒 چون در بازی استفاده شده، حذف نمی‌شود — با ⏸️ می‌توانید از فهرستِ معلم‌ها پنهانش کنید.
                                         </div>
                                     )}

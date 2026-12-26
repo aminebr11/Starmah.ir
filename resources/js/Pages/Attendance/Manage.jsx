@@ -101,11 +101,11 @@ export default function Manage() {
                                         <div style={{ flex: 1, minWidth: 140 }}>
                                             <div style={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                                                 {s.name}
-                                                {s.recorded && <span title="ثبت‌شده" style={{ fontSize: 10, color: '#22b573' }}>● ثبت‌شده</span>}
-                                                {s.by && <span style={{ fontSize: 10.5, color: 'var(--muted)', fontWeight: 600 }}>✍️ {s.by.role}: {s.by.name}</span>}
+                                                {s.recorded && <span title="ثبت‌شده" style={{ fontSize: 12, color: '#22b573' }}>● ثبت‌شده</span>}
+                                                {s.by && <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600 }}>✍️ {s.by.role}: {s.by.name}</span>}
                                             </div>
                                             {(s.absent > 0 || s.late > 0) && (
-                                                <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
+                                                <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
                                                     {s.absent > 0 && <span style={{ color: '#e8505b' }}>❌ {fa(s.absent)} غیبت</span>}
                                                     {s.absent > 0 && s.late > 0 && ' · '}
                                                     {s.late > 0 && <span style={{ color: '#b9831a' }}>⏰ {fa(s.late)} تأخیر</span>}
@@ -175,8 +175,8 @@ function RecentMonth({ m, date, changeDate, defaultOpen }) {
                 <span style={{ fontSize: 12, opacity: .6 }}>{open ? '▼' : '◄'}</span>
                 📅 {m.label}
                 <span style={{ marginInlineStart: 'auto', display: 'flex', gap: 6 }}>
-                    <span className="tag tag-info" style={{ fontSize: 11 }}>{fa(m.days.length)} روز</span>
-                    {totalAbsents > 0 && <span className="tag tag-warn" style={{ fontSize: 11 }}>{fa(totalAbsents)} غیبت</span>}
+                    <span className="tag tag-info" style={{ fontSize: 12 }}>{fa(m.days.length)} روز</span>
+                    {totalAbsents > 0 && <span className="tag tag-warn" style={{ fontSize: 12 }}>{fa(totalAbsents)} غیبت</span>}
                 </span>
             </button>
             {open && (
@@ -186,9 +186,9 @@ function RecentMonth({ m, date, changeDate, defaultOpen }) {
                             style={{ width: '100%', textAlign: 'right', fontFamily: 'inherit', cursor: 'pointer', border: d.date === date ? '1px solid var(--gold)' : '1px solid var(--line)', background: d.date === date ? '#fff8e8' : '#fff', borderRadius: 10, padding: '9px 11px', marginBottom: 6 }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                                 <span style={{ fontWeight: 700 }}>{d.weekday} {d.short}</span>
-                                <span className={`tag ${d.absents > 0 ? 'tag-warn' : 'tag-ok'}`} style={{ fontSize: 11 }}>{d.absents > 0 ? `${fa(d.absents)} غایب` : 'همه حاضر'}</span>
+                                <span className={`tag ${d.absents > 0 ? 'tag-warn' : 'tag-ok'}`} style={{ fontSize: 12 }}>{d.absents > 0 ? `${fa(d.absents)} غایب` : 'همه حاضر'}</span>
                             </div>
-                            {d.by && <div style={{ fontSize: 10.5, color: 'var(--muted)', marginTop: 3, textAlign: 'right' }}>✍️ آخرین ثبت/اصلاح: {d.by.role} {d.by.name}</div>}
+                            {d.by && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 3, textAlign: 'right' }}>✍️ آخرین ثبت/اصلاح: {d.by.role} {d.by.name}</div>}
                         </button>
                     ))}
                 </div>

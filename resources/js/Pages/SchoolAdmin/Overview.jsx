@@ -64,7 +64,7 @@ export default function Overview() {
                             {(preview || school?.logo_url)
                                 ? <img src={preview || school.logo_url} alt="لوگوی مدرسه" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                 : <span style={{ fontSize: 34 }}>🏫</span>}
-                            <span style={{ position: 'absolute', insetInlineEnd: 2, bottom: 2, background: 'var(--gold)', color: '#221503', width: 20, height: 20, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: 11, fontWeight: 900 }}>✎</span>
+                            <span style={{ position: 'absolute', insetInlineEnd: 2, bottom: 2, background: 'var(--gold)', color: '#221503', width: 20, height: 20, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 900 }}>✎</span>
                         </button>
                         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden
                             onChange={(e) => uploadLogo(e.target.files?.[0])} />
@@ -73,7 +73,7 @@ export default function Overview() {
                             <div style={{ color: '#c4d2f0', fontSize: 14 }}>
                                 مدیریت {school?.name ?? 'مدرسه'}{school?.city ? ` · ${school.city}` : ''}
                             </div>
-                            <div style={{ color: '#8fa4cf', fontSize: 11.5, marginTop: 3 }}>برای افزودن/تغییرِ لوگوی مدرسه روی نشان کلیک کنید 🖼️</div>
+                            <div style={{ color: '#8fa4cf', fontSize: 12, marginTop: 3 }}>برای افزودن/تغییرِ لوگوی مدرسه روی نشان کلیک کنید 🖼️</div>
                         </div>
                     </div>
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

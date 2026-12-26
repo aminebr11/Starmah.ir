@@ -44,6 +44,21 @@ class MahooActions
         return Jalali::fa((string) $n);
     }
 
+    /** متنِ پیام همان‌طور که کاربر نوشته (نیم‌فاصله، رقم و نشانه‌ها)، نه شکلِ ساده‌شده‌اش برای تشخیص. */
+    private static function verbatim(string $message, string $tail): string
+    {
+        $tail = trim($tail);
+        $words = preg_split('/(?<=[\s:：])/u', $message) ?: [];
+        for ($i = count($words) - 1, $end = ''; $tail !== '' && $i >= 0; $i--) {
+            $end = $words[$i] . $end;
+            if (self::norm($end) === $tail) {
+                return trim($end);
+            }
+        }
+
+        return $tail;
+    }
+
     /**
      * درخواستِ روشنِ کاربر (بدونِ هوش مصنوعی). null یعنی «کار نیست، گفت‌وگوی معمولی است».
      *
@@ -105,7 +120,7 @@ class MahooActions
                 return ['reply' => 'فرستادنِ پیام به خانواده از طریقِ ماهو بسته است؛ از [پیامِ محرمانه به والدین](/family-notes) بفرستید.'];
             }
 
-            return $this->proposeParentNote($user, $fm[1], $fm[2]);
+            return $this->proposeParentNote($user, $fm[1], self::verbatim($message, $fm[2]));
         }
 
         // ✉️ پیام به معلم (دانش‌آموز و والد): «به معلم بگو: …»
@@ -115,7 +130,7 @@ class MahooActions
                 return ['reply' => 'فرستادنِ پیام از طریقِ ماهو بسته است؛ از [پیام‌ها](/messages) بفرست.'];
             }
 
-            return $this->proposeTeacherMessage($user, $tm[2], $tm[1]);
+            return $this->proposeTeacherMessage($user, self::verbatim($message, $tm[2]), $tm[1]);
         }
 
         // 🎯 مأموریت (معلم): «از کسرها مأموریت بساز»
@@ -158,7 +173,7 @@ class MahooActions
                 return ['reply' => 'فرستادنِ پیام از طریقِ ماهو در مدرسه‌ی شما بسته است.'];
             }
 
-            return $this->proposeClassNotice($user, trim($cm[6]), trim($cm[3]));
+            return $this->proposeClassNotice($user, self::verbatim($message, $cm[6]), trim($cm[3]));
         }
 
         // 📢 اطلاعیه‌ی مدرسه (مدیر): «اطلاعیه بده برای معلم‌ها: جلسه ساعت ۱۰»
@@ -172,7 +187,7 @@ class MahooActions
                 default => 'all',
             };
 
-            return $this->proposeSchoolNotice($user, trim($sm[5]), $aud);
+            return $this->proposeSchoolNotice($user, self::verbatim($message, $sm[5]), $aud);
         }
 
         // 🔁 آزمونِ جبرانی (معلم)
@@ -367,6 +382,14 @@ class MahooActions
                 $warn[] = "«{$w}» چند نفرند: " . implode('، ', $list) . '؛ نامِ کامل را بگویید.';
             }
             if (! $marks && ! $warn && ! preg_match('/همه.{0,12}(حاضر|آمد|هستند|بودند)/u', $text)) {
+                // «امروز نیکا غایب است» ولی نیکا در کلاس نیست: بگو، نه اینکه موضوع را عوض کنی
+                if (preg_match('/^(?:امروز|دیروز)?\s*(\p{L}[\p{L}\s]{1,40}?)\s+(?:امروز |دیروز )?(?:غایب|غیبت|نیامد|نیومد|دیر|با تاخیر|تاخیر)/u', $text, $who)) {
+                    $near = \App\Support\Bot\NameMatch::best($who[1], $all)['id'];
+
+                    return ['reply' => "«{$who[1]}» را در فهرستِ کلاس‌های شما پیدا نکردم." . ($near ? '' : ' نام را همان‌طور که در فهرست است بگویید.')]
+                        + ($near ? ['next' => [['t' => "منظورم {$all[$near]} بود", 'q' => str_replace($who[1], $all[$near], $text)]]] : []);
+                }
+
                 return null;   // حرفی درباره‌ی حضور بود، نه دستورِ ثبت
             }
         }
@@ -434,7 +457,8 @@ class MahooActions
             return ['reply' => "درباره‌ی «{$topic}» در بانکِ سؤال‌های شما " . ($rows->isEmpty() ? 'سؤالی پیدا نکردم' : 'فقط ' . self::fa($rows->count()) . ' سؤال هست') . '. اول چند سؤال اضافه کنید:',
                 'next' => [['t' => '📦 بسته‌ی آغازین', 'href' => '/teacher/starter'], ['t' => '🗄️ بانکِ سؤالاتِ من', 'href' => '/teacher/my-bank']]];
         }
-        $title = 'مأموریتِ ' . ($rows->pluck('topic')->filter()->countBy()->sortDesc()->keys()->first() ?: $topic);
+        $topics = $rows->pluck('topic')->filter()->unique();
+        $title = 'مأموریتِ ' . ($topics->count() === 1 ? $topics->first() : ($rows->pluck('subject')->filter()->first() ?: $topic));
 
         return [
             'reply' => 'این مأموریت را از بانکِ سؤالِ خودتان بسازم؟' . ($why ? " {$why}" : ''),

@@ -530,7 +530,7 @@ function Impact({ r }) {
             <MasteryTag value={r.after} title={r.level?.label} />
             {d == null && r.before == null && <span className="gb-d up" title="پیش از این نمره، شاهدِ کافی برای این درس نبود">✨ نخستین</span>}
             {d != null && <span className={`gb-d ${d > 0 ? 'up' : d < 0 ? 'down' : ''}`} title={`بدونِ این نمره: ${r.before}٪`}>{d > 0 ? '▲ +' : d < 0 ? '▼ ' : '● '}{fa(Math.abs(d))}</span>}
-            {r.topic != null && <span style={{ fontSize: 11, color: 'var(--muted)' }}>مبحث {fa(r.topic)}٪</span>}
+            {r.topic != null && <span style={{ fontSize: 12, color: 'var(--muted)' }}>مبحث {fa(r.topic)}٪</span>}
         </span>
     );
 }

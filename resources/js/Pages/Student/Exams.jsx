@@ -14,7 +14,7 @@ export default function Exams() {
                 {exams.map((e) => (
                     <div key={e.id} style={{ ...card, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
                         <div>
-                            <span style={{ fontSize: 11, fontWeight: 700, padding: '4px 10px', borderRadius: 20, background: 'rgba(255,255,255,.12)' }}>{T[e.type] ?? e.type}</span>
+                            <span style={{ fontSize: 12, fontWeight: 700, padding: '4px 10px', borderRadius: 20, background: 'rgba(255,255,255,.12)' }}>{T[e.type] ?? e.type}</span>
                             <b style={{ marginInlineStart: 8 }}>{e.title}</b>
                             <div style={{ opacity: .7, fontSize: 12, marginTop: 4 }}>{fa(e.count)} سؤال{e.published ? ` · 🗓️ انتشار: ${e.published}` : ''}</div>
                         </div>

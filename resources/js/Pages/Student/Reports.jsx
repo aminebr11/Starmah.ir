@@ -61,7 +61,7 @@ export default function Reports() {
                         <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, height: '100%', justifyContent: 'flex-end' }}>
                             <b style={{ fontSize: 12, color: 'var(--acc)' }}>{fa(t.value)}</b>
                             <div style={{ width: '100%', maxWidth: 46, height: `${(t.value / maxTrend) * 100}%`, minHeight: 4, borderRadius: '8px 8px 3px 3px', background: 'linear-gradient(180deg,var(--p1),var(--p2))', boxShadow: '0 4px 12px -4px rgba(0,0,0,.5)' }} />
-                            <span style={{ fontSize: 10.5, opacity: .75, textAlign: 'center' }}>{t.label}</span>
+                            <span style={{ fontSize: 12, opacity: .75, textAlign: 'center' }}>{t.label}</span>
                         </div>
                     ))}
                 </div>
@@ -83,7 +83,7 @@ export default function Reports() {
                                 <span style={{ width: 42, height: 42, borderRadius: 10, flex: 'none', display: 'grid', placeItems: 'center', fontWeight: 900, fontSize: 13, color: '#fff', background: e.percent >= 50 ? '#2bb673' : '#e8505b' }}>{fa(e.percent)}٪</span>
                                 <div style={{ flex: 1, minWidth: 0 }}>
                                     <div style={{ fontWeight: 700, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.title}</div>
-                                    <div style={{ fontSize: 11, opacity: .65 }}>{e.date}</div>
+                                    <div style={{ fontSize: 12, opacity: .65 }}>{e.date}</div>
                                 </div>
                             </div>
                         ))}
@@ -130,12 +130,12 @@ function CrossSubject({ data }) {
                                 <span style={{ width: 42, height: 42, borderRadius: 12, display: 'grid', placeItems: 'center', fontWeight: 900, color: '#fff', background: hue(s.pct), flex: 'none' }}>{s.pct == null ? '—' : `${fa(s.pct)}٪`}</span>
                                 <div style={{ flex: 1, minWidth: 0 }}>
                                     <div style={{ fontWeight: 900, fontSize: 15 }}>{s.subject}</div>
-                                    <div style={{ fontSize: 11, opacity: .7 }}>{fa(s.activities)} فعالیت · {s.status === 'good' ? 'مسلط 🌟' : s.status === 'mid' ? 'در حال پیشرفت 📈' : s.status === 'low' ? 'نیاز به تمرین 💪' : 'مشارکتی'}</div>
+                                    <div style={{ fontSize: 12, opacity: .7 }}>{fa(s.activities)} فعالیت · {s.status === 'good' ? 'مسلط 🌟' : s.status === 'mid' ? 'در حال پیشرفت 📈' : s.status === 'low' ? 'نیاز به تمرین 💪' : 'مشارکتی'}</div>
                                 </div>
                             </div>
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                                 {Object.entries(s.sections).map(([k, v]) => (
-                                    <span key={k} style={{ fontSize: 11.5, background: 'rgba(255,255,255,.08)', borderRadius: 20, padding: '3px 10px' }}>
+                                    <span key={k} style={{ fontSize: 12, background: 'rgba(255,255,255,.08)', borderRadius: 20, padding: '3px 10px' }}>
                                         {SEC_ICON[k]} {SEC_LABEL[k]}{v.pct != null ? `: ${fa(v.pct)}٪` : ''} <span style={{ opacity: .6 }}>({fa(v.count)})</span>
                                     </span>
                                 ))}

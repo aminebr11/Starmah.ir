@@ -82,7 +82,7 @@ function WCard({ w }) {
                 <span style={{ fontSize: 22 }}>{THEME_EMOJI[w.theme] || '📄'}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 800, color: 'var(--navy-800)' }}>{w.title}</div>
-                    <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{w.date}</div>
+                    <div style={{ fontSize: 12, color: 'var(--muted)' }}>{w.date}</div>
                 </div>
             </div>
             <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>

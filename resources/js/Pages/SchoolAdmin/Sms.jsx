@@ -174,7 +174,7 @@ function EventMatrix({ events, config, sender }) {
                             <tr key={k} style={{ borderTop: '1px solid var(--line)' }}>
                                 <td style={td}>
                                     <div style={{ fontWeight: 700 }}>{meta.label}</div>
-                                    <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{meta.hint}</div>
+                                    <div style={{ fontSize: 12, color: 'var(--muted)' }}>{meta.hint}</div>
                                 </td>
                                 <td style={{ ...td, textAlign: 'center' }}>
                                     <input type="checkbox" checked={f.data.events[k].parent} onChange={() => toggle(k, 'parent')} style={{ width: 20, height: 20 }} />

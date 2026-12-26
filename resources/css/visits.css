@@ -8,7 +8,7 @@
 .vk-kpi-b{min-width:0}
 .vk-kpi-l{font-size:12px;color:var(--muted,#667)}
 .vk-kpi-v{font-weight:900;font-size:22px;color:var(--vk);line-height:1.3;font-variant-numeric:tabular-nums}
-.vk-kpi-s{font-size:11.5px;color:var(--muted,#667)}
+.vk-kpi-s{font-size:12px;color:var(--muted,#667)}
 .vk-live{width:14px;height:14px;border-radius:50%;background:#2bb673;box-shadow:0 0 0 0 rgba(43,182,115,.6);animation:vkp 1.6s infinite}
 @keyframes vkp{70%{box-shadow:0 0 0 12px rgba(43,182,115,0)}100%{box-shadow:0 0 0 0 rgba(43,182,115,0)}}
 .vk-dot{width:9px;height:9px;border-radius:50%;background:#c3cad8;flex:none;display:inline-block}
@@ -29,7 +29,7 @@
 .vk-col i.m{background:linear-gradient(180deg,#6f9cff,#3d7bf0)}
 .vk-col i.g{background:#ffcf73}
 .vk-col.on i.m{background:linear-gradient(180deg,#ff9cc0,#e0487e)}
-.vk-daily-x{display:flex;gap:3px;font-size:9.5px;color:var(--muted,#667);margin-top:4px}
+.vk-daily-x{display:flex;gap:3px;font-size:12px;color:var(--muted,#667);margin-top:4px}
 .vk-daily-x span{flex:1;text-align:center;white-space:nowrap;overflow:visible;min-width:0}
 .vk-daily-info{font-size:12.5px;margin-top:8px;min-height:20px}
 .vk-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline:6px 3px;vertical-align:-1px}
@@ -38,7 +38,7 @@
 .vk-hours{display:flex;gap:2px;height:96px;align-items:flex-end}
 .vk-hours>div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0}
 .vk-hours i{display:block;width:100%;border-radius:4px 4px 1px 1px;background:#8b5cf6}
-.vk-hours span{font-size:9px;color:var(--muted,#667);height:12px}
+.vk-hours span{font-size:12px;color:var(--muted,#667);height:12px}
 /* رتبه‌بندی */
 .vk-rank{display:grid;gap:8px}
 .vk-rank-t{font-weight:800;font-size:13px;color:var(--muted,#667)}
@@ -47,12 +47,12 @@
 .vk-rank-n{font-size:20px;width:28px;text-align:center;flex:none;font-weight:800}
 .vk-rank-b{flex:1;min-width:0}
 .vk-rank-name{font-weight:800;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.vk-rank-sub{font-size:11.5px;color:var(--muted,#667)}
+.vk-rank-sub{font-size:12px;color:var(--muted,#667)}
 .vk-rank-bar{height:6px;border-radius:4px;background:rgba(120,140,180,.16);margin-top:5px;overflow:hidden}
 .vk-rank-bar i{display:block;height:100%;border-radius:4px}
 .vk-rank-s{text-align:center;flex:none}
 .vk-rank-s b{display:block;font-size:20px;font-weight:900;line-height:1.1}
-.vk-rank-s small{font-size:10px;color:var(--muted,#667)}
+.vk-rank-s small{font-size:12px;color:var(--muted,#667)}
 /* جدول */
 .vk-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .vk-filters .input{flex:1 1 170px;width:auto;min-width:0}
@@ -65,12 +65,12 @@
 .vk-sortable:hover{color:var(--navy-800,#1b2742)}
 .vk-click{cursor:pointer}
 .vk-click:hover td{background:rgba(61,123,240,.05)}
-.vk-more{font-size:11px;color:var(--muted,#667)}
+.vk-more{font-size:12px;color:var(--muted,#667)}
 .vk-sub td{background:rgba(120,140,180,.06);white-space:normal}
 .vk-chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0}
 .vk-chip{display:inline-flex;align-items:center;gap:5px;background:#fff;border:1px solid var(--line,#e5e9f2);border-radius:12px;padding:5px 10px;font-size:12px}
 .vk-chip b{color:var(--navy-800,#1b2742)}
-.vk-tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:9px;background:rgba(120,140,180,.14)}
+.vk-tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:9px;background:rgba(120,140,180,.14)}
 .vk-tag.app{background:#e3f8ee;color:#138a55}.vk-tag.mobile{background:#e8f0ff;color:#2d5fc4}.vk-tag.desktop{background:#f3ecff;color:#6b3fc9}
 /* برترین‌ها */
 .vk-spot{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
@@ -82,7 +82,7 @@
 .vk-spot-row:last-of-type{border-bottom:0}
 .vk-spot-row>span{width:22px;text-align:center}
 .vk-spot-row>:nth-child(2){flex:1;min-width:0}
-.vk-spot-row small{color:var(--muted,#667);font-size:11px}
+.vk-spot-row small{color:var(--muted,#667);font-size:12px}
 .vk-online{display:flex;flex-wrap:wrap;gap:8px}
 .vk-online-p{display:flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--line,#e5e9f2);border-radius:14px;padding:7px 11px;font-size:12.5px;max-width:100%}
 .vk-online-p small{color:var(--muted,#667)}

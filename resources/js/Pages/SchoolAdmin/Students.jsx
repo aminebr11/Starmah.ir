@@ -156,7 +156,7 @@ export default function Students() {
                             <thead><tr><SortTh s={au} k="when">زمان</SortTh><SortTh s={au} k="actor">کاربر</SortTh><SortTh s={au} k="action">اقدام</SortTh><SortTh s={au} k="summary">توضیح</SortTh></tr></thead>
                             <tbody>{au.sorted.map((a, i) => (
                                 <tr key={i}><td style={{ whiteSpace: 'nowrap', fontSize: 12.5, color: 'var(--muted)' }}>{a.when}</td>
-                                    <td style={{ fontWeight: 700 }}>{a.actor} <span style={{ fontSize: 11, color: 'var(--muted)' }}>({a.role})</span></td>
+                                    <td style={{ fontWeight: 700 }}>{a.actor} <span style={{ fontSize: 12, color: 'var(--muted)' }}>({a.role})</span></td>
                                     <td><span className="tag tag-info">{a.action}</span></td><td style={{ fontSize: 13 }}>{a.summary}</td></tr>
                             ))}</tbody>
                         </table>
@@ -209,7 +209,7 @@ function StudentTable({ st, list, classrooms, currentClassId, onOpen, del, moveS
                         </td>
                         <td dir="ltr">{s.phone || '—'}</td>
                         <td dir="ltr">{s.national_id || '—'}</td>
-                        <td style={{ fontSize: 12.5 }}>{s.guardian_name || '—'}{s.guardian_phone ? <div dir="ltr" style={{ color: 'var(--muted)', fontSize: 11.5 }}>{s.guardian_phone}</div> : null}</td>
+                        <td style={{ fontSize: 12.5 }}>{s.guardian_name || '—'}{s.guardian_phone ? <div dir="ltr" style={{ color: 'var(--muted)', fontSize: 12 }}>{s.guardian_phone}</div> : null}</td>
                         <td style={{ color: 'var(--gold-2)', fontWeight: 800 }}>{fa(s.xp)}</td>
                         <td>
                             <select className="input" style={{ width: 'auto', padding: '6px 9px', fontSize: 12.5 }} value="" onChange={(e) => moveStudent(s, e.target.value)}>

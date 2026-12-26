@@ -200,7 +200,7 @@ export default function GameStudio() {
                                     style={{ textAlign: 'right', cursor: 'pointer', fontFamily: 'inherit', borderRadius: 14, padding: 12, border: form.data.template_key === t.key ? '2px solid var(--gold)' : '1px solid var(--line)', background: form.data.template_key === t.key ? '#fff8e8' : '#fff' }}>
                                     <div style={{ fontSize: 26 }}>{t.icon}</div>
                                     <div style={{ fontWeight: 800, fontSize: 14, marginTop: 4 }}>{t.name}</div>
-                                    <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>{t.description}</div>
+                                    <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{t.description}</div>
                                 </button>
                             ))}
                         </div>
@@ -354,5 +354,5 @@ function Toggle({ label, v, on, desc }) {
     </div>;
 }
 function Info({ k, v }) {
-    return <div style={{ background: 'var(--cream)', borderRadius: 12, padding: 12 }}><div style={{ fontSize: 11, color: 'var(--muted)' }}>{k}</div><b style={{ fontSize: 14 }}>{v}</b></div>;
+    return <div style={{ background: 'var(--cream)', borderRadius: 12, padding: 12 }}><div style={{ fontSize: 12, color: 'var(--muted)' }}>{k}</div><b style={{ fontSize: 14 }}>{v}</b></div>;
 }

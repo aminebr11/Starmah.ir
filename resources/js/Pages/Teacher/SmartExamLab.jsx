@@ -305,4 +305,4 @@ export default function SmartExamLab() {
 }
 
 function F({ label, err, children }) { return <div className="smart-field"><label>{label}</label>{children}{err && <div style={{ color: '#e8505b', fontSize: 12, marginTop: 4 }}>{err}</div>}</div>; }
-function Info({ k, v }) { return <div style={{ background: '#faf9ff', borderRadius: 12, padding: 12, border: '1px solid var(--sm-line)' }}><div className="smart-muted" style={{ fontSize: 11 }}>{k}</div><b style={{ fontSize: 14 }}>{v}</b></div>; }
+function Info({ k, v }) { return <div style={{ background: '#faf9ff', borderRadius: 12, padding: 12, border: '1px solid var(--sm-line)' }}><div className="smart-muted" style={{ fontSize: 12 }}>{k}</div><b style={{ fontSize: 14 }}>{v}</b></div>; }

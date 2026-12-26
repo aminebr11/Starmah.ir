@@ -95,21 +95,21 @@ export default function StudentSmsAccess({ students = [], events = {}, schoolEve
                                 onChange={() => setPicked((p) => p.includes(s.id) ? p.filter((x) => x !== s.id) : [...p, s.id])}
                                 style={{ width: 16, height: 16, flex: 'none' }} />
                             <span style={{ fontWeight: 700, fontSize: 13.5, flex: '1 1 120px', minWidth: 0 }}>{s.name}</span>
-                            {s.classroom && <span className="tag tag-info" style={{ fontSize: 11 }}>{s.classroom}</span>}
+                            {s.classroom && <span className="tag tag-info" style={{ fontSize: 12 }}>{s.classroom}</span>}
 
                             {s.sms.enabled
                                 ? <>
-                                    {s.sms.to_parent && <span className="tag tag-ok" style={{ fontSize: 11 }}>👪 ولی</span>}
-                                    {s.sms.to_student && <span className="tag tag-ok" style={{ fontSize: 11 }}>🎓 خودش</span>}
+                                    {s.sms.to_parent && <span className="tag tag-ok" style={{ fontSize: 12 }}>👪 ولی</span>}
+                                    {s.sms.to_student && <span className="tag tag-ok" style={{ fontSize: 12 }}>🎓 خودش</span>}
                                     {!s.sms.to_parent && !s.sms.to_student
-                                        && <span className="tag tag-warn" style={{ fontSize: 11 }}>بدونِ گیرنده</span>}
+                                        && <span className="tag tag-warn" style={{ fontSize: 12 }}>بدونِ گیرنده</span>}
                                 </>
-                                : <span className="tag" style={{ fontSize: 11, background: '#fdecee', color: '#b0333f' }}>🔕 خاموش</span>}
+                                : <span className="tag" style={{ fontSize: 12, background: '#fdecee', color: '#b0333f' }}>🔕 خاموش</span>}
 
                             {(s.parents ?? []).length === 0 && s.sms.to_parent
-                                && <span className="tag" style={{ fontSize: 11, background: '#fff3d6', color: '#b9831a' }}>بدونِ شماره‌ی ولی</span>}
+                                && <span className="tag" style={{ fontSize: 12, background: '#fff3d6', color: '#b9831a' }}>بدونِ شماره‌ی ولی</span>}
                             {Array.isArray(s.sms.events)
-                                && <span className="tag tag-info" style={{ fontSize: 11 }}>{fa(s.sms.events.length)} رویدادِ خاص</span>}
+                                && <span className="tag tag-info" style={{ fontSize: 12 }}>{fa(s.sms.events.length)} رویدادِ خاص</span>}
 
                             <button type="button" className="btn btn-ghost btn-sm" onClick={() => edit(s)}>
                                 {openId === s.id ? 'بستن' : '⚙️ تنظیم'}
@@ -132,7 +132,7 @@ export default function StudentSmsAccess({ students = [], events = {}, schoolEve
                                         <input className="input" dir="ltr" value={draft.phone} maxLength={20}
                                             onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
                                             placeholder={(s.parents ?? [])[0] ?? '09xxxxxxxxx'} />
-                                        <div style={{ color: 'var(--muted)', fontSize: 11.5, marginTop: 4 }}>
+                                        <div style={{ color: 'var(--muted)', fontSize: 12, marginTop: 4 }}>
                                             اگر پر شود، پیامکِ ولی فقط به همین شماره می‌رود (جایگزینِ شماره‌های دیگر).
                                         </div>
                                     </div>

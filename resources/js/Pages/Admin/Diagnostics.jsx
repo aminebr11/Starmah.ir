@@ -74,7 +74,7 @@ export default function Diagnostics() {
                         {autoFail && (
                             <div className="dg-muted" style={{ background: '#fff4f4', border: '1px solid #f3c4c4', borderRadius: 10, padding: 10, margin: '8px 0' }}>
                                 <b>آخرین تلاشِ خودکار ناموفق بود ({autoFail.at}):</b>
-                                <pre dir="ltr" style={{ whiteSpace: 'pre-wrap', fontSize: 11.5, margin: '6px 0 0', maxHeight: 220, overflow: 'auto' }}>{autoFail.text}</pre>
+                                <pre dir="ltr" style={{ whiteSpace: 'pre-wrap', fontSize: 12, margin: '6px 0 0', maxHeight: 220, overflow: 'auto' }}>{autoFail.text}</pre>
                             </div>
                         )}
                         <button className="btn" onClick={() => { if (confirm('مایگریشن‌ها اجرا شوند؟ پیشنهاد: اول از پایگاه‌داده پشتیبان بگیرید.')) call('migrate', route('admin.diagnostics.migrate')); }} disabled={!!busy}>{busy === 'migrate' ? 'در حالِ اجرا…' : '🛠️ اجرای مایگریشن‌ها'}</button>

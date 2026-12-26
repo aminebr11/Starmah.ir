@@ -202,7 +202,7 @@ export default function Materials() {
                                     {i.url && <img src={i.url} alt={i.title} style={{ width: '100%', height: 110, objectFit: 'cover' }} />}
                                     <div style={{ padding: '8px 10px' }}>
                                         <div style={{ fontWeight: 700, fontSize: 13 }}>{i.title}</div>
-                                        <div style={{ color: 'var(--muted)', fontSize: 11 }}>{fa(i.date)} · 👁️ {fa(i.views_count)}</div>
+                                        <div style={{ color: 'var(--muted)', fontSize: 12 }}>{fa(i.date)} · 👁️ {fa(i.views_count)}</div>
                                         <StatusBadge item={i} />
                                         <button onClick={() => setEditing(i)} className="btn btn-ghost btn-sm" style={{ marginTop: 6, width: '100%', padding: '4px' }}>✏️ ویرایش</button>
                                         <button onClick={() => toggleVisible(i.id)} className="btn btn-ghost btn-sm" style={{ marginTop: 4, width: '100%', padding: '4px' }}>
@@ -285,13 +285,13 @@ function WorksheetPanel({ worksheets }) {
                         <div key={w.id} style={{ border: '1px solid var(--line)', borderRadius: 14, padding: 13 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                                 <b style={{ flex: 1 }}>{w.title}</b>
-                                <span className={`tag ${w.published ? 'tag-ok' : ''}`} style={{ fontSize: 11 }}>{w.published ? 'منتشر' : 'پیش‌نویس'}</span>
+                                <span className={`tag ${w.published ? 'tag-ok' : ''}`} style={{ fontSize: 12 }}>{w.published ? 'منتشر' : 'پیش‌نویس'}</span>
                             </div>
                             <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
                                 {[w.subject, w.grade, w.lesson_no ? `درس ${w.lesson_no}` : null].filter(Boolean).join(' · ')}
                                 {' · '}{fa(w.count)} سؤال{w.has_image ? ' · 🖼️' : ''}
                             </div>
-                            <div style={{ fontSize: 11.5, color: 'var(--muted-2)', marginTop: 4 }}>{fa(w.date)} · 📥 {fa(w.submissions)} پاسخ</div>
+                            <div style={{ fontSize: 12, color: 'var(--muted-2)', marginTop: 4 }}>{fa(w.date)} · 📥 {fa(w.submissions)} پاسخ</div>
                             <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
                                 <Link href={route('teacher.worksheets.show', w.id)} className="btn btn-ghost btn-sm">📄 مدیریت و پاسخ‌ها</Link>
                                 {w.can_edit !== false && <Link href={`${route('teacher.worksheets.show', w.id)}?edit=1`} className="btn btn-ghost btn-sm">✏️ ویرایش</Link>}
@@ -321,7 +321,7 @@ function StatusBadge({ item, inline }) {
     return (
         <span style={{
             display: 'inline-block', marginTop: inline ? 0 : 6, marginInlineStart: inline ? 6 : 0,
-            background: st.bg, color: st.fg, borderRadius: 8, padding: '2px 8px', fontSize: 11, fontWeight: 700,
+            background: st.bg, color: st.fg, borderRadius: 8, padding: '2px 8px', fontSize: 12, fontWeight: 700,
         }}>{st.t}</span>
     );
 }

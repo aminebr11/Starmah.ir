@@ -18,8 +18,8 @@ export default function SmartPerformance() {
                         <div style={{ opacity: .85, fontSize: 13 }}>امتیاز و پیشرفتِ تو در هر درس و سرفصل — نقاط قوت و ضعف</div>
                     </div>
                     <div style={{ display: 'flex', gap: 8 }}>
-                        <div style={{ background: 'rgba(0,0,0,.22)', borderRadius: 14, padding: '8px 14px', textAlign: 'center' }}><b style={{ fontSize: 20 }}>{fa(overallPct)}٪</b><div style={{ fontSize: 10.5, opacity: .85 }}>میانگین کل</div></div>
-                        <div style={{ background: 'rgba(0,0,0,.22)', borderRadius: 14, padding: '8px 14px', textAlign: 'center' }}><b style={{ fontSize: 20 }}>{fa(totalAnswered)}</b><div style={{ fontSize: 10.5, opacity: .85 }}>سؤال پاسخ‌داده</div></div>
+                        <div style={{ background: 'rgba(0,0,0,.22)', borderRadius: 14, padding: '8px 14px', textAlign: 'center' }}><b style={{ fontSize: 20 }}>{fa(overallPct)}٪</b><div style={{ fontSize: 12, opacity: .85 }}>میانگین کل</div></div>
+                        <div style={{ background: 'rgba(0,0,0,.22)', borderRadius: 14, padding: '8px 14px', textAlign: 'center' }}><b style={{ fontSize: 20 }}>{fa(totalAnswered)}</b><div style={{ fontSize: 12, opacity: .85 }}>سؤال پاسخ‌داده</div></div>
                     </div>
                 </div>
                 <Link href={route('student.smart.index')} className="k3-btn ghost" style={{ marginTop: 12, fontSize: 12.5 }}>← بازگشت به آزمون‌ها</Link>
@@ -54,8 +54,8 @@ export default function SmartPerformance() {
                                         <div style={{ height: 70, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
                                             <div style={{ width: 20, height: `${Math.max(8, e.percent)}%`, borderRadius: 6, background: hue(e.percent) }} />
                                         </div>
-                                        <div style={{ fontSize: 10.5, fontWeight: 800, marginTop: 3, color: hue(e.percent) }}>{fa(e.percent)}٪</div>
-                                        <div style={{ fontSize: 9, opacity: .6 }}>{e.date}</div>
+                                        <div style={{ fontSize: 12, fontWeight: 800, marginTop: 3, color: hue(e.percent) }}>{fa(e.percent)}٪</div>
+                                        <div style={{ fontSize: 12, opacity: .6 }}>{e.date}</div>
                                     </div>
                                 ))}
                             </div>
@@ -70,7 +70,7 @@ export default function SmartPerformance() {
                         <span style={{ width: 46, height: 46, borderRadius: 12, display: 'grid', placeItems: 'center', fontWeight: 900, color: '#fff', background: hue(s.pct) }}>{fa(s.pct)}٪</span>
                         <div style={{ flex: 1 }}>
                             <div style={{ fontWeight: 900, fontSize: 16 }}>{s.name}</div>
-                            <div style={{ fontSize: 11.5, opacity: .7 }}>{fa(s.total)} سؤال · {s.pct >= 70 ? 'مسلط 🌟' : s.pct >= 50 ? 'در حال پیشرفت 📈' : 'نیاز به تمرین 💪'}</div>
+                            <div style={{ fontSize: 12, opacity: .7 }}>{fa(s.total)} سؤال · {s.pct >= 70 ? 'مسلط 🌟' : s.pct >= 50 ? 'در حال پیشرفت 📈' : 'نیاز به تمرین 💪'}</div>
                         </div>
                     </div>
                     {/* سرفصل‌ها */}
