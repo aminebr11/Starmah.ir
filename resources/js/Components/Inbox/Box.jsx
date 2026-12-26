@@ -15,7 +15,7 @@ const KINDS = [['all', 'همه'], ['family', '👪 خانواده‌ها'], ['st
  * family = داخلِ «بخشِ والدین» (پشتِ رمز)؛ همان مؤلفه با نشانیِ خودش.
  */
 export default function InboxBox({ family = false }) {
-    const { inbox, thread = null, topics = {}, classes = [], canGroup = false, sms = null } = usePage().props;
+    const { inbox, thread = null, topics = {}, classes = [], canStart = false, sms = null } = usePage().props;
     const { threads = [], counts = {} } = inbox || {};
     const page = family ? '/family' : '/messages';
     const api = family ? '/family/messages' : '/messages';
@@ -60,7 +60,7 @@ export default function InboxBox({ family = false }) {
         if (cls && !(t.classes || []).includes(Number(cls))) return false;
         return filter === 'unread' ? t.unread > 0 : filter === 'waiting' ? t.waiting : filter === 'unseen' ? t.unseen > 0 : true;
     }), [threads, kind, cls, filter]);
-    const rich = canGroup || threads.length > 8;
+    const rich = canStart || threads.length > 8;
     const has = (k) => k === 'all' || threads.some((t) => (k === 'pinned' ? t.pinned : k === 'archived' ? t.archived : t.kind === k));
 
     const Kpi = ({ k, n, t, tone }) => (
@@ -83,7 +83,7 @@ export default function InboxBox({ family = false }) {
                     <div className="ib-find">
                         <input type="search" value={find.q} onChange={(e) => setFind({ ...find, q: e.target.value })} placeholder="🔎 جست‌وجوی نام یا متنِ پیام…" aria-label="جست‌وجو در پیام‌ها" />
                         <button type="button" className={more ? 'on' : ''} aria-expanded={more} onClick={() => setMore(!more)}>فیلتر</button>
-                        {canGroup && <button type="button" className="ib-new" onClick={() => setPicker(true)}>＋ پیامِ تازه</button>}
+                        {canStart && <button type="button" className="ib-new" onClick={() => setPicker(true)}>＋ پیامِ تازه</button>}
                     </div>
                     {more && (
                         <div className="ib-more">
@@ -113,7 +113,7 @@ export default function InboxBox({ family = false }) {
                             )}
                             {list.length === 0 && (
                                 <div className="ib-empty">
-                                    {threads.length ? 'با این فیلتر گفت‌وگویی نیست.' : canGroup ? 'هنوز گفت‌وگویی نیست. با «پیامِ تازه» شروع کنید.' : 'هنوز کسی برای گفت‌وگو نیست.'}
+                                    {threads.length ? 'با این فیلتر گفت‌وگویی نیست.' : canStart ? 'هنوز گفت‌وگویی نیست. با «پیامِ تازه» شروع کنید.' : 'هنوز کسی برای گفت‌وگو نیست.'}
                                     {(filter || kind !== 'all' || cls) && <button type="button" onClick={() => { setFilter(''); setKind('all'); setCls(''); }}>نمایشِ همه</button>}
                                 </div>
                             )}
@@ -140,7 +140,7 @@ export default function InboxBox({ family = false }) {
                     )}
                 </section>
 
-                {thread ? <Thread key={thread.key} thread={thread} info={threads.find((t) => t.key === thread.key)} topics={topics} api={api} page={page} close={close} staff={canGroup} sms={sms} />
+                {thread ? <Thread key={thread.key} thread={thread} info={threads.find((t) => t.key === thread.key)} topics={topics} api={api} page={page} close={close} staff={canStart} sms={sms} />
                     : <section className="ib-thread ib-blank"><div><span>💬</span>یک گفت‌وگو را باز کنید.<small>✓ یعنی فرستاده شد، ✓✓ یعنی خوانده شد.</small></div></section>}
             </div>
 

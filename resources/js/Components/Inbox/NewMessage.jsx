@@ -15,13 +15,15 @@ export const KIND = { family: '👪 خانواده‌ها', student: '🎒 دا�
 export default function NewMessage({ close, open, classes }) {
     const people = usePeople();
     const [q, setQ] = useState('');
-    const [kind, setKind] = useState('family');
+    const [pick, setKind] = useState('family');
     const [cls, setCls] = useState('');
     useEffect(() => {
         const esc = (e) => e.key === 'Escape' && close();
         window.addEventListener('keydown', esc);
         return () => window.removeEventListener('keydown', esc);
     }, []);
+    const kinds = Object.entries(KIND).filter(([k]) => (people || []).some((p) => p.kind === k));
+    const kind = kinds.some(([k]) => k === pick) ? pick : kinds[0]?.[0];
     const list = (people || []).filter((p) => (q ? plain(p.name).includes(plain(q)) : p.kind === kind) && (!cls || (p.classes || []).includes(Number(cls))));
 
     return (
@@ -30,7 +32,7 @@ export default function NewMessage({ close, open, classes }) {
                 <header><b>به چه کسی پیام می‌دهید؟</b><button type="button" onClick={close} aria-label="بستن">✕</button></header>
                 <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="نام را بنویسید…" aria-label="نامِ گیرنده" />
                 <div className="ib-kinds">
-                    {Object.entries(KIND).map(([k, t]) => <button type="button" key={k} className={!q && kind === k ? 'on' : ''} onClick={() => { setKind(k); setQ(''); }}>{t}</button>)}
+                    {kinds.length > 1 && kinds.map(([k, t]) => <button type="button" key={k} className={!q && kind === k ? 'on' : ''} onClick={() => { setKind(k); setQ(''); }}>{t}</button>)}
                     {classes.length > 1 && <select value={cls} onChange={(e) => setCls(e.target.value)} aria-label="کلاس"><option value="">همه‌ی کلاس‌ها</option>{classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
                 </div>
                 <div className="ib-pick">

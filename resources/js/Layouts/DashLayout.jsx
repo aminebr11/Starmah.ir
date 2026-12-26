@@ -111,7 +111,7 @@ function groupMenu(menu) {
 }
 
 // مقصدهای نوارِ پایینِ موبایل، به ترتیبِ اولویت (هر نقش هرکدام را داشت)
-const BOTTOM_PRIORITY = ['home', 'class', 'students', 'teachers', 'schools', 'studio', 'missions', 'messages', 'notices', 'reports'];
+const BOTTOM_PRIORITY = ['home', 'class', 'students', 'teachers', 'schools', 'missions', 'messages', 'studio', 'notices', 'reports'];
 const BOTTOM_LABEL = { homework: 'تکلیف', review: 'مرور', gameworld: 'بازی‌ها', smart: 'آزمون', board: 'رقابت', practice: 'مأموریت', home: 'خانه', class: 'کلاس', students: 'دانش‌آموزان', teachers: 'معلم‌ها', schools: 'مدارس', studio: 'بازی‌ها', missions: 'مأموریت', messages: 'پیام‌ها', notices: 'اعلان‌ها', reports: 'گزارش' };
 
 /**
@@ -169,7 +169,7 @@ export function ClayDash({
                 <nav className="cd-tabs" aria-label="بخش‌ها" {...navOff}>
                     {groups.map((g) => (
                         <Link key={g.label || g.items[0].key} href={g.items[0].href} className={g === current ? 'on' : ''}>
-                            <Icon name={icon(g.items[0])} />{g.label || g.items[0].label}
+                            <Icon name={icon(g.items[0])} />{g.label || g.items[0].label}{g !== current && g.items.filter((m) => m.key === 'messages').map(badge)}
                         </Link>
                     ))}
                 </nav>

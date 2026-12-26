@@ -78,6 +78,12 @@ class Inbox
         return $this->mode === 'staff';
     }
 
+    /** مخاطب‌های زیاد دارد و باید از پنجره‌ی «پیامِ تازه» انتخاب کند (والد و دانش‌آموز همه را در فهرست می‌بینند). */
+    public function canStart(): bool
+    {
+        return in_array($this->mode, ['staff', 'super'], true);
+    }
+
     public function isManager(): bool
     {
         return $this->mode === 'staff' && ! $this->me->hasRole(Roles::TEACHER);
@@ -138,6 +144,12 @@ class Inbox
     private function noteTheirsSql(): string
     {
         return $this->mode === 'family' ? 'from_parent = 0' : 'from_parent = 1';
+    }
+
+    /** پیامِ گروهی و گزارشِ هفتگیِ خودکار «پاسخ» به سؤالِ والد حساب نمی‌شود. */
+    private static function replySql(bool $notes = false): string
+    {
+        return (self::ready() ? 'batch_id is null' : '1 = 1') . ($notes ? " and (title is null or title not like '📬%')" : '');
     }
 
     public static function noteKey(int $student, ?int $staff): string
@@ -245,12 +257,29 @@ class Inbox
         return $schoolId ? User::role(Roles::SCHOOL_ADMIN)->where('school_id', $schoolId)->orderBy('id')->get(['id', 'name', 'avatar']) : collect();
     }
 
+    /** @var array<int,?User> */
+    private array $users = [];
+
+    /** نام و نقشِ همه‌ی طرف‌ها با یک پرس‌وجو. */
+    private function load(array $keys): void
+    {
+        $ids = [];
+        foreach ($keys as $k) {
+            [, $a, $b] = self::parseKey($k);
+            array_push($ids, $a, (int) $b);
+        }
+        if ($need = array_diff(array_unique(array_filter($ids)), array_keys($this->users))) {
+            $this->users += User::with('roles:id,name')->whereIn('id', $need)->get(['id', 'name', 'avatar'])->keyBy('id')->all() + array_fill_keys($need, null);
+        }
+    }
+
     /** نام و نقشِ گفت‌وگویی که طرفش دیگر در فهرستِ مخاطب‌ها نیست (کلاس عوض شده، معلمِ پارسال و …). */
     private function formerPerson(string $key): array
     {
         [$t, $a, $b] = self::parseKey($key);
         $family = $t === 'f' && $this->mode === 'staff';
-        $u = User::with('roles:id,name')->find($family || $t === 'u' ? $a : $b, ['id', 'name', 'avatar']);
+        $this->load([$key]);
+        $u = $this->users[$family || $t === 'u' ? $a : $b] ?? null;
         $roles = $u?->roles->pluck('name')->all() ?? [];
         $role = match (true) {
             $family => 'خانواده',
@@ -263,7 +292,7 @@ class Inbox
         };
 
         return ['key' => $key, 'kind' => $family ? 'family' : ($role === 'دانش‌آموز' ? 'student' : 'staff'), 'name' => ($family ? 'خانواده‌ی ' : '') . ($u?->name ?? 'مدرسه'),
-            'role' => $role, 'sub' => $t === 'f' && ! $family ? 'درباره‌ی ' . (User::whereKey($a)->value('name') ?? 'فرزند') : null, 'classes' => [], 'photo' => $u?->avatar_url];
+            'role' => $role, 'sub' => $t === 'f' && ! $family ? 'درباره‌ی ' . (($this->users[$a] ?? null)?->name ?? 'فرزند') : null, 'classes' => [], 'photo' => $u?->avatar_url];
     }
 
     private function person(string $key): array
@@ -298,30 +327,34 @@ class Inbox
         $rows = [];
         $sum = fn (string $w) => "sum(case when $w then 1 else 0 end)";
         $add = function (string $key, object $g, string $src) use (&$rows) {
-            $r = $rows[$key] ?? ['sent' => 0, 'received' => 0, 'unread' => 0, 'unseen' => 0, 'sent30' => 0, 'received30' => 0, 'ids' => []];
+            $r = $rows[$key] ?? ['sent' => 0, 'received' => 0, 'unread' => 0, 'unseen' => 0, 'sent30' => 0, 'received30' => 0, 'ids' => [], 'in' => ['', 0], 'out' => ['', 0]];
             foreach (['sent', 'received', 'unread', 'unseen', 'sent30', 'received30'] as $f) {
                 $r[$f] += (int) $g->$f;
             }
             $r['ids'][] = [$src, (int) $g->last_id];
+            $r['in'] = max($r['in'], [(string) $g->in_at, (int) $g->in_id]);
+            $r['out'] = max($r['out'], [(string) $g->out_at, (int) $g->out_id]);
             $rows[$key] = $r;
         };
 
         $m = $this->noteMineSql();
         $t = $this->noteTheirsSql();
         $st = self::staffSql();
-        $agg = fn ($mine, $theirs) => 'max(id) as last_id, ' . $sum($mine) . ' as sent, ' . $sum($theirs) . ' as received, '
+        $agg = fn ($mine, $theirs, $reply) => "max(id) as last_id, max(case when $theirs then created_at end) as in_at, max(case when $theirs then id end) as in_id, "
+            . "max(case when $mine and $reply then created_at end) as out_at, max(case when $mine and $reply then id end) as out_id, " . $sum($mine) . ' as sent, ' . $sum($theirs) . ' as received, '
             . $sum("$theirs and read_at is null") . ' as unread, ' . $sum("$mine and read_at is null") . ' as unseen, '
             . $sum("$mine and created_at >= '$since'") . ' as sent30, ' . $sum("$theirs and created_at >= '$since'") . ' as received30';
-        foreach ($this->notes()->toBase()->selectRaw("student_id, $st as staff, " . $agg($m, $t))->groupBy('student_id', DB::raw($st))->get() as $g) {
+        foreach ($this->notes()->toBase()->selectRaw("student_id, $st as staff, " . $agg($m, $t, self::replySql(true)))->groupBy('student_id', DB::raw($st))->get() as $g) {
             $add($this->keyOfNote($g), $g, 'n');
         }
         $id = (int) $this->me->id;
-        foreach ($this->messages()->toBase()->selectRaw('sender_id, recipient_id, student_id, ' . $agg("sender_id = $id", "recipient_id = $id"))
+        foreach ($this->messages()->toBase()->selectRaw('sender_id, recipient_id, student_id, ' . $agg("sender_id = $id", "recipient_id = $id", self::replySql()))
             ->groupBy('sender_id', 'recipient_id', 'student_id')->get() as $g) {
             $add($this->keyOfMessage($g), $g, 'm');
         }
 
         $last = $this->lastOf($rows);
+        $this->load(array_keys(array_diff_key($rows, $this->people())));
         $states = DbSchema::hasTable('conversation_states') ? ConversationState::where('user_id', $this->me->id)->get()->keyBy('key') : collect();
         $threads = [];
         foreach ($rows as $key => $r) {
@@ -330,8 +363,8 @@ class Inbox
             $archived = $s?->archived_at && $l && $l['at'] <= $s->archived_at->timestamp;
             $threads[] = $this->person($key) + ['last' => $l, 'unread' => $r['unread'], 'unseen' => $r['unseen'], 'sent' => $r['sent'], 'received' => $r['received'],
                 'pinned' => (bool) $s?->pinned, 'archived' => $archived,
-                // «منتظرِ پاسخ»: آخرین حرف را طرفِ مقابل زده. بایگانی یعنی «پاسخ لازم ندارد».
-                'waiting' => ! $archived && $l && ! $l['mine'] && $r['received'] > 0];
+                // «منتظرِ پاسخ»: بعد از آخرین حرفِ طرفِ مقابل، من پاسخی ننوشته‌ام. بایگانی یعنی «پاسخ لازم ندارد».
+                'waiting' => ! $archived && $r['received'] > 0 && $r['in'] > $r['out']];
         }
         // خانواده و دانش‌آموز چند مخاطبِ مشخص دارند: از اول در فهرست باشند تا شروعِ گفت‌وگو یک لمس باشد
         if (in_array($this->mode, ['family', 'student'], true)) {
@@ -361,12 +394,12 @@ class Inbox
         }
         $all = [];
         foreach (array_chunk($ids['n'], 500) as $c) {
-            foreach (ParentNote::whereIn('id', $c)->get() as $n) {
+            foreach (ParentNote::whereIn('id', $c)->with('sender:id,name')->get() as $n) {
                 $all[] = [$this->keyOfNote($n), $this->noteRow($n)];
             }
         }
         foreach (array_chunk($ids['m'], 500) as $c) {
-            foreach (Message::withoutGlobalScopes()->whereIn('id', $c)->get() as $m) {
+            foreach (Message::withoutGlobalScopes()->whereIn('id', $c)->with('sender:id,name')->get() as $m) {
                 $all[] = [$this->keyOfMessage($m), $this->messageRow($m)];
             }
         }
@@ -713,6 +746,8 @@ class Inbox
             ->concat($this->messages()->where('recipient_id', $this->me->id)->whereNull('read_at')->with('sender:id,name')->latest('id')->limit(300)->get()
                 ->map(fn ($m) => ['key' => $this->keyOfMessage($m)] + $this->messageRow($m)));
 
+        $this->load($rows->pluck('key')->unique()->all());
+
         return $rows->groupBy('key')->map(fn ($g, $key) => collect($this->formerPerson($key))->only(['name', 'role', 'kind', 'sub'])->all()
             + ['key' => $key, 'n' => $g->count(), 'last' => $g->sortByDesc('at')->first(), 'items' => $g->sortBy('at')->values()->all()])
             ->sortByDesc(fn ($r) => $r['last']['at'])->take($limit)->values()->all();
@@ -748,23 +783,23 @@ class Inbox
                 $this->tally($S[$g->t], $sent, $g);
             }
         }
-        // «بی‌پاسخ»: گفت‌وگوهایی که آخرین پیامشان از خانواده یا دانش‌آموز است
-        $last = ParentNote::whereRaw("$st in (" . implode(',', array_map('intval', $ids)) . ')')->toBase()->selectRaw("$st as t, student_id, max(id) as id")->groupBy(DB::raw($st), 'student_id')->get();
-        foreach ($last->groupBy('t') as $t => $g) {
-            $S[$t]['families'] = $g->count();
-        }
-        foreach (ParentNote::whereIn('id', $last->pluck('id'))->where('from_parent', true)->get(['id', 'created_at', self::ready() ? 'staff_id' : 'sender_id']) as $n) {
-            if ($n->staff_id && isset($S[$n->staff_id])) {
-                $this->waits($S[$n->staff_id], $n->created_at);
+        // «بی‌پاسخ»: بعد از آخرین پیامِ خانواده یا دانش‌آموز، معلم پاسخی ننوشته است
+        $reply = self::replySql(true);
+        foreach (ParentNote::whereRaw("$st in (" . implode(',', array_map('intval', $ids)) . ')')->toBase()->selectRaw("$st as t, student_id, "
+            . "max(case when from_parent = 1 then id end) as in_id, max(case when from_parent = 1 then created_at end) as in_at, max(case when from_parent = 0 and $reply then id end) as out_id")
+            ->groupBy(DB::raw($st), 'student_id')->get() as $g) {
+            $S[$g->t]['families']++;
+            if ($g->in_id > (int) $g->out_id) {
+                $this->waits($S[$g->t], Carbon::parse($g->in_at));
             }
         }
         $pairs = [];
         foreach (Message::withoutGlobalScopes()->where(fn ($w) => $w->whereIn('sender_id', $ids)->orWhereIn('recipient_id', $ids))->whereNotNull('recipient_id')
             ->whereNotIn('sender_id', $admins)->whereNotIn('recipient_id', $admins)->toBase()
-            ->selectRaw('sender_id, recipient_id, max(created_at) as at')->groupBy('sender_id', 'recipient_id')->get() as $g) {
+            ->selectRaw('sender_id, recipient_id, max(created_at) as at, max(case when ' . self::replySql() . ' then created_at end) as said')->groupBy('sender_id', 'recipient_id')->get() as $g) {
             $t = isset($S[$g->recipient_id]) ? $g->recipient_id : $g->sender_id;
             $o = $t == $g->recipient_id ? $g->sender_id : $g->recipient_id;
-            $pairs["$t-$o"][$t == $g->recipient_id ? 'in' : 'out'] = $g->at;
+            $pairs["$t-$o"][$t == $g->recipient_id ? 'in' : 'out'] = $t == $g->recipient_id ? $g->at : $g->said;
         }
         foreach ($pairs as $k => $p) {
             if (isset($p['in']) && $p['in'] > ($p['out'] ?? '')) {

@@ -190,6 +190,13 @@ class InboxTest extends TestCase
         $r = $stats['rows'][0];
         $this->assertSame([2, 1, 1, 1, 1], [$r['sent'], $r['seen'], $r['received'], $r['unread'], $r['waiting']]);
         $this->assertStringNotContainsString('خصوصی', json_encode($stats, JSON_UNESCAPED_UNICODE));
+        // پیامِ گروهیِ بعدی، سؤالِ والد را «پاسخ‌داده» نمی‌کند؛ پاسخِ واقعی می‌کند
+        $box->sendGroup([$this->f($this->teacher)], 'یادآوریِ عمومی', null);
+        $this->assertSame(1, Inbox::for($this->teacher)->overview()['counts']['waiting']);
+        $this->assertSame(1, Inbox::for($this->admin)->stats()['rows'][0]['waiting']);
+        $this->say($this->teacher, $this->f($this->teacher), 'پاسخِ شما');
+        $this->assertSame(0, Inbox::for($this->teacher)->overview()['counts']['waiting']);
+        $this->assertSame(0, Inbox::for($this->admin)->stats()['rows'][0]['waiting']);
         $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
         Inbox::for($this->teacher)->stats();
     }

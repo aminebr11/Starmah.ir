@@ -65,6 +65,7 @@ class MessageController extends Controller
             'thread' => $thread,
             'inbox' => fn () => $box->overview(),
             'topics' => Inbox::TOPICS,
+            'canStart' => $box->canStart(),
             'canGroup' => $box->isStaff() && Inbox::ready(),
         ];
     }
