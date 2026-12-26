@@ -193,8 +193,7 @@ class AssistantService
                 $ids = User::whereHas('classrooms', fn ($q) => $q->where('teacher_id', $user->id))->pluck('id');
                 $tile('🏫', 'کلاس', \App\Models\Classroom::where('teacher_id', $user->id)->count());
                 $tile('🎓', 'دانش‌آموز', $ids->count());
-                $tile('💬', 'پیامِ تازه‌ی والدین', \App\Models\ParentNote::whereIn('student_id', $ids)
-                    ->where('from_parent', true)->whereNull('read_at')->count());
+                $tile('💬', 'پیامِ نخوانده', Inbox::unreadCount($user));
                 $tile('📥', 'کاربرگِ ۲ هفته', \App\Models\WorksheetSubmission::whereHas('worksheet', fn ($q) => $q->where('teacher_id', $user->id))
                     ->whereNotNull('file_path')->where('updated_at', '>=', now()->subDays(14))->count());
             }, null, 'نمای معلم');
@@ -463,11 +462,10 @@ class AssistantService
 
             // کارهای روی میز — همان چیزهایی که در زنگوله هم می‌آیند
             $add(function () use ($user, &$lines, $studentIds) {
-                $pending = \App\Models\ParentNote::whereIn('student_id', $studentIds)
-                    ->where('from_parent', true)->whereNull('read_at')->count();
+                $pending = Inbox::unreadCount($user);
                 $subs = \App\Models\WorksheetSubmission::whereHas('worksheet', fn ($q) => $q->where('teacher_id', $user->id))
                     ->whereNotNull('file_path')->where('updated_at', '>=', now()->subDays(14))->count();
-                $lines[] = "پیامِ خوانده‌نشده‌ی والدین: {$pending} · کاربرگِ ارسالیِ دو هفته‌ی اخیر: {$subs}";
+                $lines[] = "پیامِ خوانده‌نشده: {$pending} · کاربرگِ ارسالیِ دو هفته‌ی اخیر: {$subs}";
             }, 'پیام و کاربرگ');
         } elseif ($user->hasRole(Roles::SCHOOL_ADMIN)) {
             // پیش از این مدیر هیچ داده‌ای در زمینه نداشت و دستیار با اینکه

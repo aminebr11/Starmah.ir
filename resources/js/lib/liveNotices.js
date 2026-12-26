@@ -13,7 +13,7 @@ import axios from 'axios';
  * یگانه است: هر چند زنگوله در صفحه باشد، فقط یک حلقه اجرا می‌شود.
  */
 const EVERY = 30000;
-const FULL_RELOAD = ['/notices', '/messages', '/family-notes'];
+const FULL_RELOAD = ['/notices'];
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 
 let started = false;
@@ -82,7 +82,7 @@ function refresh() {
     const path = window.location.pathname;
     const full = FULL_RELOAD.some((p) => path === p || path.startsWith(p + '/'));
     router.reload({
-        only: full ? undefined : ['notifications', 'unreadNotices', 'dashNotices', 'alarms', 'announcements'],
+        only: full ? undefined : ['notifications', 'unreadNotices', 'dashNotices', 'alarms', 'announcements', 'unreadMessages', 'familyNew', 'thread', 'inbox'],
         preserveScroll: true, preserveState: true, async: true,
     });
 }

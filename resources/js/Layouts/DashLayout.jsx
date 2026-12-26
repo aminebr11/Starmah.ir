@@ -14,13 +14,13 @@ import UiSwitch from '@/Components/UiSwitch';
  * props: title, roleLabel, menu:[{key,label,icon,href}], active, children
  */
 export default function DashLayout({ title, roleLabel, menu = [], active = '', children, actions = null }) {
-    const { auth, unreadNotices = 0, smartLab = false, onlineClass = false, onlineSup = false, avatarUrl = null, school = null, ui = 'classic', worksheetsPending = 0, audioPending = 0 } = usePage().props;
+    const { auth, unreadNotices = 0, smartLab = false, onlineClass = false, onlineSup = false, avatarUrl = null, school = null, ui = 'classic', worksheetsPending = 0, audioPending = 0, unreadMessages = 0 } = usePage().props;
     const [open, setOpen] = useState(false);
     // آیتم‌هایی که flag: 'smart' دارند فقط وقتی ماژول فعال است نمایش داده می‌شوند
     menu = menu.filter((m) => !m.flag || (m.flag === 'smart' && smartLab) || (m.flag === 'online' && onlineClass) || (m.flag === 'onlineSup' && onlineSup));
 
     if (ui === 'clay') {
-        return <ClayDash {...{ title, roleLabel, menu, active, children, actions }} badges={{ wsinbox: worksheetsPending, audio: audioPending }} />;
+        return <ClayDash {...{ title, roleLabel, menu, active, children, actions }} badges={{ wsinbox: worksheetsPending, audio: audioPending, messages: unreadMessages }} />;
     }
 
     return (
@@ -48,6 +48,7 @@ export default function DashLayout({ title, roleLabel, menu = [], active = '', c
                             <Link key={m.key} href={m.href} className={active === m.key ? 'active' : ''} onClick={() => setOpen(false)}>
                                 <span className="ic">{m.icon}</span>{m.label}
                                 {m.key === 'notices' && unreadNotices > 0 && <span className="nav-badge">{unreadNotices}</span>}
+                                {m.key === 'messages' && unreadMessages > 0 && <span className="nav-badge">{unreadMessages}</span>}
                                 {m.key === 'wsinbox' && worksheetsPending > 0 && <span className="nav-badge">{worksheetsPending}</span>}
                                 {m.key === 'audio' && audioPending > 0 && <span className="nav-badge">{audioPending}</span>}
                             </Link>
@@ -271,6 +272,7 @@ export const adminMenu = [
     { key: 'mahoo', label: 'ماهو (دستیار)', icon: '🌙', href: '/admin/mahoo' },
     { key: 'bot', label: 'باتِ بله و تلگرام', icon: '🤖', href: '/admin/bot' },
     { key: 'users', label: 'کاربران و شماره‌ها', icon: '👥', href: '/admin/users' },
+    { key: 'messages', label: 'پیام‌ها', icon: '💬', href: '/messages' },
     { key: 'sms', label: 'سامانه‌ی پیامک', icon: '📩', href: '/admin/sms' },
     { key: 'integrations', label: 'درگاه‌ها (پیامک/پرداخت)', icon: '🔌', href: '/admin/integrations' },
     { key: 'settings', label: 'تنظیمات پلتفرم', icon: '⚙️', href: '/admin/settings' },
@@ -295,10 +297,9 @@ export const schoolMenu = [
     { key: 'bot', label: 'باتِ بله و تلگرام', icon: '🤖', href: '/bot' },
 
     { divider: 'ارتباط و گزارش' },
-    { key: 'familynotes', label: 'پیامِ محرمانه به والدین', icon: '🔐', href: '/family-notes' },
-    { key: 'announcements', label: 'اطلاعیه‌ها', icon: '📢', href: '/school/announcements' },
-    { key: 'messages', label: 'ارتباط با والدین/معلم', icon: '💬', href: '/messages' },
-    { key: 'sms', label: 'سامانه‌ی پیامک', icon: '📩', href: '/school/sms' },
+    // گفت‌وگو، پیامِ گروهی، اطلاعیه، پیامک و آمار همه زبانه‌های همین‌اند (Components/Inbox/Tabs)
+    { key: 'messages', label: 'پیام‌ها', icon: '💬', href: '/messages' },
+    { key: 'notices', label: 'اعلان‌ها', icon: '📢', href: '/notices' },
     { key: 'reports', label: 'گزارش‌ها', icon: '📈', href: '/school/reports' },
     { key: 'early', label: 'هشدارِ زودهنگام', icon: '🚨', href: '/school/early-warning' },
     { key: 'visits', label: 'بازدید و مشارکت', icon: '👁️', href: '/school/visits' },
@@ -306,7 +307,7 @@ export const schoolMenu = [
 
 export const parentMenu = [
     { key: 'home', label: 'وضعیتِ فرزندِ من', icon: '📊', href: '/parent' },
-    { key: 'messages', label: 'ارتباط با معلم/مدرسه', icon: '💬', href: '/messages' },
+    { key: 'messages', label: 'پیام‌ها', icon: '💬', href: '/messages' },
     { key: 'notices', label: 'اعلان‌ها', icon: '📢', href: '/notices' },
 ];
 
@@ -350,9 +351,7 @@ export const teacherMenu = [
     { key: 'visits', label: 'بازدید و مشارکت', icon: '👁️', href: '/teacher/visits' },
 
     { divider: 'ارتباط' },
-    { key: 'messages', label: 'پیام به والدین و مدیر', icon: '💬', href: '/messages' },
-    { key: 'familynotes', label: 'پیامِ محرمانه به والدین', icon: '🔐', href: '/family-notes' },
-    { key: 'sms', label: 'پیامک به اولیا', icon: '📩', href: '/teacher/sms' },
+    { key: 'messages', label: 'پیام‌ها', icon: '💬', href: '/messages' },
     { key: 'bot', label: 'باتِ بله و تلگرام', icon: '🤖', href: '/bot' },
     { key: 'notices', label: 'اعلان‌ها', icon: '📢', href: '/notices' },
 ];

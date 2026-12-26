@@ -3,7 +3,6 @@
 namespace Tests\Feature\Assistant;
 
 use App\Models\AttendanceRecord;
-use App\Models\Message;
 use App\Models\Mission;
 use App\Models\ParentNote;
 use App\Models\Setting;
@@ -116,8 +115,9 @@ class MahooDeskTest extends TestCase
         $this->assertSame('message_teacher', $r['action']['kind']);
         $this->assertContains('متن: سارا فردا کمی دیر می‌رسد (ساعتِ ۸)', $r['action']['lines']);   // عینِ نوشته‌ی خودش
         $this->ok($mom, $r);
-        $msg = Message::firstOrFail();
-        $this->assertSame([$mom->id, $this->teacher->id], [$msg->sender_id, $msg->recipient_id]);
+        // پیامِ والد در گفت‌وگوی خانواده‌ی همان فرزند با همان معلم می‌نشیند (Inbox)
+        $msg = ParentNote::latest('id')->first();
+        $this->assertSame([$mom->id, $this->teacher->id, $this->sara->id, true], [$msg->sender_id, $msg->staff_id, $msg->student_id, $msg->from_parent]);
 
         // پیامِ نخوانده در کارهای روی میزِ معلم می‌آید
         $todo = collect($this->actingAs($this->teacher)->getJson(route('assistant.hello'))->assertOk()->json('todo'));

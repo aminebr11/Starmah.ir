@@ -4,10 +4,8 @@ namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
 use App\Models\FamilyCheer;
-use App\Models\ParentNote;
 use App\Models\User;
 use App\Services\AnalyticsService;
-use App\Support\Jalali;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -16,7 +14,7 @@ use Inertia\Response;
 
 /**
  * «بخشِ والدین» داخلِ پرتالِ دانش‌آموز — با رمزِ مخصوصِ والدین قفل است.
- * بعد از بازشدن: گزارشِ محرمانه‌ی فرزند + پیام‌های محرمانه‌ی معلم/مدیر + پاسخِ والد.
+ * بعد از بازشدن: گزارشِ محرمانه‌ی فرزند + گفت‌وگو با معلم و مدیر (Inbox::familyOf).
  */
 class FamilyController extends Controller
 {
@@ -34,24 +32,11 @@ class FamilyController extends Controller
         $payload = ['unlocked' => $unlocked, 'hasPin' => $hasPin];
 
         if ($unlocked) {
-            // ورودِ والد → پیام‌های کادرِ مدرسه خوانده‌شده علامت می‌خورند
-            ParentNote::where('student_id', $user->id)->where('from_parent', false)
-                ->whereNull('read_at')->update(['read_at' => now()]);
-
             $payload['report'] = $analytics->childReport($user, forFamily: true);
             $payload['summary'] = rescue(fn () => \App\Support\FamilySummary::for($user), null);
             $payload['today'] = \App\Support\Today::for($user);
             $payload['cheers'] = FamilyCheer::panelFor($user);
-            $payload['notes'] = ParentNote::where('student_id', $user->id)
-                ->with('sender:id,name')->latest()->limit(50)->get()
-                ->map(fn ($n) => [
-                    'id' => $n->id,
-                    'from_parent' => $n->from_parent,
-                    'sender' => $n->from_parent ? 'والدِ دانش‌آموز' : ($n->sender?->name ?? 'مدرسه'),
-                    'title' => $n->title,
-                    'body' => $n->body,
-                    'date' => Jalali::format($n->created_at, true),
-                ])->values();
+            $payload += \App\Http\Controllers\MessageController::payload(\App\Services\Inbox::familyOf($user), $request);
         }
 
         if ($unlocked && \App\Models\ScreenTime::ready()) {
@@ -121,23 +106,5 @@ class FamilyController extends Controller
         }
 
         return back();
-    }
-
-    /** پاسخِ والد به مدرسه (فقط وقتی قفل باز است). */
-    public function reply(Request $request): RedirectResponse
-    {
-        $user = $request->user();
-        abort_unless($request->session()->get($this->sessionKey($user->id), false), 403);
-        $data = $request->validate(['body' => ['required', 'string', 'max:2000']]);
-
-        ParentNote::create([
-            'school_id' => $user->school_id,
-            'student_id' => $user->id,
-            'sender_id' => null,
-            'from_parent' => true,
-            'body' => $data['body'],
-        ]);
-
-        return back()->with('flash', 'پیامِ شما برای مدرسه ارسال شد ✅');
     }
 }

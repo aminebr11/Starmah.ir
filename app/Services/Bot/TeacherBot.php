@@ -195,7 +195,7 @@ class TeacherBot
         // پاسخ به پیامِ دانش‌آموز/والدین؟
         if ($mw = Cache::pull($this->key('mwait'))) {
             if (! preg_match('/^\/?(لغو|cancel)$/u', $n)) {
-                $this->replyMessage($chat, $user, (int) $mw, $text);
+                $this->replyMessage($chat, $user, (string) $mw, $text);
             } else {
                 $this->api->send($chat, '👌 باشد.');
             }
@@ -602,10 +602,10 @@ class TeacherBot
                 return;
             case 'msg':  // 📨 پیام‌ها: msg:r:فرستنده (پاسخ) · msg:k:فرستنده (خواندم)
                 if ($a === 'r') {
-                    Cache::put($this->key('mwait'), (int) $b, now()->addMinutes(10));
+                    Cache::put($this->key('mwait'), self::talkKey($b), now()->addMinutes(10));
                     $this->api->send($chat, '✍️ پاسخت را بنویس (برای انصراف «لغو»):');
                 } else {
-                    \App\Models\Message::where('recipient_id', $user->id)->where('sender_id', (int) $b)->whereNull('read_at')->update(['read_at' => now()]);
+                    \App\Services\Inbox::for($user)->markRead(self::talkKey($b));
                     $this->inbox($chat, $user, $msgId);
                 }
 
@@ -1422,8 +1422,8 @@ class TeacherBot
     /** 📨 پیام‌های خوانده‌نشده (سؤال‌های بچه‌ها و والدین) با دکمه‌ی پاسخ. */
     private function inbox(string $chat, User $user, int $msgId): void
     {
-        $msgs = \App\Models\Message::where('recipient_id', $user->id)->whereNull('read_at')->with('sender:id,name')->latest()->limit(40)->get();
-        if ($msgs->isEmpty()) {
+        $talks = \App\Services\Inbox::for($user)->unreadRows(8);
+        if (! $talks) {
             $t = '📨 پیامِ خوانده‌نشده‌ای نداری.';
             $rows = [[['text' => '🏠 منو', 'data' => 'm:main']]];
             $msgId ? $this->api->edit($chat, $msgId, $t, $rows) : $this->api->send($chat, $t, $rows);
@@ -1432,28 +1432,33 @@ class TeacherBot
         }
         $L = ['📨 پیام‌های تازه', ''];
         $rows = [];
-        foreach ($msgs->groupBy('sender_id')->take(8) as $sid => $g) {
-            $name = $g->first()->sender?->name ?? 'کاربر';
-            $L[] = '👤 ' . $name . ($g->count() > 1 ? ' (' . Jalali::fa((string) $g->count()) . ' پیام)' : '');
-            foreach ($g->sortBy('id')->take(3) as $m) {
-                $L[] = '   💬 ' . Str::limit((string) $m->body, 220) . ' · ' . Jalali::fa($m->created_at?->format('H:i') ?? '');
+        foreach ($talks as $r) {
+            $L[] = ($r['kind'] === 'family' ? '👪 ' : '👤 ') . $r['name'] . ($r['n'] > 1 ? ' (' . Jalali::fa((string) $r['n']) . ' پیام)' : '');
+            foreach (array_slice($r['items'], 0, 3) as $m) {
+                $L[] = '   💬 ' . Str::limit($m['body'], 220) . ' · ' . $m['time'];
             }
-            $rows[] = [['text' => '↩️ پاسخ به ' . Str::limit($name, 18), 'data' => 'msg:r:' . $sid], ['text' => '✔️ خواندم', 'data' => 'msg:k:' . $sid]];
+            $rows[] = [['text' => '↩️ پاسخ به ' . Str::limit($r['name'], 18), 'data' => 'msg:r:' . $r['key']], ['text' => '✔️ خواندم', 'data' => 'msg:k:' . $r['key']]];
         }
         $rows[] = [['text' => '🏠 منو', 'data' => 'm:main']];
         $msgId ? $this->api->edit($chat, $msgId, Str::limit(implode("\n", $L), 4000), $rows) : $this->api->send($chat, Str::limit(implode("\n", $L), 4000), $rows);
     }
 
-    private function replyMessage(string $chat, User $user, int $to, string $text): void
+    /** دکمه‌های پیش از نسخه‌ی ۱۳۲ فقط شناسه‌ی نفر دارند. */
+    private static function talkKey(string $k): string
+    {
+        return ctype_digit($k) ? 'u' . $k : $k;
+    }
+
+    private function replyMessage(string $chat, User $user, string $to, string $text): void
     {
         try {
-            $this->callSite($user, \App\Http\Controllers\MessageController::class, 'store', ['recipient_id' => $to, 'body' => Str::limit($text, 1990, '')]);
+            $this->callSite($user, \App\Http\Controllers\MessageController::class, 'store', ['to' => self::talkKey($to), 'body' => Str::limit($text, 2990, '')]);
         } catch (\Symfony\Component\HttpKernel\Exception\HttpException|ValidationException $e) {
             $this->api->send($chat, '⛔ به این کاربر نمی‌شود پیام داد.');
 
             return;
         }
-        \App\Models\Message::where('recipient_id', $user->id)->where('sender_id', $to)->whereNull('read_at')->update(['read_at' => now()]);
+        \App\Services\Inbox::for($user)->markRead(self::talkKey($to));
         $this->api->send($chat, '✅ پاسخ فرستاده شد.', [[['text' => '📨 پیام‌های دیگر', 'data' => 'm:msg'], ['text' => '🏠 منو', 'data' => 'm:main']]]);
     }
 

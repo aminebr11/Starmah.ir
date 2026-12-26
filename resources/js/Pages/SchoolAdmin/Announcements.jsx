@@ -1,6 +1,7 @@
 import { usePage, useForm, router } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 import DashLayout, { schoolMenu } from '@/Layouts/DashLayout';
+import InboxTabs from '@/Components/Inbox/Tabs';
 import JalaliDatePicker from '@/Components/JalaliDatePicker';
 
 const fa = (n) => String(n ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
@@ -75,7 +76,8 @@ export default function Announcements() {
     };
 
     return (
-        <DashLayout title="اطلاعیه‌ها و پیام‌ها" roleLabel="مدیر مدرسه" menu={schoolMenu} active="announcements">
+        <DashLayout title="پیام‌ها" roleLabel="مدیر مدرسه" menu={schoolMenu} active="messages">
+            <InboxTabs active="ann" />
             {banner && <div className="panel" style={{ borderColor: banner.ok ? 'var(--gold)' : '#e8505b', background: banner.ok ? '#fff8e8' : '#fdecec' }}><b>{banner.msg}</b></div>}
 
             <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1fr', gap: 20, alignItems: 'start' }} className="themes-grid">

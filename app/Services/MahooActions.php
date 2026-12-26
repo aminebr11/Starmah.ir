@@ -117,7 +117,7 @@ class MahooActions
         if (in_array($role, ['teacher', 'school_admin'], true)
             && preg_match('/^به\s+(?:خانواده|والدین|مادر|پدر|اولیا|اولیای|ولی)\s?(?:ی\s)?(.{2,40}?)\s+(?:بگو|بگویید|پیام بده|پیام بفرست|بنویس|خبر بده|اطلاع بده)\s*(?:که(?=\s)|:|：)?\s*(.*)$/su', $m, $fm)) {
             if (! MahooAbilities::allowed($user, 'parent_note')) {
-                return ['reply' => 'فرستادنِ پیام به خانواده از طریقِ ماهو بسته است؛ از [پیامِ محرمانه به والدین](/family-notes) بفرستید.'];
+                return ['reply' => 'فرستادنِ پیام به خانواده از طریقِ ماهو بسته است؛ از [پیامِ محرمانه به والدین](/messages) بفرستید.'];
             }
 
             return $this->proposeParentNote($user, $fm[1], self::verbatim($message, $fm[2]));
@@ -694,9 +694,10 @@ class MahooActions
         if (! $mine) {
             return ['ok' => false, 'reply' => 'این دانش‌آموز در فهرستِ شما نیست.'];
         }
-        \App\Models\ParentNote::create(['school_id' => $user->school_id, 'student_id' => $s->id, 'sender_id' => $user->id, 'from_parent' => false, 'body' => (string) $p['text']]);
+        $key = Inbox::noteKey($s->id, $user->id);
+        Inbox::for($user)->send($key, (string) $p['text']);
 
-        return ['ok' => true, 'reply' => "📨 پیام برای خانواده‌ی {$s->name} فرستاده شد.", 'href' => '/family-notes?student=' . $s->id];
+        return ['ok' => true, 'reply' => "📨 پیام برای خانواده‌ی {$s->name} فرستاده شد.", 'href' => '/messages?t=' . $key];
     }
 
     private function doTeacherMessage(User $user, array $p): array
@@ -705,9 +706,15 @@ class MahooActions
         if (! $t) {
             return ['ok' => false, 'reply' => 'این معلم دیگر معلمِ کلاس نیست.'];
         }
-        \App\Models\Message::create(['school_id' => $user->school_id ?: $t->school_id, 'sender_id' => $user->id, 'recipient_id' => $t->id, 'kind' => 'message', 'body' => (string) $p['text']]);
+        $box = Inbox::for($user);
+        // والد: گفت‌وگوی همان فرزندی که این معلم معلمش است
+        $key = isset($box->people()['u' . $t->id]) ? 'u' . $t->id : collect(array_keys($box->people()))->first(fn ($k) => str_ends_with($k, '-' . $t->id));
+        if (! $key) {
+            return ['ok' => false, 'reply' => 'به این معلم نمی‌شود پیام داد.'];
+        }
+        $box->send($key, (string) $p['text']);
 
-        return ['ok' => true, 'reply' => "📨 پیام برای {$t->name} فرستاده شد.", 'href' => '/messages?with=' . $t->id];
+        return ['ok' => true, 'reply' => "📨 پیام برای {$t->name} فرستاده شد.", 'href' => '/messages?t=' . $key];
     }
 
     /** راهنمای کارها برای پرامپتِ هوش مصنوعی. */

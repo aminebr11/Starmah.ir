@@ -245,7 +245,12 @@ Route::middleware(['auth', 'role:student'])->group(function () {
     Route::get('/family', [\App\Http\Controllers\Student\FamilyController::class, 'index'])->name('family');
     Route::post('/family/unlock', [\App\Http\Controllers\Student\FamilyController::class, 'unlock'])->name('family.unlock');
     Route::post('/family/lock', [\App\Http\Controllers\Student\FamilyController::class, 'lock'])->name('family.lock');
-    Route::post('/family/reply', [\App\Http\Controllers\Student\FamilyController::class, 'reply'])->name('family.reply');
+    // پیام‌های والدین از داخلِ پرتالِ فرزند (پشتِ رمز): همان مرکزِ پیام با box=family
+    Route::get('/family/messages/search', [MessageController::class, 'search'])->middleware('throttle:60,1,msg-search')->defaults('box', 'family')->name('family.messages.search');
+    Route::post('/family/messages/state', [MessageController::class, 'state'])->defaults('box', 'family')->name('family.messages.state');
+    Route::post('/family/messages', [MessageController::class, 'store'])->middleware('throttle:40,1,msg-send')->defaults('box', 'family')->name('family.messages.store');
+    Route::put('/family/messages/{id}', [MessageController::class, 'update'])->where('id', 'n\d+')->defaults('box', 'family')->name('family.messages.update');
+    Route::delete('/family/messages/{id}', [MessageController::class, 'destroy'])->where('id', 'n\d+')->defaults('box', 'family')->name('family.messages.destroy');
     Route::post('/family/cheer', [\App\Http\Controllers\Student\FamilyController::class, 'cheer'])->middleware('throttle:20,1')->name('family.cheer');
     Route::post('/family/cheer/seen', [\App\Http\Controllers\Student\FamilyController::class, 'cheerSeen'])->name('family.cheer.seen');
     Route::post('/family/screen-time', [\App\Http\Controllers\Student\TimeUpController::class, 'family'])->name('family.screen');
@@ -566,10 +571,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/assistant/voice', [\App\Http\Controllers\AssistantController::class, 'voice'])
         ->middleware('throttle:10,1,mahoo-voice')->name('assistant.voice');
 
-    // ارتباطِ محرمانه‌ی معلم/مدیر با والدین (کنترلِ نقش داخلِ کنترلر)
-    Route::get('/family-notes', [\App\Http\Controllers\ParentNoteController::class, 'index'])->name('family.notes');
-    Route::post('/family-notes', [\App\Http\Controllers\ParentNoteController::class, 'store'])->name('family.notes.store');
-    Route::delete('/family-notes/{parentNote}', [\App\Http\Controllers\ParentNoteController::class, 'destroy'])->name('family.notes.destroy');
+    // نشانیِ قدیمیِ «پیامِ محرمانه به والدین» — لینک‌های بات، ماهو و اعلان‌های پیشین
+    Route::get('/family-notes', fn (\Illuminate\Http\Request $r) => redirect()->route('messages.index', $r->only('student')))->name('family.notes');
 
     // خروجی‌های چاپی (A4 / PDF از طریقِ چاپِ مرورگر)
     Route::get('/print/me', fn (\Illuminate\Http\Request $r) => redirect()->route('print.student', [$r->user()->id] + $r->query()))->name('print.me');
@@ -578,10 +581,17 @@ Route::middleware('auth')->group(function () {
     Route::get('/print/class', [\App\Http\Controllers\PrintController::class, 'classroom'])->name('print.class');
     Route::get('/print/roster', [\App\Http\Controllers\PrintController::class, 'roster'])->name('print.roster');
 
+    // «مرکزِ پیام» — همه‌ی نقش‌ها. مسیرهای ثابت پیش از پارامتری.
     Route::get('/messages', [MessageController::class, 'index'])->name('messages.index');
-    Route::post('/messages', [MessageController::class, 'store'])->name('messages.store');
-    Route::put('/messages/{message}', [MessageController::class, 'update'])->name('messages.update');
-    Route::delete('/messages/{message}', [MessageController::class, 'destroy'])->name('messages.destroy');
+    Route::get('/messages/people', [MessageController::class, 'people'])->middleware('throttle:60,1,msg-people')->name('messages.people');
+    Route::get('/messages/search', [MessageController::class, 'search'])->middleware('throttle:60,1,msg-search')->name('messages.search');
+    Route::get('/messages/group/{batch}', [MessageController::class, 'groupShow'])->where('batch', '[0-9A-Za-z]{26}')->name('messages.group.show');
+    Route::post('/messages/group', [MessageController::class, 'group'])->middleware('throttle:12,1,msg-group')->name('messages.group');
+    Route::post('/messages/remind', [MessageController::class, 'remind'])->middleware('throttle:12,1,msg-remind')->name('messages.remind');
+    Route::post('/messages/state', [MessageController::class, 'state'])->name('messages.state');
+    Route::post('/messages', [MessageController::class, 'store'])->middleware('throttle:40,1,msg-send')->name('messages.store');
+    Route::put('/messages/{id}', [MessageController::class, 'update'])->where('id', '[nm]\d+')->name('messages.update');
+    Route::delete('/messages/{id}', [MessageController::class, 'destroy'])->where('id', '[nm]\d+')->name('messages.destroy');
 
     // کارتابل اعلان‌ها/پیام‌ها (معلم و دانش‌آموز)
     Route::get('/notices', [\App\Http\Controllers\NoticeController::class, '__invoke'])->name('notices');

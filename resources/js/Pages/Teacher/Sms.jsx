@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { usePage } from '@inertiajs/react';
 import DashLayout, { teacherMenu } from '@/Layouts/DashLayout';
+import InboxTabs from '@/Components/Inbox/Tabs';
 import SmsComposer from '@/Components/SmsComposer';
 import StudentSmsAccess from '@/Components/StudentSmsAccess';
 import { LogTable } from '@/Pages/Admin/Sms';
@@ -15,7 +16,8 @@ export default function Sms() {
     const banner = typeof flash?.flash === 'string' ? flash.flash : flash?.flash?.message;
 
     return (
-        <DashLayout title="پیامک به اولیا" roleLabel="معلم" menu={teacherMenu} active="sms">
+        <DashLayout title="پیام‌ها" roleLabel="معلم" menu={teacherMenu} active="messages">
+            <InboxTabs active="sms" />
             {banner && <div className="panel" style={{ borderColor: 'var(--gold)', background: '#fff8e8' }}><b>{banner}</b></div>}
             {errors.message && <div className="panel" style={{ borderColor: '#f5b5ba', background: '#fdecee' }}><b style={{ color: '#b0333f' }}>{errors.message}</b></div>}
 

@@ -77,6 +77,8 @@ class HandleInertiaRequests extends Middleware
             // ظاهرِ ماهو: ورودِ نمایشی، صدا و خوش‌آمدِ گفتاری (ادمینِ کل + مدیرِ مدرسه)
             'mahooLook' => fn () => $user ? rescue(fn () => \App\Support\MahooAbilities::look($user), \App\Support\MahooAbilities::LOOK, false) : null,
             // پیامِ خوانده‌نشده‌ی «بخشِ والدین» (نشان روی منوی دانش‌آموز)
+            // نشانِ «پیام‌ها» در منو (همه‌ی نقش‌ها)
+            'unreadMessages' => fn () => \App\Services\Inbox::unreadCount($user),
             'familyNew' => fn () => ($user && $user->isStudent() && \App\Support\DbSchema::hasTable('parent_notes'))
                 ? \App\Models\ParentNote::where('student_id', $user->id)->where('from_parent', false)->whereNull('read_at')->count()
                 : 0,

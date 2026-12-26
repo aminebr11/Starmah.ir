@@ -4,8 +4,6 @@ namespace App\Services;
 
 use App\Models\AttendanceRecord;
 use App\Models\Classroom;
-use App\Models\Message;
-use App\Models\ParentNote;
 use App\Models\Remediation;
 use App\Models\ScheduleEntry;
 use App\Models\User;
@@ -206,26 +204,17 @@ class MahooDesk
 
     public function messages(User $u): string
     {
-        $rows = Message::where('recipient_id', $u->id)->whereNull('read_at')->with('sender:id,name')->latest()->limit(5)->get();
-        $n = Message::where('recipient_id', $u->id)->whereNull('read_at')->count();
-        $notes = $this->unreadNotes($u);
-        if (! $n && ! $notes) {
+        $rows = Inbox::for($u)->unreadRows(5);
+        $n = Inbox::unreadCount($u);
+        if (! $n) {
             return '💬 پیامِ نخوانده‌ای نیست.';
         }
-        $L = $n ? ['💬 **' . self::fa($n) . ' پیامِ نخوانده**'] : [];
-        foreach ($rows as $x) {
-            $L[] = '• ' . ($x->sender?->name ?? 'کاربر') . ' — ' . mb_strimwidth(trim((string) $x->body), 0, 90, '…');
-        }
-        if ($notes) {
-            $L[] = '🔐 ' . self::fa($notes) . ' پیامِ محرمانه از خانواده‌ها ← [پیامِ محرمانه به والدین](/family-notes)';
+        $L = ['💬 **' . self::fa($n) . ' پیامِ نخوانده**'];
+        foreach ($rows as $r) {
+            $L[] = "• [{$r['name']}](/messages?t={$r['key']})" . ($r['n'] > 1 ? ' (' . self::fa($r['n']) . ')' : '') . ' — ' . mb_strimwidth(trim((string) $r['last']['body']), 0, 90, '…');
         }
 
         return implode("\n", $L);
-    }
-
-    private function unreadNotes(User $u): int
-    {
-        return (int) rescue(fn () => ParentNote::whereIn('student_id', array_keys($this->staff($u)[3]))->where('from_parent', true)->whereNull('read_at')->count(), 0, false);
     }
 
     /** هشدارِ زودهنگامِ کلاس‌های همین کاربر. */
@@ -604,7 +593,7 @@ class MahooDesk
                 break;
             case 'parent':
                 $add(function () use ($u) {
-                    $n = Message::where('recipient_id', $u->id)->whereNull('read_at')->count();
+                    $n = Inbox::unreadCount($u);
 
                     return $n ? [['icon' => '💬', 't' => self::fa($n) . ' پیامِ تازه از مدرسه', 'cta' => 'خواندنِ پیام', 'href' => '/messages']] : [];
                 });
@@ -632,13 +621,9 @@ class MahooDesk
 
     private function inboxTodo(User $u): array
     {
-        $n = Message::where('recipient_id', $u->id)->whereNull('read_at')->count();
-        $f = $this->unreadNotes($u);
+        $n = Inbox::unreadCount($u);
 
-        return array_values(array_filter([
-            $n ? ['icon' => '💬', 't' => self::fa($n) . ' پیامِ نخوانده', 'cta' => 'پیام‌ها', 'href' => '/messages'] : null,
-            $f ? ['icon' => '🔐', 't' => self::fa($f) . ' پیامِ محرمانه از خانواده‌ها', 'cta' => 'پیامِ خانواده‌ها', 'href' => '/family-notes'] : null,
-        ]));
+        return $n ? [['icon' => '💬', 't' => self::fa($n) . ' پیامِ نخوانده', 'cta' => 'پیام‌ها', 'href' => '/messages']] : [];
     }
 
     private function go(string $t, string $href): array

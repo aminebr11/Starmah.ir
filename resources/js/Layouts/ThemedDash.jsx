@@ -34,7 +34,7 @@ function PreviewRibbon({ preview }) {
  * لوگوی سایت بالا قرار دارد. ریسپانسیو.
  */
 export default function ThemedDash({ title, active = '', children, actions = null }) {
-    const { auth, theme, unreadNotices = 0, smartLab = false, avatarUrl = null, familyNew = 0, reviewDue = 0, liveNow = null, onlineNow = null, onlineClass = false, preview = null, ui = 'classic' } = usePage().props;
+    const { auth, theme, unreadNotices = 0, smartLab = false, avatarUrl = null, familyNew = 0, unreadMessages = 0, reviewDue = 0, liveNow = null, onlineNow = null, onlineClass = false, preview = null, ui = 'classic' } = usePage().props;
     // مسابقه‌ی زنده‌ای که همین حالا باز است → نوارِ «بپیوند»
     const onlineBar = onlineNow && active !== 'online' ? (
         <a href={route('online.room', onlineNow.id)} className="lv-now oc-now">🎥 کلاسِ آنلاین شروع شد: «{onlineNow.title}» — بیا تو! ←</a>
@@ -69,7 +69,7 @@ export default function ThemedDash({ title, active = '', children, actions = nul
         { key: 'listen', label: 'املا و روخوانی', icon: '🎧', href: '/listen' },
         { key: 'schedule', label: 'برنامه کلاسی', icon: '🗓️', href: '/schedule' },
         { divider: 'ارتباط' },
-        { key: 'messages', label: 'ارتباط با معلم', icon: '💬', href: '/messages' },
+        { key: 'messages', label: 'پیام به معلم', icon: '💬', href: '/messages' },
         { key: 'notices', label: 'اعلان‌ها', icon: '📢', href: '/notices' },
         { key: 'family', label: 'بخشِ والدین', icon: '🔐', href: '/family' },
         { divider: null },
@@ -91,7 +91,7 @@ export default function ThemedDash({ title, active = '', children, actions = nul
         return (
             <ClayDash title={title} roleLabel={theme ? `${theme.emoji ?? ''} ${theme.name ?? ''}`.trim() : 'دانش‌آموز'}
                 menu={menu.filter((m) => m.divider !== null && m.key !== 'profile')} active={active} actions={actions}
-                kids kidsStyle={{ ...vars }} bottomKeys={bottomNav.map((m) => m.key)} badges={{ family: familyNew, review: reviewDue }}
+                kids kidsStyle={{ ...vars }} bottomKeys={bottomNav.map((m) => m.key)} badges={{ family: familyNew, messages: unreadMessages, review: reviewDue }}
                 ribbon={preview ? <PreviewRibbon preview={preview} /> : null} locked={!!preview}>
                 {onlineBar}{liveBar}
                 {children}
@@ -123,6 +123,7 @@ export default function ThemedDash({ title, active = '', children, actions = nul
                                 style={active === m.key ? { background: 'linear-gradient(135deg,var(--p1),var(--p2))', color: '#fff' } : {}}>
                                 <span className="ic">{m.icon}</span>{m.label}
                                 {m.key === 'notices' && unreadNotices > 0 && <span className="nav-badge">{fa(unreadNotices)}</span>}
+                                {m.key === 'messages' && unreadMessages > 0 && <span className="nav-badge">{fa(unreadMessages)}</span>}
                                 {m.key === 'family' && familyNew > 0 && <span className="nav-badge">{fa(familyNew)}</span>}
                                 {m.key === 'review' && reviewDue > 0 && <span className="nav-badge">{fa(reviewDue)}</span>}
                             </Link>

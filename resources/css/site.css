@@ -1593,17 +1593,6 @@ a, button, [role="button"], summary { -webkit-tap-highlight-color: transparent; 
   .nav-cta{gap:5px}
   .nav-cta .btn-sm{padding:9px 11px;font-size:13px}
 }
-/* صندوقِ پیام: دسکتاپ دوستونه؛ موبایل «فهرست ← گفت‌وگو» */
-.msg-grid{display:grid;grid-template-columns:minmax(200px,270px) minmax(0,1fr);gap:14px;align-items:start}
-.msg-back{display:none}
-@media (max-width:760px){
-  .msg-grid{grid-template-columns:1fr}
-  .msg-grid:not(.has-active) .msg-thread{display:none}
-  .msg-grid.has-active .msg-contacts{display:none}
-  .msg-back{display:inline-block}
-  .msg-thread{min-height:0 !important}
-  .msg-scroll{max-height:calc(100dvh - 330px) !important;min-height:240px}
-}
 /* نوارِ بالای داشبوردِ دانش‌آموز در موبایل: یک ردیف — منو، عنوان، ابزارها */
 @media (max-width:900px){
   .dash-main.kids .dash-topbar{flex-wrap:nowrap;gap:8px;margin-bottom:14px}

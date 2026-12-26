@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Models\Announcement;
 use App\Models\ClassContent;
 use App\Models\DisciplineRecord;
-use App\Models\Message;
 use App\Models\ParentNote;
 use App\Models\Setting;
 use App\Models\User;
@@ -23,7 +22,7 @@ use Illuminate\Support\Str;
  * اصلاً دیده نمی‌شدند — و چون لِی‌اوتِ معلم/مدیر اصلاً زنگوله‌ی بازشو
  * نداشت، برای آن‌ها هیچ‌جا دیده نمی‌شدند.
  *
- * هر ردیف یک «کلید» یکتا دارد (a12، d3، msg7، pn4، ws9، m-1405-06-22) که
+ * هر ردیف یک «کلید» یکتا دارد (a12، d3، msgn7، msgm4، ws9، m-1405-06-22) که
  * با جدولِ notification_reads علامتِ «مطالعه شد» می‌گیرد. پس هر ردیف —
  * از هر منبعی — مستقل خوانده می‌شود.
  */
@@ -57,17 +56,12 @@ class Notifications
         self::forget($user);
 
         // منابعی که ستونِ read_at خودشان را دارند، همان‌جا هم بسته می‌شوند
-        // تا شمارنده‌های دیگرِ سایت (نشانِ منوی والدین، صندوقِ پیام) هم بخوابند.
+        // تا شمارنده‌های دیگرِ سایت هم بخوابند. پیام‌ها (msg، f) عمداً نه: «خوانده شد» را
+        // فرستنده می‌بیند، پس فقط بازکردنِ خودِ گفت‌وگو آن را می‌زند.
         if (str_starts_with($key, 'a')) {
             DB::table('announcement_recipients')->where('user_id', $user->id)
                 ->where('announcement_id', (int) substr($key, 1))->whereNull('read_at')
                 ->update(['read_at' => now()]);
-        } elseif (str_starts_with($key, 'msg')) {
-            Message::where('id', (int) substr($key, 3))->where('recipient_id', $user->id)
-                ->whereNull('read_at')->update(['read_at' => now()]);
-        } elseif (str_starts_with($key, 'pn') || str_starts_with($key, 'f')) {
-            $id = (int) preg_replace('/\D/', '', $key);
-            ParentNote::where('id', $id)->whereNull('read_at')->update(['read_at' => now()]);
         }
     }
 
@@ -271,51 +265,27 @@ class Notifications
             }
         }
 
-        // ── ۴) صندوقِ پیام (همه‌ی نقش‌ها) ─────────────────────────────
-        if (\App\Support\DbSchema::hasTable('messages')) {
-            foreach (Message::with('sender:id,name')->where('recipient_id', $user->id)
-                ->where('created_at', '>=', now()->subDays(30))->latest()->limit($limit)->get() as $m) {
-                $items->push([
-                    'id'     => 'msg'.$m->id,
-                    'kind'   => 'message',
-                    'group'  => 'personal',
-                    'icon'   => '💬',
-                    'color'  => '#7c5cf0',
-                    'title'  => 'پیامِ جدید از '.($m->sender?->name ?: 'کاربر'),
-                    'body'   => Str::limit((string) $m->body, 140),
-                    'sender' => $m->sender?->name,
-                    'date'   => Jalali::format($m->created_at, true),
-                    'href'   => '/messages?with='.$m->sender_id,
-                    'read'   => $isRead('msg'.$m->id, $m->read_at !== null),
-                    'ts'     => $m->created_at->timestamp,
-                ]);
+        // ── ۴) پیام‌های نخوانده: هر گفت‌وگو یک ردیف. سابقه در «پیام‌ها» می‌ماند، نه این‌جا ──
+        foreach (rescue(fn () => \App\Services\Inbox::for($user)->unreadRows(), [], true) as $r) {
+            $m = $r['last'];
+            // گزارشِ هفتگی برای حسابِ والد یک اعلانِ جدا هم دارد (بخشِ ۱)؛ دو بار نیاید
+            if ($r['n'] === 1 && str_starts_with((string) $m['title'], '📬')) {
+                continue;
             }
-        }
-
-        // ── ۵) پاسخِ والدین برای معلم و مدیرِ مدرسه ───────────────────
-        if (($user->hasRole(Roles::TEACHER) || $user->hasRole(Roles::SCHOOL_ADMIN))
-            && \App\Support\DbSchema::hasTable('parent_notes')) {
-            $studentIds = $user->hasRole(Roles::TEACHER)
-                ? User::whereHas('classrooms', fn ($q) => $q->where('teacher_id', $user->id))->pluck('id')
-                : User::role(Roles::STUDENT)->where('school_id', $user->school_id)->pluck('id');
-
-            foreach (ParentNote::with('student:id,name')->whereIn('student_id', $studentIds)
-                ->where('from_parent', true)->where('created_at', '>=', now()->subDays(30))
-                ->latest()->limit($limit)->get() as $n) {
-                $items->push([
-                    'id'    => 'pn'.$n->id,
-                    'kind'  => 'family',
-                    'group' => 'personal',
-                    'icon'  => '👪',
-                    'color' => '#b9831a',
-                    'title' => 'پیامِ والدِ '.($n->student?->name ?: 'دانش‌آموز'),
-                    'body'  => Str::limit((string) ($n->title ? $n->title.' — '.$n->body : $n->body), 140),
-                    'date'  => Jalali::format($n->created_at, true),
-                    'href'  => '/family-notes?student='.$n->student_id,
-                    'read'  => $isRead('pn'.$n->id, $n->read_at !== null),
-                    'ts'    => $n->created_at->timestamp,
-                ]);
-            }
+            $items->push([
+                'id'     => 'msg'.$m['id'],
+                'kind'   => $r['kind'] === 'family' ? 'family' : 'message',
+                'group'  => 'personal',
+                'icon'   => $r['kind'] === 'family' ? '👪' : '💬',
+                'color'  => $r['kind'] === 'family' ? '#b9831a' : '#7c5cf0',
+                'title'  => ($r['n'] > 1 ? Jalali::fa((string) $r['n']).' پیامِ جدید از ' : 'پیامِ جدید از ').$r['name'],
+                'body'   => Str::limit(($m['title'] ? $m['title'].' — ' : '').$m['body'], 140),
+                'sender' => $r['name'],
+                'date'   => $m['day'].' '.$m['time'],
+                'href'   => '/messages?t='.$r['key'],
+                'read'   => $isRead('msg'.$m['id']),
+                'ts'     => $m['at'],
+            ]);
         }
 
         // ── ۶) کاربرگِ پرشده‌ای که دانش‌آموز فرستاده (معلم) ───────────

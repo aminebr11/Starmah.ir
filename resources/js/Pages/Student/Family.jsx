@@ -2,6 +2,7 @@ import { usePage, useForm, router, Link } from '@inertiajs/react';
 import { onlyDigits } from '@/lib/digits';
 import MasteryPanel from '@/Components/MasteryPanel';
 import { useState, useEffect } from 'react';
+import InboxBox from '@/Components/Inbox/Box';
 import FamilyTop from '@/Components/FamilyTop';
 import ThemedDash from '@/Layouts/ThemedDash';
 import { AreaTrend, Donut, Gauge, HBars, OK, CRIT, PAL } from '@/Components/Charts';
@@ -12,13 +13,13 @@ const lightPanel = { background: '#fff', color: '#1a2440', borderRadius: 18, pad
 
 /** «بخشِ والدین» — پشتِ رمزِ والدین: گزارشِ محرمانه + پیام‌های معلم/مدیر + پاسخِ والد. */
 export default function Family() {
-    const { unlocked = false, hasPin = true, report = null, notes = [], screen = null, flash } = usePage().props;
+    const { unlocked = false, hasPin = true, report = null, screen = null, flash } = usePage().props;
     const [banner, setBanner] = useState(null);
     useEffect(() => { if (flash?.flash) setBanner(typeof flash.flash === 'string' ? flash.flash : flash.flash.message); }, [flash]);
 
     return (
         <ThemedDash title="بخشِ والدین" active="family">
-            {!unlocked ? <LockScreen hasPin={hasPin} /> : <ParentArea r={report} notes={notes} banner={banner} screen={screen} />}
+            {!unlocked ? <LockScreen hasPin={hasPin} /> : <ParentArea r={report} banner={banner} screen={screen} />}
         </ThemedDash>
     );
 }
@@ -59,10 +60,8 @@ function LockScreen({ hasPin }) {
 }
 
 /* ---------- ناحیه‌ی بازشده‌ی والدین ---------- */
-function ParentArea({ r, notes, banner, screen }) {
+function ParentArea({ r, banner, screen }) {
     const { summary = null, today = null, cheers = null } = usePage().props;
-    const reply = useForm({ body: '' });
-    const send = (e) => { e.preventDefault(); reply.post(route('family.reply'), { preserveScroll: true, onSuccess: () => reply.setData('body', '') }); };
     const weekDelta = r ? r.week_xp - r.prev_week_xp : 0;
 
     return (
@@ -72,31 +71,11 @@ function ParentArea({ r, notes, banner, screen }) {
             <FamilyTop name={(r?.name || '').split(' ')[0]} summary={summary} today={today} cheers={cheers} cheerUrl={route('family.cheer')}
                 tools={<button type="button" className="fm-tg" style={{ marginInlineStart: 'auto' }} onClick={() => router.post(route('family.lock'))}>🔒 خروج</button>}
                 below={<>
-            {/* پیام‌های محرمانه */}
+            {/* گفت‌وگو با معلم و مدیر (هر کدام جدا) */}
             <div style={{ ...lightPanel, marginBottom: 14 }}>
-                <div style={{ fontWeight: 900, fontSize: 15, marginBottom: 4 }}>💌 پیام‌های محرمانه‌ی معلم و مدیر</div>
-                <div style={{ color: '#6b7794', fontSize: 12, marginBottom: 10 }}>این پیام‌ها فقط این‌جا (پشتِ رمزِ والدین) نمایش داده می‌شوند.</div>
-                {notes.length === 0 && <div style={{ color: '#6b7794', fontSize: 13 }}>هنوز پیامی ارسال نشده است.</div>}
-                <div style={{ display: 'grid', gap: 8, maxHeight: 320, overflowY: 'auto' }}>
-                    {notes.map((n) => (
-                        <div key={n.id} style={{ borderRadius: 12, padding: '10px 13px', fontSize: 13.5, lineHeight: 1.9, whiteSpace: 'pre-line',
-                            background: n.from_parent ? '#eef7ff' : '#fff8e8',
-                            border: `1px solid ${n.from_parent ? '#cfe3fa' : '#f3ddaa'}` }}>
-                            <div style={{ display: 'flex', gap: 8, fontSize: 12, color: '#6b7794', marginBottom: 3 }}>
-                                <b style={{ color: '#1a2440' }}>{n.from_parent ? '👨‍👩‍👧 شما' : `🏫 ${n.sender}`}</b>
-                                {n.title && <span>· {n.title}</span>}
-                                <span style={{ marginInlineStart: 'auto' }}>{n.date}</span>
-                            </div>
-                            {n.body}
-                        </div>
-                    ))}
-                </div>
-                <form onSubmit={send} style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-                    <input className="input" value={reply.data.body} onChange={(e) => reply.setData('body', e.target.value)}
-                        placeholder="پاسخ/پیامِ شما به مدرسه…" style={{ flex: 1 }} />
-                    <button type="submit" disabled={reply.processing || !reply.data.body.trim()} className="btn">ارسال 📤</button>
-                </form>
-                {reply.errors.body && <div style={{ color: '#e8505b', fontSize: 12, marginTop: 4 }}>{reply.errors.body}</div>}
+                <div style={{ fontWeight: 900, fontSize: 15, marginBottom: 4 }}>💌 گفت‌وگو با معلم و مدیر</div>
+                <div style={{ color: '#5d6a88', fontSize: 12.5, marginBottom: 10 }}>این پیام‌ها فقط این‌جا، پشتِ رمزِ والدین، دیده می‌شوند. هر گفت‌وگو فقط بینِ شما و همان نفر است.</div>
+                <InboxBox family />
             </div>
 
             {screen && <ScreenTimeCard s={screen} />}

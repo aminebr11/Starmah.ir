@@ -255,7 +255,7 @@ class WeeklyReportService
         if ($settings['app'] ?? true) {
             rescue(function () use ($r, $student, $title, $by) {
                 ParentNote::create(['school_id' => $student->school_id, 'student_id' => $student->id, 'sender_id' => $by?->id ?? $r->teacher_id,
-                    'from_parent' => false, 'title' => $title, 'body' => self::appText($r)]);
+                    'from_parent' => false, 'title' => $title, 'body' => self::appText($r), 'topic' => 'study']);
                 $parents = $student->parents()->pluck('users.id')->all();
                 if ($parents) {
                     $ann = Announcement::create(['school_id' => $student->school_id, 'sender_id' => $by?->id ?? $r->teacher_id, 'audience' => 'personal',

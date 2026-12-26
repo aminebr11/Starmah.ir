@@ -483,13 +483,14 @@ class BotData
 
     private function messages(array $a): array
     {
-        $q = \App\Models\Message::where('recipient_id', $this->user->id)->with('sender:id,name')->latest()->limit(25);
-        if ($a['unread_only'] ?? true) {
-            $q->whereNull('read_at');
-        }
+        $box = \App\Services\Inbox::for($this->user);
+        $rows = ($a['unread_only'] ?? true)
+            ? collect($box->unreadRows(25))->flatMap(fn ($r) => array_map(fn ($m) => ['key' => $r['key'], 'name' => $r['name'], 'text' => $m['body'], 'when' => $m['when'], 'read' => false], $r['items']))->take(25)
+            : collect($box->search(['side' => 'received'], 25)['items']);
 
-        return ['messages' => $q->get()->map(fn ($m) => ['from' => $m->sender?->name, 'text' => mb_substr((string) $m->body, 0, 300), 'at' => $this->when($m->created_at),
-            'read' => (bool) $m->read_at])->values()->all()];
+        // متنِ گفت‌وگوی محرمانه‌ی خانواده به هوش مصنوعیِ بیرونی نمی‌رود؛ فقط اینکه پیام هست
+        return ['messages' => $rows->map(fn ($m) => ['from' => $m['name'], 'at' => $m['when'], 'read' => $m['read'],
+            'text' => str_starts_with($m['key'], 'f') ? '(پیامِ محرمانه‌ی خانواده؛ در «پیام‌ها» خوانده شود)' : mb_substr((string) $m['text'], 0, 300)])->values()->all()];
     }
 
     private function schedule(array $a): array

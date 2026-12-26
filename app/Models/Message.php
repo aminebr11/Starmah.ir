@@ -13,7 +13,7 @@ class Message extends Model
 
     protected $fillable = [
         'school_id', 'sender_id', 'recipient_id', 'student_id',
-        'kind', 'body', 'read_at', 'edited_at',
+        'kind', 'body', 'topic', 'batch_id', 'read_at', 'edited_at',
     ];
 
     protected $casts = ['read_at' => 'datetime', 'edited_at' => 'datetime'];
