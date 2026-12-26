@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ChapterSync
 {
-    private const USED_IN = ['smart_question_bank', 'smart_exams', 'smart_exam_questions', 'edu_games', 'edu_game_questions', 'grade_columns', 'learning_objectives'];
+    private const USED_IN = ['smart_question_bank', 'smart_exams', 'smart_exam_questions', 'edu_games', 'edu_game_questions', 'grade_columns'];
 
     /** @return array<int,array{grade:string,subject:string,source:string,total:int,changes:array}> */
     public function compare(array $grades): array

@@ -16,6 +16,12 @@ class ChapterSyncTest extends TestCase
 {
     use BuildsSchool, RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(\Database\Seeders\CurriculumBookSeeder::class);
+    }
+
     private function rows(string $g, string $s)
     {
         return CurriculumChapter::whereNull('school_id')->where('grade', $g)->where('subject', $s)->orderBy('number');
@@ -27,7 +33,9 @@ class ChapterSyncTest extends TestCase
         $this->assertSame(13, $this->rows('پنجم', 'قرآن')->count());
         $this->assertSame('کشور ما چگونه اداره می‌شود؟', last($this->rows('پنجم', 'مطالعات اجتماعی')->where('number', 2)->first()->lessons));
         $this->assertSame(0, CurriculumChapter::whereRaw('length(title) = 0')->count());
-        foreach (app(ChapterSync::class)->compare(['چهارم', 'پنجم']) as $b) {
+        $all = app(ChapterSync::class)->compare(['چهارم', 'پنجم']);
+        $this->assertGreaterThanOrEqual(12, count($all));
+        foreach ($all as $b) {
             $this->assertSame([], $b['changes'], $b['grade'] . ' ' . $b['subject']);
         }
     }
