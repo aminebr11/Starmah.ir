@@ -10,6 +10,10 @@ const NUM = `\\(*[-−]?${D}+(?:[.,/٫٬]${D}+)*(?:/${BLANK})?\\)*[٪%]?`;
 const TERM = `(?:${NUM}|\\(*(?:${BLANK}/${D}+|[□…_]+)\\)*)`;
 const EXPR = new RegExp(`${TERM}(?:\\s*[-+−–×÷*=<>]\\s*(?:${TERM}|[?؟]))+`, 'g');
 
+const NB = (m) => (m.length < 26 ? m.replace(/ /g, '\u00a0') : m);
+// «؟» حرفِ راست‌به‌چپ است و «؟/۱۰» را وارونه نشان می‌دهد؛ برای آن جهت را اجباری می‌کنیم
+const wrap = (m) => `\u2066${m.includes('؟') ? `\u202d${NB(m)}\u202c` : NB(m)}\u2069`;
+
 export default function mt(t) {
-    return typeof t === 'string' ? t.replace(EXPR, (m, at) => (/[0-9۰-۹٠-٩]/.test(m) && t[at - 1] !== ':' && t[at + m.length] !== ':' ? `\u2066${m.length < 26 ? m.replace(/ /g, '\u00a0') : m}\u2069` : m)) : t;
+    return typeof t === 'string' ? t.replace(EXPR, (m, at) => (/[0-9۰-۹٠-٩]/.test(m) && t[at - 1] !== ':' && t[at + m.length] !== ':' ? wrap(m) : m)) : t;
 }

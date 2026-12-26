@@ -27,7 +27,10 @@ class MathText
                 return $s;
             }
 
-            return "\u{2066}" . (mb_strlen($s) < 26 ? str_replace(' ', "\u{00A0}", $s) : $s) . "\u{2069}";
+            $s = mb_strlen($s) < 26 ? str_replace(' ', "\u{00A0}", $s) : $s;
+
+            // «؟» حرفِ راست‌به‌چپ است و «؟/۱۰» را وارونه نشان می‌دهد؛ برای آن جهت را اجباری می‌کنیم
+            return "\u{2066}" . (str_contains($s, '؟') ? "\u{202D}{$s}\u{202C}" : $s) . "\u{2069}";
         }, $text, -1, $n, PREG_OFFSET_CAPTURE) ?? $text;
     }
 }
