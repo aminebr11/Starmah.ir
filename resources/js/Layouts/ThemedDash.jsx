@@ -58,6 +58,7 @@ export default function ThemedDash({ title, active = '', children, actions = nul
         ...(smartLab ? [{ key: 'smart', label: 'آزمونِ هوشمند', icon: '🧠', href: '/student/smart-exams' }] : []),
         { divider: 'عملکردِ من' },
         { key: 'report', label: 'کارنامه', icon: '📊', href: '/report' },
+        { key: 'rank', label: 'رتبه‌ی من', icon: '🥇', href: '/my-rank' },
         { key: 'team', label: 'تیمِ ما', icon: '🏆', href: '/my-team' },
         { key: 'board', label: 'رقابت تیم‌ها', icon: '🏅', href: '/leaderboard' },
         { key: 'activities', label: 'فعالیت‌ها و امتیازها', icon: '🎁', href: '/my-activities' },

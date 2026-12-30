@@ -14,7 +14,7 @@
 
 // با هر تغییرِ راهبردِ کش این عدد بالا می‌رود تا کشِ قدیمی پاک شود.
 // v2: فونت‌ها محلی شدند و باید مثلِ دارایی‌های build کش‌اول باشند.
-const VERSION = 'v6';   // v6: فونتِ متغیر و آیکون‌های سبک
+const VERSION = 'v7';   // v7: فونت‌ها داخلِ build رفتند
 const SHELL_CACHE = `starmah-shell-${VERSION}`;
 const ASSET_CACHE = `starmah-assets-${VERSION}`;
 const MEDIA_CACHE = `starmah-media-${VERSION}`;

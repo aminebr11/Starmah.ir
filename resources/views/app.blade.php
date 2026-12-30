@@ -26,11 +26,10 @@
         <meta name="application-name" content="ستاره ماه">
 
         {{-- فونت‌ها از خودِ سرورِ سایت. وزیرمتن حالا یک فایلِ متغیر است (همه‌ی وزن‌ها در ۶۵ کیلوبایت،
-             به‌جای شش فایلِ ۵۰ کیلوبایتی) و تعریفش همین‌جاست تا یک درخواستِ مسدودکننده کمتر شود. --}}
-        <link rel="preload" href="/fonts/vazirmatn/Vazirmatn-Variable.woff2" as="font" type="font/woff2" crossorigin>
-        @if ($ui === 'clay')
-            <link rel="preload" href="/fonts/baloo/Baloo-fa.woff2" as="font" type="font/woff2" crossorigin>
-        @endif
+             به‌جای شش فایلِ ۵۰ کیلوبایتی) و تعریفش همین‌جاست تا یک درخواستِ مسدودکننده کمتر شود.
+             هر دو در هر دو پوسته لازم‌اند: وزیرمتن برای متن، بالو برای منو و تیتر. --}}
+        <link rel="preload" href="{{ \App\Support\Fonts::url('Vazirmatn-Variable') }}" as="font" type="font/woff2" crossorigin>
+        <link rel="preload" href="{{ \App\Support\Fonts::url('Baloo-fa') }}" as="font" type="font/woff2" crossorigin>
         @include('partials.fonts')
 
         {{-- پیش‌بارگذاریِ تکه‌های صفحه‌ی ورود/ثبت‌نام — فقط روی صفحه‌ی اول.
@@ -67,7 +66,7 @@
         @vite(['resources/js/app.jsx', "resources/js/Pages/{$page['component']}.jsx"])
         @inertiaHead
     </head>
-    <body class="antialiased" style="font-family:'Vazirmatn',system-ui,sans-serif">
+    <body class="antialiased" style="font-family:'Starmah','Vazirmatn',system-ui,sans-serif">
         @inertia
     </body>
 </html>

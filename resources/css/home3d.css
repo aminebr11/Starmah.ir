@@ -70,7 +70,7 @@
   box-shadow:0 0 12px var(--gold);animation:sm-pulse 1.8s ease-in-out infinite}
 @keyframes sm-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.5);opacity:.6}}
 
-.sm-h1{font-size:clamp(29px,4.4vw,50px);line-height:1.22;font-weight:800;letter-spacing:-1px;
+.sm-h1{font-size:clamp(29px,4.4vw,50px);line-height:1.22;font-weight:800;
   margin:18px 0 16px;color:#fff;text-shadow:0 14px 40px rgba(0,0,0,.5)}
 .sm-grad{background:linear-gradient(120deg,var(--gold-l),var(--gold) 42%,#fff 92%);
   -webkit-background-clip:text;background-clip:text;color:transparent}
@@ -160,8 +160,8 @@
 .sm-head{text-align:center;max-width:680px;margin:0 auto 46px}
 .sm-kicker{display:inline-block;background:rgba(245,181,63,.14);color:var(--gold-l);
   font-weight:800;font-size:12.5px;padding:7px 16px;border-radius:40px;margin-bottom:14px;
-  border:1px solid rgba(245,181,63,.3);letter-spacing:.4px}
-.sm-head h2{font-size:clamp(25px,3.6vw,40px);font-weight:800;color:#fff;margin:0 0 12px;letter-spacing:-.6px;
+  border:1px solid rgba(245,181,63,.3)}
+.sm-head h2{font-size:clamp(25px,3.6vw,40px);font-weight:800;color:#fff;margin:0 0 12px;
   text-shadow:0 10px 30px rgba(0,0,0,.4)}
 .sm-head p{color:#a9bade;margin:0;font-size:16.5px}
 

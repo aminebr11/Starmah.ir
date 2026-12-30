@@ -1,0 +1,49 @@
+/* «رتبه‌ی من» */
+.rk-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.rk-tile{border:0;border-radius:24px;padding:12px 8px 14px;background:#fff;color:#1b2742;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;
+  box-shadow:0 7px 0 rgba(10,20,50,.2);transition:transform .12s,box-shadow .12s}
+.rk-tile:active{transform:translateY(5px);box-shadow:0 2px 0 rgba(10,20,50,.2)}
+.rk-tile.on{background:#ffd34d;box-shadow:0 7px 0 #d9920f}
+.rk-tile-t{font-size:15.5px;font-weight:800;white-space:nowrap}
+.rk-num{font-size:44px;font-weight:800;line-height:1.35;white-space:nowrap}
+.rk-num.none{color:#8a96b3}
+.rk-of{font-size:14px;font-weight:700;color:#4a5878}
+.rk-tile.on .rk-of{color:#5a3d00}
+.rk-card{background:#fff;color:#1b2742;border-radius:26px;padding:16px;margin-bottom:16px;box-shadow:0 8px 0 rgba(10,20,50,.16)}
+.rk-card h2{margin:0;font-size:20px;line-height:1.6}
+.rk-sub{margin:0 0 10px;font-size:14px;color:#55617f}
+.rk-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px;border-radius:20px;background:#eef2fb;margin-bottom:14px}
+.rk-tabs button{min-height:46px;border:0;border-radius:15px;background:none;color:#33415f;font-family:inherit;font-weight:800;font-size:17px;cursor:pointer}
+.rk-tabs .on{background:#5b8def;color:#fff;box-shadow:0 4px 0 #3a67c8}
+.rk-nav{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.rk-nav>button{flex:none;width:48px;height:48px;border:0;border-radius:16px;background:#f1f4fb;color:#1b2742;font-size:20px;font-weight:800;cursor:pointer;box-shadow:0 4px 0 #d6def0}
+.rk-nav>button:disabled{opacity:.35;cursor:default;box-shadow:none}
+.rk-nav label{flex:1;min-width:0;text-align:center}
+.rk-nav select{width:100%;max-width:340px;min-height:46px;border:2px solid #dbe3f4;border-radius:15px;background-color:#fff;color:#1b2742;font-family:inherit;font-weight:800;font-size:17px;text-align:center;text-align-last:center;cursor:pointer}
+.rk-nav small{display:block;margin-top:4px;font-size:13.5px;color:#55617f}
+.rk-me{display:flex;align-items:center;gap:14px;padding:12px;border-radius:22px;background:linear-gradient(180deg,#fff8e2,#ffefc2)}
+.rk-me>div:last-child{flex:1;min-width:0}
+.rk-big{font-size:25px;font-weight:800;line-height:1.5}
+.rk-big b{font-size:44px;font-weight:800;color:#b36b00;line-height:1.2;margin-inline:3px}
+.rk-me p{margin:0;font-size:15.5px;font-weight:700;line-height:1.9}
+.rk-facts{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.rk-facts li{background:#f4f7ff;border-radius:18px;padding:10px;text-align:center}
+.rk-facts b{display:block;font-size:24px;font-weight:800;line-height:1.5}
+.rk-facts span{font-size:13.5px;font-weight:600;color:#4a5878}
+.rk-facts .up b{color:#14744a}
+.rk-go{display:flex;align-items:center;justify-content:center;min-height:52px;margin-top:14px;border-radius:18px;background:#ffc93c;color:#1b2742;font-size:18px;font-weight:800;text-decoration:none;box-shadow:0 5px 0 #d9920f}
+.rk-go:active{transform:translateY(4px);box-shadow:0 1px 0 #d9920f}
+.rk-path{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;align-items:flex-end}
+.rk-path button{flex:1 0 58px;max-width:96px;border:0;border-radius:16px;padding:8px 2px;background:none;color:#1b2742;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;min-height:150px}
+.rk-path b{font-size:18px;font-weight:800;line-height:1.3;white-space:nowrap}
+.rk-path i{width:30px;border-radius:11px 11px 7px 7px;background:#9dbcf7;box-shadow:inset 0 -5px 0 rgba(27,39,66,.1)}
+.rk-path span{font-size:13px;font-weight:700;color:#4a5878;white-space:nowrap}
+.rk-path .none b{color:#8a96b3}.rk-path .none i{background:#dfe5f3}
+.rk-path .on{background:#fff3d0}.rk-path .on i{background:#ffb92e}
+.rk-note{margin:14px 0 0;font-size:13.5px;line-height:1.9;color:#55617f}
+.rk-empty{text-align:center;padding:26px 16px}.rk-empty p{margin:4px 0 0;font-size:15.5px}
+@media (max-width:480px){
+  .rk-tiles{gap:8px}.rk-tile{border-radius:20px;padding:10px 4px 12px}.rk-tile-t{font-size:14px}.rk-num{font-size:34px}.rk-of{font-size:13px}
+  .rk-me{gap:10px}.rk-big{font-size:21px}.rk-big b{font-size:36px}
+}
+.rk-card .pz-podium .me .pz-name{color:#a65f00}

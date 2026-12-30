@@ -8,7 +8,7 @@ export default function ChooseWorld() {
     return (
         <div dir="rtl" style={{ minHeight: '100vh', position: 'relative', overflow: 'hidden',
             background: 'radial-gradient(circle at 50% -10%, #1e3a6e, #070f24 60%)', color: '#fff',
-            fontFamily: "'Vazirmatn',system-ui,sans-serif" }}>
+            fontFamily: "'Starmah','Vazirmatn',system-ui,sans-serif" }}>
             <Head title="انتخاب تیم" />
             {/* نورهای استادیوم */}
             <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at 15% 0,rgba(255,255,255,.12),transparent 25%),radial-gradient(circle at 85% 0,rgba(255,255,255,.12),transparent 25%)', pointerEvents: 'none' }} />
@@ -39,7 +39,7 @@ export default function ChooseWorld() {
                             <div style={{ position: 'absolute', top: -10, insetInlineEnd: -6, fontSize: 90, opacity: .18 }}>{t.skin?.hero}</div>
                             <div style={{ fontSize: 56, lineHeight: 1, filter: 'drop-shadow(0 6px 14px rgba(0,0,0,.5))' }}>{t.character}</div>
                             <div style={{ fontWeight: 800, fontSize: 18, marginTop: 12 }}>{t.name}</div>
-                            <div style={{ fontWeight: 800, fontSize: 13, letterSpacing: 1, color: t.skin?.acc ?? '#ffd87a', marginTop: 2 }}>{t.subtitle}</div>
+                            <div style={{ fontWeight: 800, fontSize: 14, color: t.skin?.acc ?? '#ffd87a', marginTop: 2 }}>{t.subtitle}</div>
                             <div style={{ fontSize: 12, color: 'rgba(255,255,255,.8)', marginTop: 8 }}>{t.tagline}</div>
                             <div style={{ marginTop: 14, display: 'inline-block', background: t.skin?.p1, color: '#fff', borderRadius: 20, padding: '7px 18px', fontWeight: 800, fontSize: 13 }}>
                                 {t.emoji} انتخاب این تیم

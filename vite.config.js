@@ -7,6 +7,8 @@ export default defineConfig({
         laravel({
             input: 'resources/js/app.jsx',
             refresh: true,
+            // فونت‌ها همراهِ build می‌روند تا هنگامِ نصبِ نسخه جا نمانند (App\Support\Fonts)
+            assets: ['resources/fonts/*.woff2'],
         }),
         react(),
     ],

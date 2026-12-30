@@ -239,6 +239,7 @@ Route::middleware(['auth', 'role:student'])->group(function () {
     Route::get('/my-grades', fn () => redirect('/report?tab=grades'))->name('my.grades');
 
     Route::get('/leaderboard', [LeaderboardController::class, '__invoke'])->name('leaderboard');
+    Route::get('/my-rank', \App\Http\Controllers\Student\RankController::class)->name('my.rank');
     Route::get('/my-team', [\App\Http\Controllers\Student\TeamController::class, '__invoke'])->name('my.team');
 
     // بخشِ والدین (قفل‌شده با رمزِ والدین)

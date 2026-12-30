@@ -191,6 +191,75 @@ class PointsAnalytics
     }
 
     /**
+     * رتبه‌ی خودِ دانش‌آموز میانِ هم‌کلاسی‌هایش: هر هفته و هر ماهِ سالِ تحصیلی، و کلِ فعلی.
+     *
+     * امتیازِ بازه = جمعِ خالصِ تراکنش‌های همان بازه؛ امتیازِ برابر، رتبه‌ی برابر؛ بی‌امتیاز، بدونِ رتبه.
+     * خروجی مستقیم به مرورگرِ بچه می‌رود: از دیگران فقط نامِ سه نفرِ اول در آن است.
+     */
+    public function myRanks(User $student): array
+    {
+        $classroom = $student->classrooms()->first();
+        if (! $classroom) {
+            return ['classroom' => null, 'weeks' => [], 'months' => [], 'total' => null];
+        }
+        $names = $classroom->students()->pluck('users.name', 'users.id')->all();
+        $jy = SchoolCalendar::schoolYearOf();
+        $weeks = SchoolCalendar::weeksSoFar($jy);
+        $months = array_values(array_filter(SchoolCalendar::months($jy), fn ($m) => $m['from']->lte(now())));
+
+        $days = DB::table('xp_ledger')->whereIn('student_id', array_keys($names))
+            ->where('created_at', '>=', $weeks[0]['from'])
+            ->selectRaw('student_id, DATE(created_at) as d, SUM(amount) as xp')->groupBy('student_id', 'd')->get();
+        $all = DB::table('xp_ledger')->whereIn('student_id', array_keys($names))
+            ->groupBy('student_id')->selectRaw('student_id, SUM(amount) as xp')->pluck('xp', 'student_id')->all();
+
+        $place = function (array $xp) use ($names, $student): array {
+            $xp = array_filter(array_map('intval', array_intersect_key($xp, $names)), fn ($v) => $v > 0);
+            $ids = array_keys($xp);
+            // در امتیازِ برابر، خودِ بچه جلوتر نوشته می‌شود تا نامِ خودش روی سکو جا نماند
+            usort($ids, fn ($a, $b) => [$xp[$b], $b === $student->id, $a] <=> [$xp[$a], $a === $student->id, $b]);
+            $rankOf = fn (int $v) => 1 + count(array_filter($xp, fn ($o) => $o > $v));
+            $mine = $xp[$student->id] ?? 0;
+            $above = array_filter($xp, fn ($o) => $o > $mine);
+
+            return [
+                'rank' => $mine > 0 ? $rankOf($mine) : null,
+                'size' => count($names),
+                'xp' => $mine,
+                'gap' => $above ? min($above) - $mine : null,      // تا نفرِ بالاتر
+                'top' => array_map(fn ($id) => [
+                    'name' => $names[$id], 'xp' => $xp[$id], 'rank' => $rankOf($xp[$id]), 'me' => $id === $student->id,
+                ], array_slice($ids, 0, 3)),
+            ];
+        };
+        $periods = function (array $list, callable $meta) use ($days, $place): array {
+            $prev = null;
+            $out = [];
+            foreach ($list as $p) {
+                [$from, $to] = [$p['from']->toDateString(), $p['to']->toDateString()];
+                $xp = [];
+                foreach ($days as $r) {
+                    if ($r->d >= $from && $r->d <= $to) $xp[$r->student_id] = ($xp[$r->student_id] ?? 0) + (int) $r->xp;
+                }
+                $row = $place($xp);
+                $out[] = ['key' => $p['key']] + $meta($p) + $row
+                    + ['delta' => $prev && $row['rank'] ? $prev - $row['rank'] : null, 'current' => now()->between($p['from'], $p['to'])];
+                $prev = $row['rank'];
+            }
+
+            return $out;
+        };
+
+        return [
+            'classroom' => $classroom->name,
+            'year' => SchoolCalendar::yearLabel($jy),
+            'weeks' => $periods($weeks, fn ($w) => ['label' => $w['short'], 'range' => $w['range'], 'tick' => $w['tick']]),
+            'months' => $periods($months, fn ($m) => ['label' => $m['label'], 'range' => null, 'tick' => explode(' ', $m['label'])[0]]),
+            'total' => $place($all),
+        ];
+    }
+
+    /**
      * جدولِ رتبه‌بندیِ دانش‌آموزان در یک بازه‌ی دلخواه (برای معلم).
      *
      * @param  array<int>  $ids

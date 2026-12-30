@@ -156,7 +156,7 @@ export function ClayDash({
     const navOff = locked ? { style: { pointerEvents: 'none', opacity: 0.55 } } : {};
 
     return (
-        <div dir="rtl" className={`cd ${kids ? 'cd-kids' : ''}`} style={kidsStyle || undefined}>
+        <div dir="rtl" className={`cd ${kids ? 'cd-kids' : ''} ${groups.length > 5 ? 'cd-many' : ''}`} style={kidsStyle || undefined}>
             <Head title={title ? `${title} — ستاره ماه` : 'ستاره ماه'} />
             {ribbon}
 

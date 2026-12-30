@@ -44,10 +44,10 @@ export function Podium({ items = [], unit = 'امتیاز' }) {
         <ol className="pz-podium" aria-label="سه نفرِ اول">
             {order.map((k) => (
                 <li key={k} className={`p${k + 1} ${items[k].me ? 'me' : ''}`} style={{ order: [1, 0, 2][k] }}>
-                    <span className="pz-face" aria-hidden="true">{['🥇', '🥈', '🥉'][k]}</span>
+                    <span className="pz-face" aria-hidden="true">{['🥇', '🥈', '🥉'][(items[k].rank ?? k + 1) - 1]}</span>
                     <span className="pz-name">{items[k].me ? 'تو' : items[k].name}</span>
                     <span className="pz-xp">{fa(items[k].xp)} {unit}</span>
-                    <span className="pz-block"><i>{fa(k + 1)}</i></span>
+                    <span className="pz-block"><i>{fa(items[k].rank ?? k + 1)}</i></span>
                 </li>
             ))}
         </ol>
